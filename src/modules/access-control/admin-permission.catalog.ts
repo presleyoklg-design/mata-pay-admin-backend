@@ -1,0 +1,182 @@
+/**
+ * Candidate atomic permission catalogue for MATA-PAY ADMIN.
+ *
+ * This is a vocabulary only: it grants nothing and maps no permission to a role.
+ * Role grants, organizational scopes and approval workflows require explicit
+ * governance approval before they can be persisted or enforced.
+ */
+
+export type PermissionRisk = 'LOW' | 'ELEVATED' | 'HIGH' | 'CRITICAL';
+export type PermissionScope = 'SELF' | 'ASSIGNED_ORGANIZATION' | 'AUTHORIZED_CASE' | 'SYSTEM';
+
+export interface PermissionDefinition {
+  readonly code: string;
+  readonly description: string;
+  readonly risk: PermissionRisk;
+  readonly scope: PermissionScope;
+  readonly readOnly: boolean;
+  readonly requiresApproval: boolean;
+}
+
+export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
+  {
+    code: 'admin.dashboard.read',
+    description: 'Consulter les indicateurs du tableau de bord autorisés.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.statistics.read',
+    description: 'Consulter les statistiques consolidées autorisées.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.accounts.read',
+    description: 'Consulter les comptes administratifs dans un périmètre autorisé.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.accounts.read_case',
+    description: 'Consulter un dossier individuel couvert par une autorisation documentée.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: true,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.accounts.create',
+    description: 'Créer un compte administratif ordinaire dans un périmètre autorisé.',
+    risk: 'HIGH',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.accounts.update',
+    description: 'Modifier les données administratives autorisées d’un compte.',
+    risk: 'ELEVATED',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.accounts.suspend',
+    description: 'Suspendre un compte selon le circuit et le motif autorisés.',
+    risk: 'HIGH',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.accounts.reactivation.request',
+    description: 'Soumettre une demande de réactivation de compte.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.accounts.reactivate',
+    description: 'Réactiver un compte après les contrôles et validations requis.',
+    risk: 'HIGH',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.roles.read',
+    description: 'Consulter le catalogue des rôles administratifs.',
+    risk: 'LOW',
+    scope: 'SYSTEM',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.roles.assign',
+    description: 'Attribuer ou retirer un rôle administratif selon le circuit approuvé.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.permissions.read',
+    description: 'Consulter le catalogue des permissions.',
+    risk: 'LOW',
+    scope: 'SYSTEM',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.permissions.assign',
+    description: 'Attribuer ou retirer une permission à un rôle selon le circuit approuvé.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.audit.read',
+    description: 'Consulter les journaux et preuves d’audit autorisés.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.security.incidents.read',
+    description: 'Consulter les informations nécessaires à un incident de sécurité.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.security.controls.manage',
+    description: 'Gérer les paramètres de sécurité explicitement délégués.',
+    risk: 'HIGH',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.security.accounts.protect',
+    description: 'Déclencher une mesure préventive de protection d’un compte.',
+    risk: 'CRITICAL',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.customer-cases.read',
+    description: 'Consulter les dossiers clientèle nécessaires à une mission autorisée.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.customer-cases.update',
+    description: 'Mettre à jour les éléments de suivi clientèle autorisés.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: false,
+  },
+] as const;
+
+export function findAdminPermission(
+  code: string,
+): PermissionDefinition | undefined {
+  return ADMIN_PERMISSION_CATALOG.find(
+    (permission) => permission.code === code,
+  );
+}
