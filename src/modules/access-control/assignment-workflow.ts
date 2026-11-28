@@ -22,6 +22,7 @@ export type AssignmentWorkflowAction =
 export interface AssignmentRequestSnapshot {
   readonly status: AssignmentRequestStatus;
   readonly requestedByAccountId: string;
+  readonly targetAccountId: string;
   readonly approvedByAccountId?: string;
   readonly expiresAt: Date;
 }
@@ -54,13 +55,21 @@ export class AssignmentWorkflow {
     actor: AssignmentWorkflowActor,
     now: Date,
   ): AssignmentWorkflowResult {
+    if (
+      (request.status === 'REQUESTED' || request.status === 'APPROVED') &&
+      now.getTime() >= request.expiresAt.getTime() &&
+      action !== 'EXPIRE'
+    ) {
+      return { allowed: false, reason: 'REQUEST_EXPIRED' };
+    }
+
     if (request.status !== 'REQUESTED' && action !== 'APPLY' && action !== 'EXPIRE') {
       return { allowed: false, reason: 'INVALID_TRANSITION' };
     }
 
     switch (action) {
       case 'APPROVE':
-        if (actor.kind !== 'HUMAN' || actor.accountId === request.requestedByAccountId) {
+        if (actor.kind !== 'HUMAN' || (actor.accountId === request.requestedByAccountId || actor.accountId === request.targetAccountId)) {
           return { allowed: false, reason: 'REQUESTER_CANNOT_APPROVE' };
         }
         return { allowed: true, nextStatus: 'APPROVED' };
@@ -78,7 +87,12 @@ export class AssignmentWorkflow {
         return { allowed: true, nextStatus: 'CANCELLED' };
 
       case 'APPLY':
-        if (request.status !== 'APPROVED' || !request.approvedByAccountId) {
+        if (
+          request.status !== 'APPROVED' ||
+          !request.approvedByAccountId ||
+          request.approvedByAccountId === request.requestedByAccountId ||
+          request.approvedByAccountId === request.targetAccountId
+        ) {
           return { allowed: false, reason: 'REQUEST_NOT_APPROVED' };
         }
         if (actor.kind !== 'SYSTEM') {
