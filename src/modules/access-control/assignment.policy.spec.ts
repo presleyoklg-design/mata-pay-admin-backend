@@ -71,6 +71,18 @@ describe('AssignmentPolicy', () => {
     });
   });
 
+  it('binds the approval to the authenticated actor identity', () => {
+    expect(
+      policy.evaluate(
+        actor,
+        { ...validChange, approvedByAccountId: 'admin-someone-else' },
+      ),
+    ).toEqual({
+      allowed: false,
+      reason: 'APPROVER_IDENTITY_MISMATCH',
+    });
+  });
+
   it('prevents requester or target from approving their own change', () => {
     expect(
       policy.evaluate(
