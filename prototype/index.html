@@ -581,7 +581,7 @@ quickResults.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
  if(!e.target.closest(".quick-nav"))quickResults.classList.add("hidden");
  const pop=document.querySelector(".notification-pop");
- if(pop&&!e.target.closest(".notification-pop")&&!e.target.closest("[data-action=\\"notifications\\"]"))pop.remove();
+ if(pop&&!e.target.closest(".notification-pop")&&!e.target.closest(".notification-trigger"))pop.remove();
 });
 
 render();
