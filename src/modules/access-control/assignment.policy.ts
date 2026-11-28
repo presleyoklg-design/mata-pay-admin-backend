@@ -36,6 +36,7 @@ export type AssignmentPolicyResult =
         | 'SELF_ASSIGNMENT_FORBIDDEN'
         | 'SCOPE_NOT_AUTHORIZED'
         | 'APPROVAL_REQUIRED'
+        | 'APPROVER_IDENTITY_MISMATCH'
         | 'SELF_APPROVAL_FORBIDDEN';
     };
 
@@ -70,6 +71,10 @@ export class AssignmentPolicy {
 
     if (!change.approvedByAccountId) {
       return { allowed: false, reason: 'APPROVAL_REQUIRED' };
+    }
+
+    if (change.approvedByAccountId !== actor.accountId) {
+      return { allowed: false, reason: 'APPROVER_IDENTITY_MISMATCH' };
     }
 
     if (
