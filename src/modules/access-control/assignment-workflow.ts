@@ -42,6 +42,7 @@ export type AssignmentWorkflowResult =
         | 'APPROVER_NOT_INDEPENDENT'
         | 'ONLY_REQUESTER_CAN_CANCEL'
         | 'ONLY_SYSTEM_CAN_APPLY'
+        | 'ONLY_SYSTEM_CAN_EXPIRE'
         | 'REQUEST_NOT_APPROVED'
         | 'REQUEST_EXPIRED'
         | 'REQUEST_NOT_EXPIRED'
@@ -111,6 +112,9 @@ export class AssignmentWorkflow {
         return { allowed: true, nextStatus: 'APPLIED' };
 
       case 'EXPIRE':
+        if (actor.kind !== 'SYSTEM') {
+          return { allowed: false, reason: 'ONLY_SYSTEM_CAN_EXPIRE' };
+        }
         if (now.getTime() < request.expiresAt.getTime()) {
           return { allowed: false, reason: 'REQUEST_NOT_EXPIRED' };
         }
