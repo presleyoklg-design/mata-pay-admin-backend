@@ -131,6 +131,21 @@ describe('AssignmentWorkflow', () => {
     ).toEqual({ allowed: true, nextStatus: 'EXPIRED' });
   });
 
+  it('reserves expiry processing for the system', () => {
+    const expiredRequest = {
+      ...request,
+      expiresAt: new Date('2026-11-28T09:59:59.000Z'),
+    };
+    expect(
+      workflow.evaluate(
+        expiredRequest,
+        'EXPIRE',
+        { accountId: 'admin-operator', kind: 'HUMAN' },
+        now,
+      ),
+    ).toEqual({ allowed: false, reason: 'ONLY_SYSTEM_CAN_EXPIRE' });
+  });
+
   it('does not permit applying an approved request after expiry', () => {
     const approved: AssignmentRequestSnapshot = {
       ...request,
