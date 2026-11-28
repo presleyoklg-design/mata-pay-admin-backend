@@ -146,6 +146,42 @@ describe('AssignmentWorkflow', () => {
     ).toEqual({ allowed: false, reason: 'ONLY_SYSTEM_CAN_EXPIRE' });
   });
 
+  it('fails closed when the request expiry date is invalid', () => {
+    const invalidRequest = {
+      ...request,
+      expiresAt: new Date('invalid-date'),
+    };
+
+    expect(
+      workflow.evaluate(
+        invalidRequest,
+        'APPROVE',
+        { accountId: 'admin-approver', kind: 'HUMAN' },
+        now,
+      ),
+    ).toEqual({ allowed: false, reason: 'INVALID_REQUEST_EXPIRY' });
+
+    expect(
+      workflow.evaluate(
+        invalidRequest,
+        'EXPIRE',
+        { accountId: 'system-worker', kind: 'SYSTEM' },
+        now,
+      ),
+    ).toEqual({ allowed: false, reason: 'INVALID_REQUEST_EXPIRY' });
+  });
+
+  it('fails closed when the actor identity is empty', () => {
+    expect(
+      workflow.evaluate(
+        request,
+        'APPROVE',
+        { accountId: '   ', kind: 'HUMAN' },
+        now,
+      ),
+    ).toEqual({ allowed: false, reason: 'INVALID_ACTOR' });
+  });
+
   it('does not permit applying an approved request after expiry', () => {
     const approved: AssignmentRequestSnapshot = {
       ...request,
