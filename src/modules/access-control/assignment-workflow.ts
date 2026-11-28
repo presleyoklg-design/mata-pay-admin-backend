@@ -39,7 +39,7 @@ export type AssignmentWorkflowResult =
       readonly reason:
         | 'INVALID_TRANSITION'
         | 'REQUESTER_CANNOT_APPROVE'
-        | 'APPROVER_CANNOT_APPLY'
+        | 'APPROVER_NOT_INDEPENDENT'
         | 'ONLY_REQUESTER_CAN_CANCEL'
         | 'ONLY_SYSTEM_CAN_APPLY'
         | 'REQUEST_NOT_APPROVED'
@@ -69,8 +69,14 @@ export class AssignmentWorkflow {
 
     switch (action) {
       case 'APPROVE':
-        if (actor.kind !== 'HUMAN' || (actor.accountId === request.requestedByAccountId || actor.accountId === request.targetAccountId)) {
+        if (actor.kind !== 'HUMAN') {
           return { allowed: false, reason: 'REQUESTER_CANNOT_APPROVE' };
+        }
+        if (actor.accountId === request.requestedByAccountId) {
+          return { allowed: false, reason: 'REQUESTER_CANNOT_APPROVE' };
+        }
+        if (actor.accountId === request.targetAccountId) {
+          return { allowed: false, reason: 'APPROVER_NOT_INDEPENDENT' };
         }
         return { allowed: true, nextStatus: 'APPROVED' };
 
@@ -87,13 +93,14 @@ export class AssignmentWorkflow {
         return { allowed: true, nextStatus: 'CANCELLED' };
 
       case 'APPLY':
+        if (request.status !== 'APPROVED' || !request.approvedByAccountId) {
+          return { allowed: false, reason: 'REQUEST_NOT_APPROVED' };
+        }
         if (
-          request.status !== 'APPROVED' ||
-          !request.approvedByAccountId ||
           request.approvedByAccountId === request.requestedByAccountId ||
           request.approvedByAccountId === request.targetAccountId
         ) {
-          return { allowed: false, reason: 'REQUEST_NOT_APPROVED' };
+          return { allowed: false, reason: 'INVALID_APPROVER' };
         }
         if (actor.kind !== 'SYSTEM') {
           return { allowed: false, reason: 'ONLY_SYSTEM_CAN_APPLY' };
