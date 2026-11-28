@@ -296,6 +296,36 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 @media(max-width:640px){.topbar{height:auto;min-height:58px;padding:9px 12px}.topbar-actions{gap:6px}.quick-nav input{width:min(42vw,190px)}.system-status{display:none}.page-wrap{padding:15px 12px 20px}.demo-banner{padding:11px;margin-bottom:16px}.page-heading{align-items:flex-start;flex-direction:column}.heading-actions{width:100%;justify-content:flex-start}.ref-status-strip{flex-wrap:wrap;gap:8px}.ref-search{flex-basis:100%}.ref-strip-label{margin-right:auto}.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ref-kpis>div{padding:11px}.ref-kpis b{font-size:20px}.ref-dashboard-grid{grid-template-columns:1fr}.ref-main-column,.ref-middle-column,.ref-right-column{grid-column:auto}.ref-right-column{display:block}.ref-feature-card{min-height:112px;padding:13px}.ref-feature-card strong{font-size:23px}.panel{padding:13px}.service-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.service-card{min-height:80px;padding:10px;gap:8px}.service-card-icon{width:33px;height:33px}.service-card-copy b{font-size:10px}.service-card-copy small{font-size:8px}.module-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.module-summary .summary-tile:last-child{grid-column:1/-1}.toolbar{align-items:stretch;flex-direction:column}.toolbar-left{width:100%;flex-wrap:wrap}.search-box{min-width:0;flex:1}.select-control{width:100%}.report-cards{grid-template-columns:1fr}.footer{flex-direction:column}.ref-service-table>div{flex-wrap:wrap}}
 @media(max-width:380px){.ref-feature-grid{grid-template-columns:1fr}.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.service-card-copy small{display:none}}
 
+
+/* Correctif Android : la grille des 12 services reste sur deux colonnes */
+@media screen and (max-width: 900px){
+  .service-cards{
+    display:grid!important;
+    width:100%;
+    min-width:0;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row;
+    gap:10px!important;
+  }
+  .service-card{
+    width:100%;
+    min-width:0;
+    min-height:76px;
+    padding:10px;
+    gap:8px;
+    align-items:center;
+  }
+  .service-card-copy{min-width:0;overflow-wrap:anywhere}
+  .service-card-copy b{font-size:clamp(9px,2.7vw,11px);line-height:1.35}
+  .service-card-copy small{display:block;font-size:clamp(8px,2.2vw,9px);line-height:1.35}
+}
+@media screen and (max-width:380px){
+  .service-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  .service-card{min-height:70px;padding:8px;gap:6px}
+  .service-card-icon{width:29px;height:29px}
+  .service-card-copy small{display:block;font-size:8px}
+}
+
 </style>
 </head>
 <body>
