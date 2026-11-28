@@ -48,7 +48,8 @@ export type AssignmentWorkflowResult =
         | 'REQUEST_NOT_EXPIRED'
         | 'INVALID_APPROVER'
         | 'INVALID_REQUEST_EXPIRY'
-        | 'INVALID_ACTOR';
+        | 'INVALID_ACTOR'
+        | 'INVALID_CURRENT_TIME';
     };
 
 export class AssignmentWorkflow {
@@ -58,11 +59,20 @@ export class AssignmentWorkflow {
     actor: AssignmentWorkflowActor,
     now: Date,
   ): AssignmentWorkflowResult {
-    if (!Number.isFinite(request.expiresAt.getTime())) {
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+      return { allowed: false, reason: 'INVALID_CURRENT_TIME' };
+    }
+
+    if (!(request.expiresAt instanceof Date) || !Number.isFinite(request.expiresAt.getTime())) {
       return { allowed: false, reason: 'INVALID_REQUEST_EXPIRY' };
     }
 
-    if (!actor.accountId.trim() || !['HUMAN', 'SYSTEM'].includes(actor.kind)) {
+    if (
+      !actor ||
+      typeof actor.accountId !== 'string' ||
+      !actor.accountId.trim() ||
+      !['HUMAN', 'SYSTEM'].includes(actor.kind)
+    ) {
       return { allowed: false, reason: 'INVALID_ACTOR' };
     }
 
