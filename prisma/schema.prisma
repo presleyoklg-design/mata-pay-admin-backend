@@ -1,0 +1,85 @@
+// MATA-PAY ADMIN — initial administrative identity and access model.
+// Financial operations are intentionally excluded from this schema at this stage.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum PrivilegeLevel {
+  P1
+  P2
+  P3
+  P4
+}
+
+model AdminAccount {
+  id                     String              @id @default(uuid()) @db.Uuid
+  professionalIdentifier String              @unique @map("professional_identifier")
+  passwordHash           String              @map("password_hash")
+  status                 AdminAccountStatus @default(PENDING)
+  createdAt              DateTime            @default(now()) @map("created_at")
+  updatedAt              DateTime            @updatedAt @map("updated_at")
+  roles                  AdminAccountRole[]
+
+  @@map("admin_accounts")
+}
+
+model Role {
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String              @unique
+  name           String
+  privilegeLevel PrivilegeLevel      @map("privilege_level")
+  isSystemRole   Boolean             @default(false) @map("is_system_role")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  accounts       AdminAccountRole[]
+  permissions   RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  description String
+  createdAt   DateTime         @default(now()) @map("created_at")
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model AdminAccountRole {
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  roleId         String       @db.Uuid @map("role_id")
+  assignedAt     DateTime     @default(now()) @map("assigned_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+  role           Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([adminAccountId, roleId])
+  @@index([roleId])
+  @@map("admin_account_roles")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid @map("role_id")
+  permissionId String     @db.Uuid @map("permission_id")
+  grantedAt    DateTime   @default(now()) @map("granted_at")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
