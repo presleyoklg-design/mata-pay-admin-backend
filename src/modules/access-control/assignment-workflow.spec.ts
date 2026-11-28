@@ -177,7 +177,7 @@ describe('AssignmentWorkflow', () => {
           { accountId: 'system-worker', kind: 'SYSTEM' },
           now,
         ),
-      ).toEqual({ allowed: false, reason: 'REQUEST_NOT_APPROVED' });
+      ).toEqual({ allowed: false, reason: 'INVALID_APPROVER' });
     }
   });
 
