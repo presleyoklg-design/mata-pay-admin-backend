@@ -101,7 +101,15 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   },
   {
     code: 'admin.roles.assign',
-    description: 'Attribuer ou retirer un rôle administratif selon le circuit approuvé.',
+    description: 'Attribuer un rôle administratif selon le circuit approuvé.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.roles.revoke',
+    description: 'Retirer un rôle administratif selon le circuit approuvé.',
     risk: 'CRITICAL',
     scope: 'SYSTEM',
     readOnly: false,
@@ -117,7 +125,15 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   },
   {
     code: 'admin.permissions.assign',
-    description: 'Attribuer ou retirer une permission à un rôle selon le circuit approuvé.',
+    description: 'Attribuer une permission à un rôle selon le circuit approuvé.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.permissions.revoke',
+    description: 'Retirer une permission à un rôle selon le circuit approuvé.',
     risk: 'CRITICAL',
     scope: 'SYSTEM',
     readOnly: false,
