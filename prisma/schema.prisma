@@ -83,3 +83,44 @@ model RolePermission {
   @@index([permissionId])
   @@map("role_permissions")
 }
+
+
+enum AuditActorType {
+  HUMAN
+  SYSTEM
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+model AuditEvent {
+  eventId           String         @id @db.Uuid @map("event_id")
+  occurredAt        DateTime       @map("occurred_at")
+  actorAccountId    String         @map("actor_account_id")
+  actorType         AuditActorType @map("actor_type")
+  action            String
+  targetAccountId   String         @map("target_account_id")
+  scope             String
+  requestId         String         @map("request_id")
+  reason            String
+  outcome           AuditOutcome
+  previousEventHash String?        @db.Char(64) @map("previous_event_hash")
+  eventHash         String         @unique @db.Char(64) @map("event_hash")
+
+  @@index([occurredAt])
+  @@index([actorAccountId, occurredAt])
+  @@index([targetAccountId, occurredAt])
+  @@map("audit_events")
+}
+
+/// Singleton row (id = "global") used for atomic chain-head comparison.
+model AuditChainHead {
+  id        String   @id
+  eventHash String?  @unique @db.Char(64) @map("event_hash")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("audit_chain_head")
+}
