@@ -7,10 +7,13 @@ describe('AppController', () => {
     controller = new AppController();
   });
 
-  it('returns the API health status', () => {
+  it('reports liveness without claiming production readiness', () => {
     expect(controller.getHealth()).toEqual({
       status: 'ok',
+      readiness: 'not-ready',
       service: 'MATA-PAY ADMIN API',
+      database: 'not-connected',
+      authentication: 'not-implemented',
       financialMode: 'simulation-only',
     });
   });
