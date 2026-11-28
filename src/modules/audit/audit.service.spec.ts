@@ -51,12 +51,11 @@ describe('AuditService', () => {
   it('fails closed when another writer changes the chain head concurrently', async () => {
     store.appendIfHeadMatches.mockResolvedValue(false);
 
-    await expect(service.record(input)).rejects.toBeInstanceOf(
+    const operation = service.record(input);
+    await expect(operation).rejects.toBeInstanceOf(
       InternalServerErrorException,
     );
-    await expect(service.record(input)).rejects.toThrow(
-      'AUDIT_CHAIN_CONFLICT',
-    );
+    await expect(operation).rejects.toThrow('AUDIT_CHAIN_CONFLICT');
   });
 
   it('fails closed when the chain head cannot be read', async () => {
