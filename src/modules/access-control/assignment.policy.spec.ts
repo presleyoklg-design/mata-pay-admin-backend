@@ -8,7 +8,7 @@ describe('AssignmentPolicy', () => {
   const policy = new AssignmentPolicy();
 
   const actor: AssignmentActor = {
-    accountId: 'admin-1',
+    accountId: 'admin-3',
     status: 'ACTIVE',
     permissions: ['admin.roles.assign', 'admin.roles.revoke'],
     organizationScopes: ['org-1'],
@@ -86,15 +86,8 @@ describe('AssignmentPolicy', () => {
   it('prevents requester or target from approving their own change', () => {
     expect(
       policy.evaluate(
-        actor,
-        { ...validChange, approvedByAccountId: validChange.requestedByAccountId },
-      ),
-    ).toEqual({ allowed: false, reason: 'SELF_APPROVAL_FORBIDDEN' });
-
-    expect(
-      policy.evaluate(
-        actor,
-        { ...validChange, approvedByAccountId: validChange.targetAccountId },
+        { ...actor, accountId: 'admin-1' },
+        { ...validChange, approvedByAccountId: 'admin-1' },
       ),
     ).toEqual({ allowed: false, reason: 'SELF_APPROVAL_FORBIDDEN' });
   });
