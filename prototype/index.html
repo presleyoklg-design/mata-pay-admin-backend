@@ -512,7 +512,8 @@ document.addEventListener("click",e=>{
  else if(a==="export-key")csvFor(b.dataset.key);
  else if(a==="close-modal")closeModal();
  else if(a==="refresh"){render();toast("Vue actualisée depuis les données locales.")}
- else if(a==="close-dashboard-search")document.getElementById("dashboard-search-results")?.remove();\n  else if(a==="dismiss-banner")b.closest(".demo-banner")?.remove();
+ else if(a==="close-dashboard-search")document.getElementById("dashboard-search-results")?.remove();
+  else if(a==="dismiss-banner")b.closest(".demo-banner")?.remove();
  else if(a==="open-sidebar")document.getElementById("sidebar").classList.add("open");
  else if(a==="close-sidebar")document.getElementById("sidebar").classList.remove("open");
  else if(a==="notifications"){const current=document.querySelector(".notification-pop:not(.profile-pop)");document.querySelectorAll(".notification-pop").forEach(x=>x.remove());if(!current){const n=document.createElement("div");n.className="notification-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Centre de notifications");n.innerHTML="<div class=\"notification-head\"><h3>Centre de notifications</h3><button type=\"button\" class=\"notification-close\" data-action=\"close-popovers\" aria-label=\"Fermer les notifications\" title=\"Fermer\">×</button></div><p><b>Incident critique</b><br>Une alerte fictive attend une revue.</p><p><b>Revue des accès</b><br>La revue périodique est à planifier.</p>";document.body.append(n)}}
