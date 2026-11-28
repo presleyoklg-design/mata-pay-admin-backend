@@ -43,7 +43,7 @@ describe('AssignmentWorkflow', () => {
         { accountId: 'admin-target', kind: 'HUMAN' },
         now,
       ),
-    ).toEqual({ allowed: false, reason: 'REQUESTER_CANNOT_APPROVE' });
+    ).toEqual({ allowed: false, reason: 'APPROVER_NOT_INDEPENDENT' });
   });
 
   it('allows only the requester to cancel a pending request', () => {
