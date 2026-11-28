@@ -94,3 +94,22 @@ export function verifyAuditEvent(event: AuditEvent): boolean {
   return /^[a-f0-9]{64}$/.test(eventHash) &&
     eventHash === sha256(canonicalPayload(draft));
 }
+
+/**
+ * Verifies event integrity and linkage in chronological storage order.
+ * The first event must start a chain with a null previous hash.
+ */
+export function verifyAuditChain(events: readonly AuditEvent[]): boolean {
+  const seenIds = new Set<string>();
+  let expectedPreviousHash: string | null = null;
+
+  for (const event of events) {
+    if (seenIds.has(event.eventId)) return false;
+    if (event.previousEventHash !== expectedPreviousHash) return false;
+    if (!verifyAuditEvent(event)) return false;
+    seenIds.add(event.eventId);
+    expectedPreviousHash = event.eventHash;
+  }
+
+  return true;
+}
