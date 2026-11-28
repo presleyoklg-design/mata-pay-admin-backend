@@ -36,6 +36,15 @@ describe('administrative role catalogue', () => {
     expect(role?.boundaries.join(' ')).toContain('Une demande ne vaut pas approbation');
   });
 
+  it('defines AC as Agent clientèle without account suspension or deletion rights', () => {
+    const role = findAdminRole('AC');
+
+    expect(role?.label).toBe('Agent clientèle');
+    expect(role?.responsibilities.join(' ')).toContain('compte suspect');
+    expect(role?.responsibilities.join(' ')).toContain('son propre compte');
+    expect(role?.boundaries.join(' ')).toContain('ni suspendre ni supprimer');
+  });
+
   it('does not invent a role for an unknown code', () => {
     expect(findAdminRole('ROOT')).toBeUndefined();
   });
