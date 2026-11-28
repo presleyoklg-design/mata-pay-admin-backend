@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { createAuditEvent } from './audit-event';
 import { PrismaAuditEventStore } from './prisma-audit-event.store';
@@ -73,6 +73,13 @@ describe('PrismaAuditEventStore', () => {
     prismaMock.auditChainHead.findUnique.mockResolvedValue({ eventHash: hash });
 
     await expect(store.getHeadHash()).resolves.toBe(hash);
+  });
+
+  it('propagates errors when reading the chain head', async () => {
+    const readError = new Error('database unavailable');
+    prismaMock.auditChainHead.findUnique.mockRejectedValue(readError);
+
+    await expect(store.getHeadHash()).rejects.toBe(readError);
   });
 
   it('stores the event and advances the chain head atomically', async () => {
