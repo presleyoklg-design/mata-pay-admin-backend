@@ -2,6 +2,7 @@ import {
   AuditEventDraft,
   createAuditEvent,
   verifyAuditEvent,
+  verifyAuditChain,
 } from './audit-event';
 
 describe('audit-event', () => {
@@ -49,6 +50,21 @@ describe('audit-event', () => {
     expect(() =>
       createAuditEvent({ ...draft, previousEventHash: 'bad-hash' }),
     ).toThrow('INVALID_AUDIT_FIELD:previousEventHash');
+  });
+
+  it('verifies a complete linked chain and detects reordered or removed events', () => {
+    const first = createAuditEvent(draft);
+    const second = createAuditEvent({
+      ...draft,
+      eventId: 'evt-002',
+      action: 'ADMIN_PERMISSION_REVOKE',
+      previousEventHash: first.eventHash,
+    });
+
+    expect(verifyAuditChain([first, second])).toBe(true);
+    expect(verifyAuditChain([second, first])).toBe(false);
+    expect(verifyAuditChain([second])).toBe(false);
+    expect(verifyAuditChain([first, first])).toBe(false);
   });
 
   it('links the next event to the previous event hash', () => {
