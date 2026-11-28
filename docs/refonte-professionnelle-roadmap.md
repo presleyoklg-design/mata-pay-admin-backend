@@ -81,3 +81,24 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - L'encaissement, la conservation ou le transfert de fonds réels.
 - L'activation de permissions non validées.
 - La publication automatique de la refonte sur le site public de démonstration.
+
+
+## Point d'avancement — 28 novembre 2026
+
+### Réalisé sur `refonte-professionnelle`
+
+- Le workflow CI valide le schéma Prisma, génère le client, compile TypeScript et exécute les tests unitaires.
+- Le garde global `AdminAuthGuard` est enregistré dans NestJS et applique un refus par défaut.
+- La route de santé est explicitement déclarée publique ; les routes non déclarées publiques sont refusées.
+- Des tests unitaires couvrent les routes publiques explicites, les routes non marquées et l'absence de métadonnées.
+- Le contrôle CI du commit `83596d8842e66b3608a87b6db00002710ae91061` est terminé avec succès.
+
+### Limites toujours ouvertes
+
+- La connexion réelle des agents n'existe pas encore : aucun vérificateur de mot de passe ou de jeton n'est branché.
+- Le module Prisma n'est pas encore enregistré dans `AppModule` ; aucune connexion PostgreSQL réelle n'a été démontrée.
+- Il n'existe pas encore de session authentifiée, de révocation de session ou de vérification serveur du statut du compte au cours d'une requête.
+- La matrice rôle-permission n'est pas validée et ne doit pas être inventée.
+- Les tests automatisés actuels ne remplacent pas des tests d'intégration avec PostgreSQL, des essais dans l'interface mobile ni un audit indépendant.
+
+**Décision technique de prudence :** ne pas activer une route métier ni annoncer une authentification fonctionnelle tant que la base de données, la vérification d'identité, le statut du compte et les contrôles d'autorisation ne sont pas reliés et testés ensemble.
