@@ -12,6 +12,8 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mata_pay_admin?schema=public
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,6 +25,12 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Validate Prisma schema
+        run: npm run db:validate
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
 
       - name: Compile TypeScript
         run: npm run build
