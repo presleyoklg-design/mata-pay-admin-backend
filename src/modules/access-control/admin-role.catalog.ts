@@ -61,7 +61,7 @@ export const ADMIN_ROLE_CATALOG: readonly AdminRoleDefinition[] = [
   },
   {
     code: 'ADM',
-    label: 'Administrateur',
+    label: 'Administrateur central',
     scope: 'Périmètre administratif qui lui est attribué',
     responsibilities: [
       'Gérer les comptes ordinaires de son périmètre autorisé.',
@@ -103,7 +103,7 @@ export const ADMIN_ROLE_CATALOG: readonly AdminRoleDefinition[] = [
   },
   {
     code: 'CI',
-    label: 'Contrôle interne',
+    label: 'Contrôleur / auditeur (contrôle interne)',
     scope: 'Accès indépendant, limité aux audits et enquêtes autorisés',
     responsibilities: [
       'Consulter les éléments nécessaires aux contrôles et audits autorisés.',
@@ -118,7 +118,7 @@ export const ADMIN_ROLE_CATALOG: readonly AdminRoleDefinition[] = [
   },
   {
     code: 'SEC',
-    label: 'Sécurité et conformité',
+    label: 'Responsable sécurité',
     scope: 'Données et paramètres nécessaires à la sécurité de son périmètre',
     responsibilities: [
       'Consulter les informations nécessaires au traitement des incidents de sécurité.',
@@ -134,16 +134,17 @@ export const ADMIN_ROLE_CATALOG: readonly AdminRoleDefinition[] = [
   },
   {
     code: 'AC',
-    label: 'AC',
-    scope: 'Son propre compte et les informations expressément autorisées',
+    label: 'Agent clientèle',
+    scope: 'Activités de service clientèle et informations strictement autorisées',
     responsibilities: [
-      'Consulter les informations nécessaires à ses fonctions autorisées.',
-      'Demander la correction de ses propres informations non sensibles.',
-      'Signaler un problème de compte ou demander sa réactivation.',
+      'Consulter les informations nécessaires au traitement des demandes clientèle autorisées.',
+      'Modifier ses propres informations non sensibles lorsque cette action est autorisée.',
+      'Signaler un compte suspect et demander la réactivation de son propre compte.',
     ],
     boundaries: [
-      'Aucun droit ordinaire de création ou d’administration des comptes d’autrui.',
-      'Aucune modification de ses propres rôles ou permissions.',
+      'Ne peut ni suspendre ni supprimer un compte.',
+      'Ne peut pas modifier ses propres rôles ou permissions.',
+      'Ne peut accéder aux données clientèle qu’en fonction de son besoin professionnel et des permissions attribuées.',
     ],
   },
 ] as const;
