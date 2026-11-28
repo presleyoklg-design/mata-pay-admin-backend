@@ -1,0 +1,60 @@
+import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  AuditActorType,
+  AuditEvent,
+  AuditOutcome,
+  createAuditEvent,
+} from './audit-event';
+import { AUDIT_EVENT_STORE, AuditEventStore } from './audit-event.store';
+
+export interface RecordAuditInput {
+  readonly actorAccountId: string;
+  readonly actorType: AuditActorType;
+  readonly action: string;
+  readonly targetAccountId: string;
+  readonly scope: string;
+  readonly requestId: string;
+  readonly reason: string;
+  readonly outcome: AuditOutcome;
+}
+
+@Injectable()
+export class AuditService {
+  constructor(
+    @Inject(AUDIT_EVENT_STORE)
+    private readonly store: AuditEventStore,
+  ) {}
+
+  /**
+   * Records an event using trusted server-side context.
+   * A concurrent chain update fails closed; callers must reload and retry
+   * the complete business/audit operation rather than append to a stale head.
+   */
+  async record(input: RecordAuditInput): Promise<AuditEvent> {
+    const previousEventHash = await this.store.getHeadHash();
+
+    const event = createAuditEvent({
+      ...input,
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      previousEventHash,
+    });
+
+    let appended: boolean;
+    try {
+      appended = await this.store.appendIfHeadMatches(
+        event,
+        previousEventHash,
+      );
+    } catch {
+      throw new InternalServerErrorException('AUDIT_WRITE_FAILED');
+    }
+
+    if (!appended) {
+      throw new InternalServerErrorException('AUDIT_CHAIN_CONFLICT');
+    }
+
+    return event;
+  }
+}
