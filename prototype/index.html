@@ -44,6 +44,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:760px){.quick-nav{width:min(190px,42vw)}.quick-nav input{height:32px}.topbar-actions{gap:8px}.priority-grid{grid-template-columns:1fr}}
 @media(max-width:440px){.quick-nav{width:min(160px,44vw)}.quick-nav input{font-size:9px;padding:0 7px}.quick-nav-results{right:-45px}}
 
+/* V12 navigation fiable : retour visible, accessible et adapté au mobile */
+.back-navigation{flex:none;height:32px;padding:5px 9px;gap:6px;border-color:#dce4ec;color:#40556b;background:#fff}
+.back-navigation span:first-child{font-size:16px;line-height:1}
+.back-navigation:disabled{opacity:.42;cursor:not-allowed;background:#f4f6f8}
+.back-navigation:focus-visible{outline:3px solid #69b7ab;outline-offset:2px}
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0}
+@media(max-width:760px){.topbar-left{gap:6px}.back-navigation{padding:5px 7px}.back-label{font-size:10px}.breadcrumb{min-width:0;overflow:hidden;white-space:nowrap}.breadcrumb strong{overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:380px){.back-label{display:none}.back-navigation{width:32px;justify-content:center;padding:0}}
+
 
 /* V6 — banque professionnelle + administration avancée */
 :root{--navy:#0d1b2a;--navy-2:#14263b;--navy-3:#203a55;--accent:#1e7180;--accent-dark:#175c69;--bg:#eef2f6;--surface:#fff;--text:#17283b;--muted:#68798d;--line:#dce4ec;--soft:#eaf1f5;--blue:#315f91;--red:#b9444d;--amber:#a66a1d;--shadow:0 5px 18px rgba(15,35,58,.055);--radius:11px}
@@ -279,6 +288,7 @@ body{background:var(--bg);color:var(--text)}
       <header class="topbar">
         <div class="topbar-left">
           <button class="icon-btn mobile-menu" data-action="open-sidebar" aria-label="Ouvrir le menu">☰</button>
+          <button class="btn btn-sm back-navigation" type="button" data-action="navigate-back" aria-label="Revenir à la page précédente" title="Revenir à la page précédente"><span aria-hidden="true">←</span><span class="back-label">Retour</span></button>
           <div class="breadcrumb"><span>Administration</span><b>/</b><strong id="breadcrumb-current">Vue générale</strong></div>
         </div>
         <div class="topbar-actions">
@@ -294,7 +304,7 @@ body{background:var(--bg);color:var(--text)}
       <section class="page-wrap">
         <div class="demo-banner"><span class="banner-icon">i</span><div><b>Mode démonstration sécurisé</b><span>Prototype de démonstration : données fictives uniquement. Aucun fonds réel n’est accepté, conservé ou transféré.</span></div><button class="banner-close" data-action="dismiss-banner" aria-label="Masquer">×</button></div>
         <div id="page-content" aria-live="polite"></div>
-        <footer class="footer"><span>© MATA-PAY · Portail administratif</span><span>Prototype fonctionnel · Version 7.0</span></footer>
+        <footer class="footer"><span>© MATA-PAY · Portail administratif</span><span>Prototype de démonstration · Version 12.0</span></footer>
       </section>
     </main>
   </div>
@@ -394,8 +404,11 @@ function openProfileMenu(){
 function nextId(prefix,items){return `${prefix}-${String(items.length+1).padStart(3,"0")}`}
 
 function toast(m,type="success"){const r=document.getElementById("toast-region"),e=document.createElement("div");e.className="toast"+(type==="error"?" error":"");e.textContent=m;r.append(e);setTimeout(()=>e.remove(),3000)}
-function openModal(t,b,f){document.getElementById("modal-title").textContent=t;document.getElementById("modal-body").innerHTML=b;document.getElementById("modal-foot").innerHTML=f;document.getElementById("modal-backdrop").classList.remove("hidden")}
-function closeModal(){document.getElementById("modal-backdrop").classList.add("hidden")}
+let modalHistoryOpen=false;
+function openModal(t,b,f){document.getElementById("modal-title").textContent=t;document.getElementById("modal-body").innerHTML=b;document.getElementById("modal-foot").innerHTML=f;document.getElementById("modal-backdrop").classList.remove("hidden");if(!modalHistoryOpen){history.pushState({mataPayAdmin:true,page,modal:true},"",location.href);modalHistoryOpen=true}const first=document.querySelector("#modal-backdrop input, #modal-backdrop select, #modal-backdrop textarea, #modal-backdrop button");first?.focus()}
+function closeModal(){if(modalHistoryOpen){history.back();return}document.getElementById("modal-backdrop").classList.add("hidden")}
+function navigateBack(){if(modalHistoryOpen){closeModal();return}if(page!=="dashboard"&&history.state?.mataPayAdmin){history.back();return}if(page!=="dashboard"){go("dashboard");return}toast("Vous êtes déjà sur la page d’accueil.","error")}
+function syncBackButton(){const b=document.querySelector("[data-action=\"navigate-back\"]");if(!b)return;b.disabled=page==="dashboard"&&!modalHistoryOpen;b.setAttribute("aria-disabled",String(b.disabled))}
 function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 
 const serviceList=[["Direction générale","Pilotage, supervision et décisions stratégiques","▦"],["Gestion des utilisateurs","Comptes, rôles, permissions et habilitations","♙"],["Gestion de l'épargne","Épargne simple, bloquée et Mobikisi","◈"],["Gestion des prêts","Dossiers, évaluations et remboursements","▤"],["Comptabilité et finances","Suivi comptable et rapprochements simulés","▧"],["Service clientèle","Demandes, tickets et réclamations","◌"],["Contrôle interne et audit","Contrôles indépendants et suivi des constats","⌕"],["Gestion du personnel","Dossiers et administration RH","♧"],["Sécurité et conformité","Sécurité, conformité et gestion des risques","⬡"],["Rapports et statistiques","Indicateurs, analyses et exports autorisés","▥"],["Configuration générale","Paramètres administratifs et règles","⚙"],["Gestion des transactions","Suivi des opérations financières simulées","⇄"]];
@@ -455,8 +468,10 @@ const titles={dashboard:"Vue générale",users:"Gestion des utilisateurs",saving
 let store=loadStore(),page="dashboard";const content=document.getElementById("page-content");
 function persist(){saveStore(store);badges()}
 function badges(){document.getElementById("user-nav-count").textContent=store.users.length;document.getElementById("incident-nav-count").textContent=store.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length}
-function render(){content.innerHTML=renderPage(page,store);document.body.classList.toggle("dark-mode",localStorage.getItem("mata-pay-admin-theme")==="dark");document.getElementById("breadcrumb-current").textContent=titles[page];document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));badges()}
-function go(p){if(!titles[p])return;page=p;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}
+function render(){content.innerHTML=renderPage(page,store);document.body.classList.toggle("dark-mode",localStorage.getItem("mata-pay-admin-theme")==="dark");document.getElementById("breadcrumb-current").textContent=titles[page];document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));badges();syncBackButton()}
+function go(p){if(!titles[p]||p===page)return;if(modalHistoryOpen)closeModal();history.pushState({mataPayAdmin:true,page:p,modal:false},"",location.pathname+location.search+"#"+p);page=p;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}
+history.replaceState({mataPayAdmin:true,page,modal:false},"",location.pathname+location.search+"#"+page);
+window.addEventListener("popstate",e=>{if(modalHistoryOpen){modalHistoryOpen=false;document.getElementById("modal-backdrop").classList.add("hidden")}if(e.state?.mataPayAdmin&&titles[e.state.page]){page=e.state.page;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}else{syncBackButton()}});
 const services=["Gestion des utilisateurs","Gestion de l'épargne","Gestion des prêts","Comptabilité et finances","Service clientèle","Contrôle interne et audit","Gestion du personnel","Sécurité et conformité","Rapports et statistiques","Configuration générale","Gestion des transactions","Direction générale"];
 function formField(label,name,opts,full=false){return `<div class="field${full?" full":""}"><label>${label} *</label>${Array.isArray(opts)?`<select name="${name}" required>${opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input name="${name}" required ${opts||""}>`}</div>`}
 function formModal(title,formId,fields,saveAction,saveLabel){openModal(title,`<form id="${formId}" class="form-grid">${fields}<div class="field full"><span class="helper">Données fictives uniquement. Cette action n'engage aucune opération réelle.</span></div></form>`,`<button class="btn" data-action="close-modal">Annuler</button><button class="btn btn-primary" data-action="${saveAction}">${saveLabel}</button>`)}
@@ -477,7 +492,8 @@ function saveForm(formId,key,prefix,transform){const f=document.getElementById(f
 document.addEventListener("click",e=>{
  const p=e.target.closest("[data-page]");if(p){go(p.dataset.page);return}
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;
- if(a==="new-user")createUser();else if(a==="new-incident")createIncident();else if(forms[a])openRecordForm(a);
+ if(a==="navigate-back")navigateBack();
+ else if(a==="new-user")createUser();else if(a==="new-incident")createIncident();else if(forms[a])openRecordForm(a);
  else if(a==="save-user"){const f=document.getElementById("user-form");if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));if(store.users.some(x=>x.email.toLowerCase()===d.email.toLowerCase())||(store.userRequests||[]).some(x=>x.email.toLowerCase()===d.email.toLowerCase()&&x.status==="En attente")){toast("Cette adresse est déjà utilisée ou fait l'objet d'une demande.","error");return}store.userRequests=store.userRequests||[];store.userRequests.unshift({id:nextId("DEM",store.userRequests),...d,status:"En attente",requested:new Date().toLocaleDateString("fr-FR"),requester:"Responsable habilité — démonstration"});store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:"Demande de création soumise",actor:"Responsable habilité — démo",severity:"Information",date:new Date().toLocaleString("fr-FR")});persist();closeModal();render();toast("Demande enregistrée en attente de validation.")} 
  else if(a==="approve-user-request"||a==="reject-user-request"){const r=(store.userRequests||[]).find(x=>x.id===id);if(!r||r.status!=="En attente")return;const approved=a==="approve-user-request";if(!confirm(`${approved?"Approuver":"Rejeter"} la demande ${r.id} ?`))return;r.status=approved?"Approuvée":"Rejetée";r.decision=approved?"Approuvée par responsable démo":"Rejetée par responsable démo";r.decided=new Date().toLocaleString("fr-FR");if(approved){store.users.unshift({id:nextId("USR",store.users),name:r.name,email:r.email,role:r.role,service:r.service,privilege:r.privilege,status:"Actif",created:new Date().toLocaleDateString("fr-FR"),requestId:r.id})}store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:`Demande ${r.id} ${approved?"approuvée":"rejetée"}`,actor:"Responsable habilité — démo",severity:"Information",date:new Date().toLocaleString("fr-FR")});persist();render();toast(approved?"Demande approuvée : compte fictif créé.":"Demande rejetée.")}
  else if(a==="save-incident"){const f=document.getElementById("incident-form");if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));store.incidents.unshift({id:`INC-${new Date().getFullYear()}-${String(store.incidents.length+42).padStart(4,"0")}`,...d,status:"Signalé",date:new Date().toLocaleDateString("fr-FR")});persist();closeModal();render();toast("Incident enregistré.")}
