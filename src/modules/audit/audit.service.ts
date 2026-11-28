@@ -32,7 +32,12 @@ export class AuditService {
    * the complete business/audit operation rather than append to a stale head.
    */
   async record(input: RecordAuditInput): Promise<AuditEvent> {
-    const previousEventHash = await this.store.getHeadHash();
+    let previousEventHash: string | null;
+    try {
+      previousEventHash = await this.store.getHeadHash();
+    } catch {
+      throw new InternalServerErrorException('AUDIT_READ_HEAD_FAILED');
+    }
 
     const event = createAuditEvent({
       ...input,
