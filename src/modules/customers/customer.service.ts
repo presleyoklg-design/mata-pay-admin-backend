@@ -174,4 +174,41 @@ export class CustomerService {
       select: { reference: true, type: true, status: true, productCode: true, amount: true, currency: true, requestedAt: true, decidedAt: true, receiptReference: true, rejectionReason: true },
     });
   }
+
+  listSavingsAccounts(customerId: string) {
+    return this.prisma.customerSavingsAccount.findMany({
+      where: { customerAccountId: customerId },
+      orderBy: { productCode: 'asc' },
+      select: { productCode: true, balance: true, currency: true, updatedAt: true },
+    });
+  }
+
+  async getDepositReceipt(customerId: string, reference: string) {
+    const request = await this.prisma.customerRequest.findFirst({
+      where: {
+        customerAccountId: customerId,
+        reference,
+        type: 'SAVINGS_DEPOSIT',
+        status: 'APPROVED',
+        receiptReference: { not: null },
+      },
+      include: {
+        ledgerEntry: { select: { reference: true, amount: true, currency: true, balanceAfter: true, createdAt: true } },
+      },
+    });
+    if (!request || !request.ledgerEntry) {
+      throw new BadRequestException('Reçu indisponible : dépôt non validé ou écriture comptable absente.');
+    }
+    return {
+      receiptReference: request.receiptReference,
+      requestReference: request.reference,
+      productCode: request.productCode,
+      amount: request.amount,
+      currency: request.currency,
+      paymentChannel: request.paymentChannel,
+      paymentReference: request.paymentReference,
+      validatedAt: request.decidedAt,
+      ledger: request.ledgerEntry,
+    };
+  }
 }
