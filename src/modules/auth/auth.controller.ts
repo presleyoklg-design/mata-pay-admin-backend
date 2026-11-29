@@ -33,6 +33,6 @@ export class AuthController {
     if (!principal?.sessionId) {
       throw new UnauthorizedException('Session administrateur invalide.');
     }
-    await this.authService.revokeSession(principal.sessionId);
+    await this.authService.revokeSession(principal.sessionId, principal.accountId);
   }
 }
