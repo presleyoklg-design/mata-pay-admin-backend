@@ -12,6 +12,9 @@ export class CustomerRegisterDto {
 }
 
 export class CustomerVerifyDto {
+  @IsString() @Matches(/^[0-9a-f-]{36}$/i)
+  verificationId!: string;
+
   @IsString() @IsIn(['PHONE', 'EMAIL'])
   channel!: 'PHONE' | 'EMAIL';
 
