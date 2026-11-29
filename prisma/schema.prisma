@@ -186,6 +186,7 @@ model CustomerAccount {
   sessions        CustomerSession[]
   verifications   CustomerVerification[]
   requests        CustomerRequest[]
+  savingsAccounts CustomerSavingsAccount[]
 
   @@map("customer_accounts")
 }
@@ -239,8 +240,52 @@ model CustomerRequest {
   receiptReference  String?              @unique @map("receipt_reference")
   customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
   decidedByAdmin    AdminAccount?        @relation(fields: [decidedByAdminId], references: [id], onDelete: Restrict)
+  ledgerEntry       CustomerLedgerEntry?
 
   @@index([status, type, requestedAt])
   @@index([customerAccountId, requestedAt])
   @@map("customer_requests")
+}
+
+
+/// Product-specific customer savings balance. Balance changes only with a ledger entry.
+model CustomerSavingsAccount {
+  id                String               @id @default(uuid()) @db.Uuid
+  customerAccountId String               @db.Uuid @map("customer_account_id")
+  productCode       String               @map("product_code")
+  currency          String               @default("XAF") @db.Char(3)
+  balance           Int                  @default(0)
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+  customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  entries           CustomerLedgerEntry[]
+
+  @@unique([customerAccountId, productCode])
+  @@index([customerAccountId])
+  @@map("customer_savings_accounts")
+}
+
+/// Append-only record of posted savings movements. One request can post at most once.
+model CustomerLedgerEntry {
+  id                String                  @id @default(uuid()) @db.Uuid
+  reference         String                  @unique
+  savingsAccountId  String                  @db.Uuid @map("savings_account_id")
+  customerRequestId String                  @unique @db.Uuid @map("customer_request_id")
+  amount            Int
+  direction         CustomerLedgerDirection
+  balanceAfter      Int                     @map("balance_after")
+  currency          String                  @default("XAF") @db.Char(3)
+  postedByAdminId   String                  @db.Uuid @map("posted_by_admin_id")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  savingsAccount    CustomerSavingsAccount  @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
+  customerRequest   CustomerRequest         @relation(fields: [customerRequestId], references: [id], onDelete: Restrict)
+  postedByAdmin     AdminAccount            @relation(fields: [postedByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([savingsAccountId, createdAt])
+  @@map("customer_ledger_entries")
+}
+
+enum CustomerLedgerDirection {
+  CREDIT
+  DEBIT
 }
