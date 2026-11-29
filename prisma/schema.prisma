@@ -41,7 +41,7 @@ model Role {
   id             String              @id @default(uuid()) @db.Uuid
   code           String              @unique
   name           String
-  privilegeLevel PrivilegeLevel      @map("privilege_level")
+  privilegeLevel PrivilegeLevel?     @map("privilege_level")
   isSystemRole   Boolean             @default(false) @map("is_system_role")
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
