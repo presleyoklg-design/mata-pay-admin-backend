@@ -380,6 +380,8 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
  .role-profile-card p{min-height:75px}
 }
 
+/* V13 — accès visible aux notifications et au profil */
+.notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#34485d;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.notification-trigger:hover{background:#f1f5f8;border-color:#c8d4df}.notification-trigger span{font-size:17px}.notification-trigger i{position:absolute;width:7px;height:7px;border-radius:50%;background:#d75b5b;right:7px;top:6px;border:1px solid #fff}.top-avatar{border:0;cursor:pointer}.top-avatar:focus-visible,.notification-trigger:focus-visible{outline:3px solid #69b7ab;outline-offset:2px}.notification-pop{max-height:min(70vh,520px);overflow-y:auto}.notification-pop p{font-size:12px;line-height:1.5}@media(max-width:760px){.topbar-actions{gap:8px}.system-status{display:none}.notification-trigger{min-height:38px;padding:0 9px}.notification-pop{right:10px;top:58px;width:min(360px,calc(100vw - 20px));z-index:1000}.top-avatar{flex:none}}
 </style>
 </head>
 <body>
@@ -428,8 +430,8 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
             <div id="quick-nav-results" class="quick-nav-results hidden"></div>
           </div>
           <div class="system-status"><span class="live-dot"></span> Tous les services de démo actifs</div>
-          <button type="button" class="icon-btn notification-trigger" data-action="notifications" aria-label="Notifications">♧<i></i></button>
-          <div class="top-avatar profile-photo-slot" id="top-profile-avatar">DG</div>
+          <button type="button" class="notification-trigger" data-action="notifications" aria-label="Ouvrir le centre de notifications"><span aria-hidden="true">♧</span><b>Notifications</b><i aria-hidden="true"></i></button>
+          <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir les options de profil">DG</button>
         </div>
       </header>
       <section class="page-wrap">
