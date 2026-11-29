@@ -12,9 +12,15 @@ Les mots de passe sont dérivés avec scrypt et un sel aléatoire individuel. Se
 
 Les permissions et rôles sont rechargés depuis les relations PostgreSQL à chaque authentification de requête ; aucune permission fournie par le client n'est acceptée.
 
-## Provisionnement des comptes
+## Provisionnement initial des comptes
 
-Aucune route publique d'inscription ou de création de compte n'existe. Les comptes doivent être créés par une procédure de provisionnement contrôlée, après validation des responsables habilités. Le service expose une méthode de dérivation scrypt destinée à cette procédure ; elle ne constitue pas un endpoint HTTP.
+Aucune route publique d'inscription ou de création de compte n'existe. Une commande locale interactive est disponible : `npm run provision:admin`. Elle exige un terminal interactif, demande l'identifiant et le mot de passe sans afficher ce dernier, confirme la saisie, puis exige le mot `PROVISIONNER`. Le mot de passe est dérivé avec scrypt et un sel aléatoire ; il n'est ni passé en argument, ni affiché, ni écrit dans les journaux.
+
+**La commande crée uniquement un compte au statut `PENDING`, sans rôle et sans permission.** Elle ne crée aucun compte actif, ne confère pas le rôle SA et ne contourne pas les validations indépendantes. L'activation et l'attribution du rôle SA restent bloquées jusqu'à approbation formelle et procédure séparée. Ne pas exécuter cette commande sur une base de production avant revue et validation de la procédure.
+
+## Catalogue initial des rôles et permissions
+
+Après les migrations, `npm run db:seed` synchronise de manière idempotente les huit rôles de référence et le vocabulaire des permissions atomiques. Les niveaux P1 à P4 restent non renseignés. Le seed ne crée aucune ligne dans `role_permissions` : aucun droit n'est accordé à un rôle tant que la matrice n'a pas été approuvée. Les entrées déjà présentes ne sont pas supprimées.
 
 ## Mise en service technique
 
