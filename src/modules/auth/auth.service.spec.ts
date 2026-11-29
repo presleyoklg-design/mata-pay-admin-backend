@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
   let service: AuthService;
+  let audit: { record: jest.Mock };
   let prisma: {
     adminAccount: { findUnique: jest.Mock };
     adminSession: {
@@ -40,7 +41,8 @@ describe('AuthService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    service = new AuthService(prisma as unknown as PrismaService);
+    audit = { record: jest.fn().mockResolvedValue({}) };
+    service = new AuthService(prisma as unknown as PrismaService, audit as never);
   });
 
   it('creates salted scrypt password hashes and issues opaque sessions', async () => {
@@ -57,6 +59,9 @@ describe('AuthService', () => {
     expect(result.tokenType).toBe('Bearer');
     expect(result.accessToken).toMatch(/^[A-Za-z0-9_-]{40,64}$/);
     expect(prisma.adminSession.create).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: 'account-1', action: 'ADMIN_LOGIN_SUCCESS', outcome: 'SUCCESS',
+    }));
     const savedSession = prisma.adminSession.create.mock.calls[0][0].data;
     expect(savedSession.tokenHash).toHaveLength(64);
     expect(savedSession.tokenHash).not.toBe(result.accessToken);
@@ -73,6 +78,9 @@ describe('AuthService', () => {
       service.login('ADMIN-001', 'incorrect-password'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.adminSession.create).not.toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'ADMIN_LOGIN_DENIED', outcome: 'DENIED',
+    }));
   });
 
   it('rejects accounts that are not ACTIVE', async () => {
@@ -88,6 +96,9 @@ describe('AuthService', () => {
       service.login('ADMIN-001', 'Correct-Horse-Battery-42!'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.adminSession.create).not.toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'ADMIN_LOGIN_DENIED', outcome: 'DENIED', targetAccountId: 'account-1',
+    }));
   });
 
   it('loads role grants from database relations for a valid session', async () => {
@@ -123,10 +134,13 @@ describe('AuthService', () => {
   });
 
   it('revokes the current session without deleting its record', async () => {
-    await service.revokeSession('session-1');
+    await service.revokeSession('session-1', 'account-1');
     expect(prisma.adminSession.updateMany).toHaveBeenCalledWith({
       where: { id: 'session-1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: 'account-1', action: 'ADMIN_LOGOUT_SUCCESS', outcome: 'SUCCESS',
+    }));
   });
 });
