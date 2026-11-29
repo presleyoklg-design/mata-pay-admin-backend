@@ -2,7 +2,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import { AdminAuthenticatedPrincipal } from './admin-authenticated-principal';
 
@@ -27,7 +28,10 @@ type AccountWithGrants = {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   private derivePasswordHash(password: string, salt: Buffer): Promise<Buffer> {
     return new Promise((resolve, reject) => {
@@ -127,11 +131,13 @@ export class AuthService {
     if (!account) {
       // Perform a comparable password derivation to reduce identifier timing leaks.
       await this.derivePasswordHash(password, Buffer.alloc(16, 7));
+      await this.recordAuthenticationDenial('UNKNOWN');
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
     const passwordIsValid = await this.verifyPassword(password, account.passwordHash);
     if (!passwordIsValid || account.status !== 'ACTIVE') {
+      await this.recordAuthenticationDenial(account.id);
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
@@ -139,13 +145,32 @@ export class AuthService {
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
-    await this.prisma.adminSession.create({
+    const session = await this.prisma.adminSession.create({
       data: {
         adminAccountId: account.id,
         tokenHash,
         expiresAt,
       },
     });
+
+    try {
+      await this.audit.record({
+        actorAccountId: account.id,
+        actorType: 'HUMAN',
+        action: 'ADMIN_LOGIN_SUCCESS',
+        targetAccountId: account.id,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Authentification administrateur réussie.',
+        outcome: 'SUCCESS',
+      });
+    } catch (error) {
+      await this.prisma.adminSession.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw error;
+    }
 
     return {
       accessToken: rawToken,
@@ -200,10 +225,36 @@ export class AuthService {
     };
   }
 
-  async revokeSession(sessionId: string): Promise<void> {
-    await this.prisma.adminSession.updateMany({
+  private async recordAuthenticationDenial(targetAccountId: string): Promise<void> {
+    await this.audit.record({
+      actorAccountId: 'SYSTEM',
+      actorType: 'SYSTEM',
+      action: 'ADMIN_LOGIN_DENIED',
+      targetAccountId,
+      scope: 'AUTHENTICATION',
+      requestId: randomUUID(),
+      reason: 'Identifiants incorrects ou compte indisponible.',
+      outcome: 'DENIED',
+    });
+  }
+
+  async revokeSession(sessionId: string, actorAccountId: string): Promise<void> {
+    const result = await this.prisma.adminSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+
+    if (result.count > 0) {
+      await this.audit.record({
+        actorAccountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_LOGOUT_SUCCESS',
+        targetAccountId: actorAccountId,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Déconnexion administrateur et révocation de session.',
+        outcome: 'SUCCESS',
+      });
+    }
   }
 }
