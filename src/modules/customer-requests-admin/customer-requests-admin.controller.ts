@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
 import { CustomerRequestsAdminService } from './customer-requests-admin.service';
 
@@ -14,8 +14,8 @@ export class CustomerRequestsAdminController {
   ) {
     const allowedStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
     const allowedTypes = ['SAVINGS_DEPOSIT', 'MONTHLY_WITHDRAWAL'];
-    if (status && !allowedStatuses.includes(status)) return [];
-    if (type && !allowedTypes.includes(type)) return [];
+    if (status && !allowedStatuses.includes(status)) throw new BadRequestException('Statut de demande invalide.');
+    if (type && !allowedTypes.includes(type)) throw new BadRequestException('Type de demande invalide.');
     return this.requests.list(status, type);
   }
 }
