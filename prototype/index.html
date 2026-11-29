@@ -382,7 +382,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 
 /* V13 — accès visible aux notifications et au profil */
 .notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#34485d;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.notification-trigger:hover{background:#f1f5f8;border-color:#c8d4df}.notification-trigger span{font-size:17px}.notification-trigger i{position:absolute;width:7px;height:7px;border-radius:50%;background:#d75b5b;right:7px;top:6px;border:1px solid #fff}.top-avatar{border:0;cursor:pointer}.top-avatar:focus-visible,.notification-trigger:focus-visible{outline:3px solid #69b7ab;outline-offset:2px}.notification-pop{max-height:min(70vh,520px);overflow-y:auto}.notification-pop p{font-size:12px;line-height:1.5}@media(max-width:760px){.topbar-actions{gap:8px}.system-status{display:none}.notification-trigger{min-height:38px;padding:0 9px}.notification-pop{right:10px;top:58px;width:min(360px,calc(100vw - 20px));z-index:1000}.top-avatar{flex:none}}
-</style>
+.profile-account-select{width:100%;margin:7px 0 10px;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#263746;font-size:12px}.profile-pop label{font-size:11px;font-weight:700;color:#526276}.profile-pop{max-height:min(70vh,520px);overflow-y:auto}.profile-pop p{font-size:12px;line-height:1.5}</style>
 </head>
 <body>
   <div class="app-shell">
@@ -511,29 +511,23 @@ function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY));retur
 function saveStore(d){try{localStorage.setItem(KEY,JSON.stringify(d));return true}catch(e){console.error("Stockage local indisponible",e);return false}}
 function resetStore(){const d=structuredClone(seed);saveStore(d);return d}
 
-function getAdminPhoto(){try{return localStorage.getItem("mata-pay-admin-profile-photo")||""}catch{return ""}}
+function getCurrentProfileId(){return localStorage.getItem("mata-pay-current-profile-id")||"DG"}
+function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||(getCurrentProfileId()==="DG"?localStorage.getItem("mata-pay-admin-profile-photo")||"":"")}catch{return ""}}
 function paintAdminPhoto(){
- const photo=getAdminPhoto();
- ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{
-  const el=document.getElementById(id);if(!el)return;
-  el.innerHTML=photo?`<img src="${photo}" alt="Photo de profil de l’administrateur">`:"DG";
- })
+ const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
+ ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
+ const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile?.role||"Direction générale";
 }
 function openProfileMenu(){
  document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
- const photo=getAdminPhoto(),n=document.createElement("div");n.className="notification-pop profile-pop";
- n.innerHTML=`<h3>Profil administrateur</h3>
- <div class="profile-photo-editor"><div class="profile-photo-preview">${photo?`<img src="${photo}" alt="Photo actuelle">`:"DG"}</div>
- <div class="profile-photo-actions"><button type="button" class="btn btn-sm btn-primary" data-action="choose-profile-photo">Ajouter / modifier la photo</button>
- <small>JPG, PNG ou WebP · 2 Mo maximum · conservée sur cet appareil dans cette démo.</small></div></div>
- <input id="admin-profile-photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
- <p><b>Profil :</b> Direction générale</p><p><b>Environnement :</b> Données fictives locales</p>
- <p class="helper">La photo sert uniquement à l’affichage du profil de démonstration et ne constitue pas une preuve d’identité.</p>
- ${photo?'<button type="button" class="action-link" data-action="remove-profile-photo">Supprimer la photo</button>':''}
- <button type="button" class="btn btn-sm" data-action="close-popovers">Fermer</button>`;
+ const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),photo=getAdminPhoto(),name=profile?.name||"Direction générale";
+ const options=[{id:"DG",name:"Direction générale"},...(store.users||[]).map(x=>({id:String(x.id),name:x.name+" — "+x.role}))];
+ const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
+ const select='<label for="profile-account-select">Compte de démonstration</label><select id="profile-account-select" class="profile-account-select">'+options.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===profileId?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
+ const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG");
+ n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil. Le prototype ne dispose pas encore d’une authentification ni d’une synchronisation entre appareils.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
-
 function nextId(prefix,items){return `${prefix}-${String(items.length+1).padStart(3,"0")}`}
 
 function toast(m,type="success"){const r=document.getElementById("toast-region"),e=document.createElement("div");e.className="toast"+(type==="error"?" error":"");e.textContent=m;r.append(e);setTimeout(()=>e.remove(),3000)}
@@ -708,26 +702,20 @@ document.addEventListener("click",e=>{
  else if(a==="notifications"){const current=document.querySelector(".notification-pop:not(.profile-pop)");document.querySelectorAll(".notification-pop").forEach(x=>x.remove());if(!current){const n=document.createElement("div");n.className="notification-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Centre de notifications");n.innerHTML="<div class=\"notification-head\"><h3>Centre de notifications</h3><button type=\"button\" class=\"notification-close\" data-action=\"close-popovers\" aria-label=\"Fermer les notifications\" title=\"Fermer\">×</button></div><p><b>Incident critique</b><br>Une alerte fictive attend une revue.</p><p><b>Revue des accès</b><br>La revue périodique est à planifier.</p>";document.body.append(n)}}
  else if(a==="profile-menu"){openProfileMenu()}
  else if(a==="choose-profile-photo"){document.getElementById("admin-profile-photo-input")?.click()}
- else if(a==="remove-profile-photo"){localStorage.removeItem("mata-pay-admin-profile-photo");paintAdminPhoto();openProfileMenu();toast("Photo supprimée de cet appareil.")}
+ else if(a==="remove-profile-photo"){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));if(getCurrentProfileId()==="DG")localStorage.removeItem("mata-pay-admin-profile-photo");paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}
  else if(a==="close-popovers"){document.querySelectorAll(".notification-pop").forEach(x=>x.remove())}
  else if(a==="reset-demo"&&confirm("Réinitialiser les données locales V12 ?")){store=resetStore();render();toast("Données de démonstration V12 restaurées.")}
 });
 function applyTableFilters(){const q=(document.getElementById("table-search")?.value||"").toLocaleLowerCase("fr");const status=document.getElementById("status-filter")?.value||"";const role=document.getElementById("role-filter")?.value||"";const level=document.getElementById("level-filter")?.value||"";const recordFilter=document.getElementById("record-filter")?.value||"";document.querySelectorAll(".data-table tbody tr").forEach(r=>{const text=(r.dataset.searchable||r.textContent).toLocaleLowerCase("fr");const ok=text.includes(q)&&(!status||r.textContent.includes(status))&&(!role||r.dataset.role===role)&&(!level||r.textContent.includes(level))&&(!recordFilter||(r.dataset.filter||"")===recordFilter);r.classList.toggle("hidden",!ok)})}
 document.addEventListener("input",e=>{if(e.target.id==="table-search")applyTableFilters()});
 document.addEventListener("input",e=>{if(e.target.id!=="dashboard-search")return;const q=e.target.value.trim().toLocaleLowerCase("fr");let box=document.getElementById("dashboard-search-results");if(!box){box=document.createElement("div");box.id="dashboard-search-results";box.className="panel";box.style.margin="10px 0";e.target.closest(".ref-status-strip")?.after(box)}if(!q){box.remove();return}const groups=[["Comptes","users","users",x=>[x.id,x.name,x.email,x.role,x.service].join(" ")],["Épargne","savings","savings",x=>[x.id,x.client,x.product].join(" ")],["Prêts","loans","loans",x=>[x.id,x.client,x.type].join(" ")],["Incidents","incidents","incidents",x=>[x.id,x.title,x.service,x.status].join(" ")],["Tickets","tickets","support",x=>[x.id,x.subject,x.client,x.status].join(" ")]];const found=[];groups.forEach(([label,key,dest,fields])=>(store[key]||[]).forEach(x=>{if(fields(x).toLocaleLowerCase("fr").includes(q))found.push({label,key:dest,id:x.id,name:x.name||x.title||x.subject||x.client||x.id})}));box.innerHTML=`<div class="panel-head"><b>Résultats de recherche (${found.length})</b><button type="button" class="action-link" data-action="close-dashboard-search">Fermer</button></div>${found.length?found.slice(0,12).map(x=>`<div class="settings-row"><span><b>${esc(x.name)}</b><small>${esc(x.label)} · ${esc(x.id)}</small></span><button type="button" class="btn btn-sm" data-page="${x.key}">Ouvrir le module</button></div>`).join(""):"<p class=\"helper\">Aucun résultat correspondant.</p>"}`});
-document.addEventListener("change",e=>{if(["status-filter","role-filter","level-filter","record-filter"].includes(e.target.id))applyTableFilters();if(e.target.id==="theme-toggle"){document.body.classList.toggle("dark-mode",e.target.checked);localStorage.setItem("mata-pay-admin-theme",e.target.checked?"dark":"light");toast("Préférence appliquée.")}});
-
 document.addEventListener("change",e=>{
+ if(e.target.id==="profile-account-select"){localStorage.setItem("mata-pay-current-profile-id",e.target.value);paintAdminPhoto();openProfileMenu();return}
  if(e.target.id!=="admin-profile-photo-input"||!e.target.files?.length)return;
  const file=e.target.files[0];
  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
  if(file.size>2*1024*1024){toast("La photo doit faire 2 Mo maximum.","error");e.target.value="";return}
- const reader=new FileReader();
- reader.onload=()=>{
-  try{localStorage.setItem("mata-pay-admin-profile-photo",String(reader.result));paintAdminPhoto();openProfileMenu();toast("Photo de profil mise à jour sur cet appareil.")}
-  catch{toast("Impossible d’enregistrer cette image dans le stockage local.","error")}
- };
- reader.readAsDataURL(file);
+ const reader=new FileReader();reader.onload=()=>{try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=String(reader.result);localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo enregistrée pour ce profil sur cet appareil.")}catch{toast("Impossible d’enregistrer la photo sur cet appareil.","error")}};reader.readAsDataURL(file);
 });
 
 document.getElementById("modal-backdrop").addEventListener("click",e=>{if(e.target.id==="modal-backdrop")closeModal()});
