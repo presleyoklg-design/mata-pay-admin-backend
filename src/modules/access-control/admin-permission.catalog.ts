@@ -188,6 +188,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.customer-cases.decide',
+    description: 'Décider une demande financière clientèle après vérification des pièces et contrôles requis.',
+    risk: 'HIGH',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
     code: 'admin.customer-cases.update',
     description: 'Mettre à jour les éléments de suivi clientèle autorisés.',
     risk: 'ELEVATED',
