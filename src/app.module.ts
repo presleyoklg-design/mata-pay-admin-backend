@@ -4,6 +4,7 @@ import { AccessControlModule } from './modules/access-control/access-control.mod
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminAccountsModule } from './modules/admin-accounts/admin-accounts.module';
 import { CustomerModule } from './modules/customers/customer.module';
+import { CustomerRequestsAdminModule } from './modules/customer-requests-admin/customer-requests-admin.module';
 import { AppController } from './app.controller';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
@@ -16,6 +17,7 @@ import { AdminPermissionGuard } from './modules/access-control/admin-permission.
     AuthModule,
     AdminAccountsModule,
     CustomerModule,
+    CustomerRequestsAdminModule,
   ],
   controllers: [AppController],
   providers: [
