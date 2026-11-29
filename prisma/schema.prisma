@@ -211,6 +211,7 @@ model CustomerVerification {
   status            CustomerVerificationStatus   @default(PENDING)
   expiresAt         DateTime                     @map("expires_at")
   verifiedAt        DateTime?                    @map("verified_at")
+  attempts          Int                          @default(0)
   createdAt         DateTime                     @default(now()) @map("created_at")
   customerAccount   CustomerAccount              @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
 
