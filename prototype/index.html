@@ -382,7 +382,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 
 /* V13 — accès visible aux notifications et au profil */
 .notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#34485d;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.notification-trigger:hover{background:#f1f5f8;border-color:#c8d4df}.notification-trigger span{font-size:17px}.notification-trigger i{position:absolute;width:7px;height:7px;border-radius:50%;background:#d75b5b;right:7px;top:6px;border:1px solid #fff}.top-avatar{border:0;cursor:pointer}.top-avatar:focus-visible,.notification-trigger:focus-visible{outline:3px solid #69b7ab;outline-offset:2px}.notification-pop{max-height:min(70vh,520px);overflow-y:auto}.notification-pop p{font-size:12px;line-height:1.5}@media(max-width:760px){.topbar-actions{gap:8px}.system-status{display:none}.notification-trigger{min-height:38px;padding:0 9px}.notification-pop{right:10px;top:58px;width:min(360px,calc(100vw - 20px));z-index:1000}.top-avatar{flex:none}}
-.profile-account-select{width:100%;margin:7px 0 10px;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#263746;font-size:12px}.profile-pop label{font-size:11px;font-weight:700;color:#526276}.profile-pop{max-height:min(70vh,520px);overflow-y:auto}.profile-pop p{font-size:12px;line-height:1.5}</style>
+.profile-account-select{width:100%;margin:7px 0 10px;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#263746;font-size:12px}.profile-pop label{font-size:11px;font-weight:700;color:#526276}.profile-pop{max-height:min(70vh,520px);overflow-y:auto}.profile-pop p{font-size:12px;line-height:1.5}\n/* V13 — lisibilité du centre de notifications */\n.notification-trigger{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:7px 10px;color:#526276;font-size:10px;font-weight:700;min-height:34px}\n.notification-trigger:hover{background:#f6f9fa;border-color:#cbd7e1}\n.notification-trigger i{position:static;display:inline-block;width:7px;height:7px;flex:none}\n.notification-trigger i.hidden{display:none!important}\n.notification-pop p{overflow-wrap:anywhere}\n.profile-photo-preview img{object-fit:cover}\n</style>
 </head>
 <body>
   <div class="app-shell">
@@ -528,7 +528,14 @@ function openProfileMenu(){
  n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil. Le prototype ne dispose pas encore d’une authentification ni d’une synchronisation entre appareils.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
-function nextId(prefix,items){return `${prefix}-${String(items.length+1).padStart(3,"0")}`}
+function nextId(prefix,items=[]){
+ let max=0;
+ (Array.isArray(items)?items:[]).forEach(item=>{
+  const match=String(item?.id||"").match(new RegExp("^"+prefix+"-(\\d+)$"));
+  if(match)max=Math.max(max,Number(match[1])||0);
+ });
+ return `${prefix}-${String(max+1).padStart(3,"0")}`;
+}
 
 function toast(m,type="success"){const r=document.getElementById("toast-region"),e=document.createElement("div");e.className="toast"+(type==="error"?" error":"");e.textContent=m;r.append(e);setTimeout(()=>e.remove(),3000)}
 let modalHistoryOpen=false;
@@ -634,7 +641,14 @@ function renderPage(p,s){if(p==="dashboard")return dashboard(s);if(p==="users")r
 const titles={dashboard:"Vue générale",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale"};
 let store=loadStore(),page="dashboard";const content=document.getElementById("page-content");
 function persist(){const ok=saveStore(store);badges();if(!ok)toast("Stockage local indisponible : les changements ne sont peut-être pas conservés.","error");return ok}
-function badges(){document.getElementById("user-nav-count").textContent=store.users.length;document.getElementById("incident-nav-count").textContent=store.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length}
+function badges(){
+ document.getElementById("user-nav-count").textContent=store.users.length;
+ document.getElementById("incident-nav-count").textContent=store.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length;
+ let pending=(store.userRequests||[]).filter(x=>x.status==="En attente").length+(store.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status)).length;
+ try{pending+=JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]").filter(x=>x.status==="En attente de validation").length+JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]").filter(x=>x.status==="À étudier").length}catch{}
+ const trigger=document.querySelector("[data-action=notifications]");
+ if(trigger){trigger.setAttribute("aria-label",pending?("Ouvrir le centre de notifications, "+pending+" élément(s) en attente"):"Ouvrir le centre de notifications");const mark=trigger.querySelector("i");if(mark)mark.classList.toggle("hidden",pending===0)}
+}
 
 function viewDemoRecord(key,id){
  const data=store[key],record=Array.isArray(data)?data.find(x=>String(x.id)===String(id)):null;
@@ -676,7 +690,7 @@ document.addEventListener("click",e=>{
  else if(a==="save-role-assignment"){const f=document.getElementById("role-assignment-form");const d=readValidatedForm(f);if(!d)return;const list=JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]");list.unshift({id:"RAT-"+Date.now(),...d,status:"En attente de validation",created:new Date().toLocaleString("fr-FR")});localStorage.setItem("mataPayRoleAssignments",JSON.stringify(list));closeModal();toast("Demande d'attribution enregistrée localement.");}
  else if(a==="save-user"){const f=document.getElementById("user-form");const d=readValidatedForm(f);if(!d)return;if(store.users.some(x=>(x.email||"").trim().toLowerCase()===d.email)||(store.userRequests||[]).some(x=>(x.email||"").trim().toLowerCase()===d.email&&x.status==="En attente")){toast("Cette adresse est déjà utilisée ou fait l'objet d'une demande.","error");return}store.userRequests=store.userRequests||[];store.userRequests.unshift({id:nextId("DEM",store.userRequests),...d,status:"En attente",requested:new Date().toLocaleDateString("fr-FR"),requester:"Responsable habilité — démonstration"});store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:"Demande de création soumise",actor:"Responsable habilité — démo",severity:"Information",date:new Date().toLocaleString("fr-FR")});persist();closeModal();render();toast("Demande enregistrée en attente de validation.")} 
  else if(a==="approve-user-request"||a==="reject-user-request"){const r=(store.userRequests||[]).find(x=>x.id===id);if(!r||r.status!=="En attente")return;const approved=a==="approve-user-request";if(!confirm(`${approved?"Approuver":"Rejeter"} la demande ${r.id} ?`))return;r.status=approved?"Approuvée":"Rejetée";r.decision=approved?"Approuvée par responsable démo":"Rejetée par responsable démo";r.decided=new Date().toLocaleString("fr-FR");if(approved){store.users.unshift({id:nextId("USR",store.users),name:r.name,email:r.email,role:r.role,service:r.service,privilege:r.privilege,status:"Actif",created:new Date().toLocaleDateString("fr-FR"),requestId:r.id})}store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:`Demande ${r.id} ${approved?"approuvée":"rejetée"}`,actor:"Responsable habilité — démo",targetAccountId:r.id,severity:"Information",date:new Date().toLocaleString("fr-FR"),reason:r.reason||"Non renseignée",outcome:approved?"SUCCESS":"DENIED"});persist();render();toast(approved?"Demande approuvée : compte fictif créé.":"Demande rejetée.")}
- else if(a==="save-incident"){const f=document.getElementById("incident-form");const d=readValidatedForm(f);if(!d)return;store.incidents.unshift({id:`INC-${new Date().getFullYear()}-${String(store.incidents.length+42).padStart(4,"0")}`,...d,status:"Signalé",date:new Date().toLocaleDateString("fr-FR")});persist();closeModal();render();toast("Incident enregistré.")}
+ else if(a==="save-incident"){const f=document.getElementById("incident-form");const d=readValidatedForm(f);if(!d)return;store.incidents.unshift({id:`INC-${new Date().getFullYear()}-${Date.now()}`,...d,status:"Signalé",date:new Date().toLocaleDateString("fr-FR")});persist();closeModal();render();toast("Incident enregistré.")}
  else if(a==="save-savings")saveForm("savings-form","savings","EPG",(d,x)=>({id:nextId("EPG",x),...d,updated:new Date().toLocaleDateString("fr-FR")}));
  else if(a==="save-loan")saveForm("loan-form","loans","PRE",(d,x)=>({id:nextId("PRE",x),...d,date:new Date().toLocaleDateString("fr-FR")}));
  else if(a==="save-ticket")saveForm("ticket-form","tickets","TCK",(d,x)=>({id:nextId("TCK",x),...d,status:"Ouvert",date:new Date().toLocaleDateString("fr-FR")}));
@@ -699,7 +713,22 @@ document.addEventListener("click",e=>{
   // L’avertissement de démonstration reste visible en permanence.
  else if(a==="open-sidebar")document.getElementById("sidebar").classList.add("open");
  else if(a==="close-sidebar")document.getElementById("sidebar").classList.remove("open");
- else if(a==="notifications"){const current=document.querySelector(".notification-pop:not(.profile-pop)");document.querySelectorAll(".notification-pop").forEach(x=>x.remove());if(!current){const n=document.createElement("div");n.className="notification-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Centre de notifications");n.innerHTML="<div class=\"notification-head\"><h3>Centre de notifications</h3><button type=\"button\" class=\"notification-close\" data-action=\"close-popovers\" aria-label=\"Fermer les notifications\" title=\"Fermer\">×</button></div><p><b>Incident critique</b><br>Une alerte fictive attend une revue.</p><p><b>Revue des accès</b><br>La revue périodique est à planifier.</p>";document.body.append(n)}}
+ else if(a==="notifications"){
+ const current=document.querySelector(".notification-pop:not(.profile-pop)");
+ document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
+ if(!current){
+  const notices=[];
+  (store.userRequests||[]).filter(x=>x.status==="En attente").forEach(x=>notices.push({title:"Demande de création en attente",detail:(x.name||x.id)+" · "+x.id}));
+  (store.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status)).forEach(x=>notices.push({title:"Incident à suivre · "+(x.level||"À qualifier"),detail:(x.title||x.id)+" · "+x.status}));
+  try{
+   JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]").filter(x=>x.status==="En attente de validation").forEach(x=>notices.push({title:"Attribution de rôle à valider",detail:(x.name||x.user||x.id)+" · "+x.id}));
+   JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]").filter(x=>x.status==="À étudier").forEach(x=>notices.push({title:"Proposition de rôle à étudier",detail:(x.name||x.role||x.id)+" · "+x.id}));
+  }catch(error){console.warn("Notifications locales illisibles",error)}
+  const n=document.createElement("div");n.className="notification-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Centre de notifications");
+  n.innerHTML="<div class=\"notification-head\"><h3>Centre de notifications</h3><button type=\"button\" class=\"notification-close\" data-action=\"close-popovers\" aria-label=\"Fermer les notifications\" title=\"Fermer\">×</button></div>"+(notices.length?notices.slice(0,12).map(x=>"<p><b>"+esc(x.title)+"</b><br>"+esc(x.detail)+"</p>").join(""):"<p>Aucune notification en attente. Les nouveaux éléments de démonstration apparaîtront ici.</p>");
+  document.body.append(n);
+ }
+}
  else if(a==="profile-menu"){openProfileMenu()}
  else if(a==="choose-profile-photo"){document.getElementById("admin-profile-photo-input")?.click()}
  else if(a==="remove-profile-photo"){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));if(getCurrentProfileId()==="DG")localStorage.removeItem("mata-pay-admin-profile-photo");paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}
@@ -715,7 +744,21 @@ document.addEventListener("change",e=>{
  const file=e.target.files[0];
  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
  if(file.size>2*1024*1024){toast("La photo doit faire 2 Mo maximum.","error");e.target.value="";return}
- const reader=new FileReader();reader.onload=()=>{try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=String(reader.result);localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo enregistrée pour ce profil sur cet appareil.")}catch{toast("Impossible d’enregistrer la photo sur cet appareil.","error")}};reader.readAsDataURL(file);
+ const reader=new FileReader();reader.onload=()=>{
+  const img=new Image();
+  img.onload=()=>{
+   try{
+    const maxSide=512,scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const compactPhoto=canvas.toDataURL("image/jpeg",0.82);
+    const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=compactPhoto;
+    localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo optimisée et enregistrée pour ce profil sur cet appareil.");
+   }catch{toast("Stockage local insuffisant : réduisez la taille de la photo.","error")}
+  };
+  img.onerror=()=>toast("Cette image ne peut pas être ouverte.","error");
+  img.src=String(reader.result);
+ };reader.readAsDataURL(file);
 });
 
 document.getElementById("modal-backdrop").addEventListener("click",e=>{if(e.target.id==="modal-backdrop")closeModal()});
