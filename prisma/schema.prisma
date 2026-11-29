@@ -32,6 +32,7 @@ model AdminAccount {
   createdAt              DateTime            @default(now()) @map("created_at")
   updatedAt              DateTime            @updatedAt @map("updated_at")
   roles                  AdminAccountRole[]
+  sessions               AdminSession[]
 
   @@map("admin_accounts")
 }
@@ -123,4 +124,17 @@ model AuditChainHead {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("audit_chain_head")
+}
+
+model AdminSession {
+  id             String       @id @default(uuid()) @db.Uuid
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  tokenHash      String       @unique @db.Char(64) @map("token_hash")
+  expiresAt      DateTime     @map("expires_at")
+  revokedAt      DateTime?    @map("revoked_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+
+  @@index([adminAccountId, expiresAt])
+  @@map("admin_sessions")
 }
