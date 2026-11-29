@@ -12,9 +12,8 @@ export class CustomerController {
   register(@Body() body: CustomerRegisterDto) { return this.customers.register(body); }
 
   @Public() @Post('verify')
-  verify(@Body() body: CustomerVerifyDto, @Headers('x-customer-id') customerId: string) {
-    if (!customerId) throw new Error('Identifiant client manquant.');
-    return this.customers.verify(customerId, body.channel, body.code);
+  verify(@Body() body: CustomerVerifyDto) {
+    return this.customers.verify(body.verificationId, body.channel, body.code);
   }
 
   @Public() @Post('login')
