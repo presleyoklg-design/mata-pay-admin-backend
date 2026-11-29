@@ -4,6 +4,7 @@ import { AccessControlModule } from './modules/access-control/access-control.mod
 import { AppController } from './app.controller';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
+import { AdminPermissionGuard } from './modules/access-control/admin-permission.guard';
 
 @Module({
   imports: [
@@ -14,6 +15,9 @@ import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
     AccessControlModule,
   ],
   controllers: [AppController],
-  providers: [{ provide: APP_GUARD, useClass: AdminAuthGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: AdminAuthGuard },
+    { provide: APP_GUARD, useClass: AdminPermissionGuard },
+  ],
 })
 export class AppModule {}
