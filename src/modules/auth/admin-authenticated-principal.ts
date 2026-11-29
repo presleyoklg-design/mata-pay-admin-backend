@@ -9,8 +9,13 @@ export interface AdminAuthenticatedPrincipal {
   readonly accountId: string;
   readonly status: AccessAccountStatus;
   readonly permissions: readonly string[];
+  readonly roleCodes: readonly string[];
+  readonly sessionId: string;
 }
 
 export interface AdminAuthenticatedRequest {
-  readonly adminPrincipal?: AdminAuthenticatedPrincipal;
+  adminPrincipal?: AdminAuthenticatedPrincipal;
+  readonly headers?: {
+    readonly authorization?: string;
+  };
 }
