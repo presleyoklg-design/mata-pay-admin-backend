@@ -1,222 +1,313 @@
-// MATA-PAY ADMIN — administrative identity, access control and customer ledger.
+// MATA-PAY ADMIN — initial administrative identity and access model.
+// Financial operations are intentionally excluded from this schema at this stage.
+
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-enum AdminAccountStatus { PENDING ACTIVE SUSPENDED DISABLED }
-enum PrivilegeLevel { P1 P2 P3 P4 }
+
+enum AdminAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum PrivilegeLevel {
+  P1
+  P2
+  P3
+  P4
+}
+
 model AdminAccount {
-  id String @id @default(uuid()) @db.Uuid
-  professionalIdentifier String @unique @map("professional_identifier")
-  passwordHash String @map("password_hash")
-  status AdminAccountStatus @default(PENDING)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  roles AdminAccountRole[]
-  sessions AdminSession[]
+  id                     String              @id @default(uuid()) @db.Uuid
+  professionalIdentifier String              @unique @map("professional_identifier")
+  passwordHash           String              @map("password_hash")
+  status                 AdminAccountStatus @default(PENDING)
+  createdAt              DateTime            @default(now()) @map("created_at")
+  updatedAt              DateTime            @updatedAt @map("updated_at")
+  roles                  AdminAccountRole[]
+  sessions               AdminSession[]
   decidedCustomerRequests CustomerRequest[]
   postedCustomerLedgerEntries CustomerLedgerEntry[]
   assignedCustomerCases CustomerCaseAssignment[] @relation("CaseAssignee")
   createdCustomerCaseAssignments CustomerCaseAssignment[] @relation("CaseAssigner")
+
   @@map("admin_accounts")
 }
+
 model Role {
-  id String @id @default(uuid()) @db.Uuid
-  code String @unique
-  name String
-  privilegeLevel PrivilegeLevel? @map("privilege_level")
-  isSystemRole Boolean @default(false) @map("is_system_role")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  accounts AdminAccountRole[]
-  permissions RolePermission[]
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String              @unique
+  name           String
+  privilegeLevel PrivilegeLevel?     @map("privilege_level")
+  isSystemRole   Boolean             @default(false) @map("is_system_role")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  accounts       AdminAccountRole[]
+  permissions   RolePermission[]
+
   @@map("roles")
 }
+
 model Permission {
-  id String @id @default(uuid()) @db.Uuid
-  code String @unique
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
   description String
-  createdAt DateTime @default(now()) @map("created_at")
-  roles RolePermission[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+  roles       RolePermission[]
+
   @@map("permissions")
 }
+
 model AdminAccountRole {
-  adminAccountId String @db.Uuid @map("admin_account_id")
-  roleId String @db.Uuid @map("role_id")
-  assignedAt DateTime @default(now()) @map("assigned_at")
-  adminAccount AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  roleId         String       @db.Uuid @map("role_id")
+  assignedAt     DateTime     @default(now()) @map("assigned_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+  role           Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
   @@id([adminAccountId, roleId])
   @@index([roleId])
   @@map("admin_account_roles")
 }
+
 model RolePermission {
-  roleId String @db.Uuid @map("role_id")
-  permissionId String @db.Uuid @map("permission_id")
-  grantedAt DateTime @default(now()) @map("granted_at")
-  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  roleId       String     @db.Uuid @map("role_id")
+  permissionId String     @db.Uuid @map("permission_id")
+  grantedAt    DateTime   @default(now()) @map("granted_at")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
   @@id([roleId, permissionId])
   @@index([permissionId])
   @@map("role_permissions")
 }
-enum AuditActorType { HUMAN SYSTEM }
-enum AuditOutcome { SUCCESS DENIED FAILED }
+
+
+enum AuditActorType {
+  HUMAN
+  SYSTEM
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
 model AuditEvent {
-  eventId String @id @db.Uuid @map("event_id")
-  occurredAt DateTime @map("occurred_at")
-  actorAccountId String @map("actor_account_id")
-  actorType AuditActorType @map("actor_type")
-  action String
-  targetAccountId String @map("target_account_id")
-  scope String
-  requestId String @map("request_id")
-  reason String
-  outcome AuditOutcome
-  previousEventHash String? @db.Char(64) @map("previous_event_hash")
-  eventHash String @unique @db.Char(64) @map("event_hash")
+  eventId           String         @id @db.Uuid @map("event_id")
+  occurredAt        DateTime       @map("occurred_at")
+  actorAccountId    String         @map("actor_account_id")
+  actorType         AuditActorType @map("actor_type")
+  action            String
+  targetAccountId   String         @map("target_account_id")
+  scope             String
+  requestId         String         @map("request_id")
+  reason            String
+  outcome           AuditOutcome
+  previousEventHash String?        @db.Char(64) @map("previous_event_hash")
+  eventHash         String         @unique @db.Char(64) @map("event_hash")
+
   @@index([occurredAt])
   @@index([actorAccountId, occurredAt])
   @@index([targetAccountId, occurredAt])
   @@map("audit_events")
 }
+
+/// Singleton row (id = "global") used for atomic chain-head comparison.
 model AuditChainHead {
-  id String @id
-  eventHash String? @unique @db.Char(64) @map("event_hash")
+  id        String   @id
+  eventHash String?  @unique @db.Char(64) @map("event_hash")
   updatedAt DateTime @updatedAt @map("updated_at")
+
   @@map("audit_chain_head")
 }
+
 model AdminSession {
-  id String @id @default(uuid()) @db.Uuid
-  adminAccountId String @db.Uuid @map("admin_account_id")
-  tokenHash String @unique @db.Char(64) @map("token_hash")
-  expiresAt DateTime @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  adminAccount AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+  id             String       @id @default(uuid()) @db.Uuid
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  tokenHash      String       @unique @db.Char(64) @map("token_hash")
+  expiresAt      DateTime     @map("expires_at")
+  revokedAt      DateTime?    @map("revoked_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+
   @@index([adminAccountId, expiresAt])
   @@map("admin_sessions")
 }
-enum CustomerAccountStatus { PENDING ACTIVE SUSPENDED DISABLED }
-enum CustomerVerificationChannel { PHONE EMAIL }
-enum CustomerVerificationStatus { PENDING VERIFIED EXPIRED }
-enum CustomerRequestType { SAVINGS_DEPOSIT MONTHLY_WITHDRAWAL }
-enum CustomerRequestStatus { PENDING APPROVED REJECTED CANCELLED }
+
+
+enum CustomerAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum CustomerVerificationChannel {
+  PHONE
+  EMAIL
+}
+
+enum CustomerVerificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum CustomerRequestType {
+  SAVINGS_DEPOSIT
+  MONTHLY_WITHDRAWAL
+}
+
+enum CustomerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Client identity. Both contact coordinates are required and independently unique.
+/// ACTIVE must not be assigned until both verification channels have succeeded.
 model CustomerAccount {
-  id String @id @default(uuid()) @db.Uuid
-  phoneNumber String @unique @map("phone_number")
-  email String @unique
-  passwordHash String @map("password_hash")
-  status CustomerAccountStatus @default(PENDING)
-  phoneVerifiedAt DateTime? @map("phone_verified_at")
-  emailVerifiedAt DateTime? @map("email_verified_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  sessions CustomerSession[]
-  verifications CustomerVerification[]
-  requests CustomerRequest[]
+  id              String                @id @default(uuid()) @db.Uuid
+  phoneNumber     String                @unique @map("phone_number")
+  email           String                @unique
+  passwordHash    String                @map("password_hash")
+  status          CustomerAccountStatus @default(PENDING)
+  phoneVerifiedAt DateTime?             @map("phone_verified_at")
+  emailVerifiedAt DateTime?             @map("email_verified_at")
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+  sessions        CustomerSession[]
+  verifications   CustomerVerification[]
+  requests        CustomerRequest[]
   savingsAccounts CustomerSavingsAccount[]
+
   @@map("customer_accounts")
 }
+
 model CustomerSession {
-  id String @id @default(uuid()) @db.Uuid
-  customerAccountId String @db.Uuid @map("customer_account_id")
-  tokenHash String @unique @db.Char(64) @map("token_hash")
-  expiresAt DateTime @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  customerAccount CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  id               String          @id @default(uuid()) @db.Uuid
+  customerAccountId String         @db.Uuid @map("customer_account_id")
+  tokenHash        String           @unique @db.Char(64) @map("token_hash")
+  expiresAt        DateTime         @map("expires_at")
+  revokedAt        DateTime?        @map("revoked_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  customerAccount  CustomerAccount  @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
   @@index([customerAccountId, expiresAt])
   @@map("customer_sessions")
 }
+
 model CustomerVerification {
-  id String @id @default(uuid()) @db.Uuid
-  customerAccountId String @db.Uuid @map("customer_account_id")
-  channel CustomerVerificationChannel
-  tokenHash String @unique @db.Char(64) @map("token_hash")
-  status CustomerVerificationStatus @default(PENDING)
-  expiresAt DateTime @map("expires_at")
-  verifiedAt DateTime? @map("verified_at")
-  attempts Int @default(0)
-  createdAt DateTime @default(now()) @map("created_at")
-  customerAccount CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  id                String                       @id @default(uuid()) @db.Uuid
+  customerAccountId String                       @db.Uuid @map("customer_account_id")
+  channel           CustomerVerificationChannel
+  tokenHash         String                       @unique @db.Char(64) @map("token_hash")
+  status            CustomerVerificationStatus   @default(PENDING)
+  expiresAt         DateTime                     @map("expires_at")
+  verifiedAt        DateTime?                    @map("verified_at")
+  attempts          Int                          @default(0)
+  createdAt         DateTime                     @default(now()) @map("created_at")
+  customerAccount   CustomerAccount              @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
   @@index([customerAccountId, channel, status])
   @@map("customer_verifications")
 }
+
 model CustomerRequest {
-  id String @id @default(uuid()) @db.Uuid
-  reference String @unique
-  customerAccountId String @db.Uuid @map("customer_account_id")
-  type CustomerRequestType
-  status CustomerRequestStatus @default(PENDING)
-  productCode String? @map("product_code")
-  amount Int?
-  currency String @default("XAF") @db.Char(3)
-  paymentChannel String? @map("payment_channel")
-  paymentReference String? @map("payment_reference")
-  idempotencyKey String @unique @map("idempotency_key")
-  requestedAt DateTime @default(now()) @map("requested_at")
-  decidedAt DateTime? @map("decided_at")
-  decidedByAdminId String? @db.Uuid @map("decided_by_admin_id")
-  verificationNote String? @map("verification_note")
-  rejectionReason String? @map("rejection_reason")
-  receiptReference String? @unique @map("receipt_reference")
-  customerAccount CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
-  decidedByAdmin AdminAccount? @relation(fields: [decidedByAdminId], references: [id], onDelete: Restrict)
-  ledgerEntry CustomerLedgerEntry?
-  caseAssignments CustomerCaseAssignment[]
+  id                String               @id @default(uuid()) @db.Uuid
+  reference         String               @unique
+  customerAccountId String               @db.Uuid @map("customer_account_id")
+  type              CustomerRequestType
+  status            CustomerRequestStatus @default(PENDING)
+  productCode       String?              @map("product_code")
+  amount            Int?
+  currency          String               @default("XAF") @db.Char(3)
+  paymentChannel    String?              @map("payment_channel")
+  paymentReference  String?              @map("payment_reference")
+  idempotencyKey    String               @unique @map("idempotency_key")
+  requestedAt       DateTime             @default(now()) @map("requested_at")
+  decidedAt         DateTime?            @map("decided_at")
+  decidedByAdminId  String?              @db.Uuid @map("decided_by_admin_id")
+  verificationNote  String?              @map("verification_note")
+  rejectionReason   String?              @map("rejection_reason")
+  receiptReference  String?              @unique @map("receipt_reference")
+  customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  decidedByAdmin    AdminAccount?        @relation(fields: [decidedByAdminId], references: [id], onDelete: Restrict)
+  ledgerEntry       CustomerLedgerEntry?
+  caseAssignments   CustomerCaseAssignment[]
+
   @@index([status, type, requestedAt])
   @@index([customerAccountId, requestedAt])
   @@map("customer_requests")
 }
+
+
+/// Product-specific customer savings balance. Balance changes only with a ledger entry.
 model CustomerSavingsAccount {
-  id String @id @default(uuid()) @db.Uuid
-  customerAccountId String @db.Uuid @map("customer_account_id")
-  productCode String @map("product_code")
-  currency String @default("XAF") @db.Char(3)
-  balance Int @default(0)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  customerAccount CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
-  entries CustomerLedgerEntry[]
+  id                String               @id @default(uuid()) @db.Uuid
+  customerAccountId String               @db.Uuid @map("customer_account_id")
+  productCode       String               @map("product_code")
+  currency          String               @default("XAF") @db.Char(3)
+  balance           Int                  @default(0)
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+  customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  entries           CustomerLedgerEntry[]
+
   @@unique([customerAccountId, productCode])
   @@index([customerAccountId])
   @@map("customer_savings_accounts")
 }
-enum CustomerLedgerDirection { CREDIT DEBIT }
+
+/// Append-only record of posted savings movements. One request can post at most once.
 model CustomerLedgerEntry {
-  id String @id @default(uuid()) @db.Uuid
-  reference String @unique
-  savingsAccountId String @db.Uuid @map("savings_account_id")
-  customerRequestId String @unique @db.Uuid @map("customer_request_id")
-  amount Int
-  direction CustomerLedgerDirection
-  balanceAfter Int @map("balance_after")
-  currency String @default("XAF") @db.Char(3)
-  postedByAdminId String @db.Uuid @map("posted_by_admin_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  savingsAccount CustomerSavingsAccount @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
-  customerRequest CustomerRequest @relation(fields: [customerRequestId], references: [id], onDelete: Restrict)
-  postedByAdmin AdminAccount @relation(fields: [postedByAdminId], references: [id], onDelete: Restrict)
+  id                String                  @id @default(uuid()) @db.Uuid
+  reference         String                  @unique
+  savingsAccountId  String                  @db.Uuid @map("savings_account_id")
+  customerRequestId String                  @unique @db.Uuid @map("customer_request_id")
+  amount            Int
+  direction         CustomerLedgerDirection
+  balanceAfter      Int                     @map("balance_after")
+  currency          String                  @default("XAF") @db.Char(3)
+  postedByAdminId   String                  @db.Uuid @map("posted_by_admin_id")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  savingsAccount    CustomerSavingsAccount  @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
+  customerRequest   CustomerRequest         @relation(fields: [customerRequestId], references: [id], onDelete: Restrict)
+  postedByAdmin     AdminAccount            @relation(fields: [postedByAdminId], references: [id], onDelete: Restrict)
+
   @@index([savingsAccountId, createdAt])
   @@map("customer_ledger_entries")
 }
+
+enum CustomerLedgerDirection {
+  CREDIT
+  DEBIT
+}
+
 /// One active assignment per request is enforced by a PostgreSQL partial unique index.
 model CustomerCaseAssignment {
-  id String @id @default(uuid()) @db.Uuid
-  customerRequestId String @db.Uuid @map("customer_request_id")
-  assignedAdminId String @db.Uuid @map("assigned_admin_id")
-  assignedByAdminId String @db.Uuid @map("assigned_by_admin_id")
-  reason String
-  assignedAt DateTime @default(now()) @map("assigned_at")
-  expiresAt DateTime? @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  request CustomerRequest @relation(fields: [customerRequestId], references: [id], onDelete: Restrict)
-  assignee AdminAccount @relation("CaseAssignee", fields: [assignedAdminId], references: [id], onDelete: Restrict)
-  assigner AdminAccount @relation("CaseAssigner", fields: [assignedByAdminId], references: [id], onDelete: Restrict)
+  id                String          @id @default(uuid()) @db.Uuid
+  customerRequestId String          @db.Uuid @map("customer_request_id")
+  assignedAdminId   String          @db.Uuid @map("assigned_admin_id")
+  assignedByAdminId String          @db.Uuid @map("assigned_by_admin_id")
+  reason            String
+  assignedAt        DateTime        @default(now()) @map("assigned_at")
+  expiresAt         DateTime?       @map("expires_at")
+  revokedAt         DateTime?       @map("revoked_at")
+  request           CustomerRequest @relation(fields: [customerRequestId], references: [id], onDelete: Restrict)
+  assignee          AdminAccount    @relation("CaseAssignee", fields: [assignedAdminId], references: [id], onDelete: Restrict)
+  assigner          AdminAccount    @relation("CaseAssigner", fields: [assignedByAdminId], references: [id], onDelete: Restrict)
+
   @@index([assignedAdminId, revokedAt, expiresAt])
   @@index([customerRequestId, revokedAt])
   @@map("customer_case_assignments")
