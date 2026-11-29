@@ -1,0 +1,16 @@
+import { AccessAccountStatus } from '../access-control/access-control.service';
+
+/**
+ * Trusted identity shape attached by the server-side authentication layer.
+ * It must be populated only after token/session verification and database lookup.
+ * Never build this object from request body, query parameters or client headers.
+ */
+export interface AdminAuthenticatedPrincipal {
+  readonly accountId: string;
+  readonly status: AccessAccountStatus;
+  readonly permissions: readonly string[];
+}
+
+export interface AdminAuthenticatedRequest {
+  readonly adminPrincipal?: AdminAuthenticatedPrincipal;
+}
