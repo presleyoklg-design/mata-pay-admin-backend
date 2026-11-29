@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Public } from '../../common/decorators/public.decorator';
 import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomerService } from './customer.service';
@@ -32,4 +32,12 @@ export class CustomerController {
 
   @UseGuards(CustomerAuthGuard) @Get('requests')
   requests(@Req() req: any) { return this.customers.listRequests(req.customerPrincipal.customerAccountId); }
+
+  @UseGuards(CustomerAuthGuard) @Get('savings')
+  savings(@Req() req: any) { return this.customers.listSavingsAccounts(req.customerPrincipal.customerAccountId); }
+
+  @UseGuards(CustomerAuthGuard) @Get('requests/:reference/receipt')
+  receipt(@Req() req: any, @Param('reference') reference: string) {
+    return this.customers.getDepositReceipt(req.customerPrincipal.customerAccountId, reference);
+  }
 }
