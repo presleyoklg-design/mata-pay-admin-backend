@@ -203,6 +203,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     readOnly: false,
     requiresApproval: false,
   },
+  {
+    code: 'admin.customer-cases.assign',
+    description: 'Affecter ou réaffecter un dossier clientèle à un agent habilité.',
+    risk: 'HIGH',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: true,
+  },
 ] as const;
 
 export function findAdminPermission(
