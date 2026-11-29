@@ -1,5 +1,7 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
+import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
+import { CustomerRequestDecisionDto } from './customer-request-decision.dto';
 import { CustomerRequestsAdminService } from './customer-requests-admin.service';
 
 @Controller('admin/customer-requests')
@@ -8,14 +10,19 @@ export class CustomerRequestsAdminController {
 
   @Get()
   @RequireAdminPermissions('admin.customer-cases.read')
-  list(
-    @Query('status') status?: string,
-    @Query('type') type?: string,
-  ) {
+  list(@Query('status') status?: string, @Query('type') type?: string) {
     const allowedStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
     const allowedTypes = ['SAVINGS_DEPOSIT', 'MONTHLY_WITHDRAWAL'];
     if (status && !allowedStatuses.includes(status)) throw new BadRequestException('Statut de demande invalide.');
     if (type && !allowedTypes.includes(type)) throw new BadRequestException('Type de demande invalide.');
     return this.requests.list(status, type);
+  }
+
+  @Post(':requestId/decision')
+  @RequireAdminPermissions('admin.customer-cases.decide')
+  decide(@Param('requestId') requestId: string, @Body() body: CustomerRequestDecisionDto, @Req() request: AdminAuthenticatedRequest) {
+    const adminId = request.adminPrincipal?.accountId;
+    if (!adminId) throw new BadRequestException('Identité administrateur authentifiée manquante.');
+    return this.requests.decide(requestId, adminId, body.decision, body.reason);
   }
 }
