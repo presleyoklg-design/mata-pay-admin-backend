@@ -102,3 +102,23 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - Les tests automatisés actuels ne remplacent pas des tests d'intégration avec PostgreSQL, des essais dans l'interface mobile ni un audit indépendant.
 
 **Décision technique de prudence :** ne pas activer une route métier ni annoncer une authentification fonctionnelle tant que la base de données, la vérification d'identité, le statut du compte et les contrôles d'autorisation ne sont pas reliés et testés ensemble.
+
+
+## Point d'avancement — 29 novembre 2026
+
+### Évolutions du prototype de gestion des utilisateurs
+
+- Le répertoire des comptes présente le rôle, le service, le niveau de privilège, le statut et une colonne de dernière connexion. Cette dernière reste « Non renseignée » tant qu'une authentification réelle ne collecte pas l'information.
+- Recherche et filtres par rôle et statut ajoutés.
+- Fiche de compte enrichie et formulaire de modification des informations professionnelles ajouté.
+- Les modifications de rôle, service et privilège ainsi que les suspensions et réactivations génèrent désormais des événements dans le journal local de démonstration.
+- Le journal Sécurité & conformité affiche aussi le compte concerné lorsque l'événement le précise.
+- Les demandes de création continuent de suivre le circuit de demande puis décision simulée ; aucune permission réelle n'est accordée par cette interface.
+
+### Limites de cette évolution
+
+- Le stockage reste local au navigateur et peut être modifié par son utilisateur ; ce n'est pas une piste d'audit inviolable.
+- Les identités d'acteur affichées dans le prototype sont des libellés de démonstration, pas des identités authentifiées.
+- Les actions de l'interface ne sont pas filtrées selon une session réelle et les rôles ne constituent pas encore un contrôle d'accès effectif.
+- La dernière connexion ne peut pas être affichée de façon fiable avant la mise en place de l'authentification et de sessions côté serveur.
+- Aucun test visuel réel sur navigateur Android n'a encore été effectué pour cette évolution.
