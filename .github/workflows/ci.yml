@@ -46,7 +46,10 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
 
-      - name: Apply database migrations\n        run: npx prisma migrate deploy\n\n      - name: Compile TypeScript
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+
+      - name: Compile TypeScript
         run: npm run build
 
       - name: Run unit tests
