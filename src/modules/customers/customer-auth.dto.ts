@@ -48,6 +48,4 @@ export class CustomerWithdrawalRequestDto {
   @IsOptional() @IsInt() @Min(1) @Max(100000000)
   amount?: number;
 
-  @IsOptional() @IsString() @MaxLength(500)
-  note?: string;
 }
