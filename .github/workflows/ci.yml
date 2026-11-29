@@ -12,6 +12,20 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mata_pay_admin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mata_pay_admin"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mata_pay_admin?schema=public
     steps:
@@ -32,7 +46,7 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
 
-      - name: Compile TypeScript
+      - name: Apply database migrations\n        run: npx prisma migrate deploy\n\n      - name: Compile TypeScript
         run: npm run build
 
       - name: Run unit tests
