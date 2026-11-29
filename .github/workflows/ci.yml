@@ -2,9 +2,9 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle]
+    branches: [main, refonte-professionnelle, 'integration/**']
   pull_request:
-    branches: [main]
+    branches: [main, refonte-professionnelle]
 
 permissions:
   contents: read
