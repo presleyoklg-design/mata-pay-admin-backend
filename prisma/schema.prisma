@@ -33,6 +33,7 @@ model AdminAccount {
   updatedAt              DateTime            @updatedAt @map("updated_at")
   roles                  AdminAccountRole[]
   sessions               AdminSession[]
+  decidedCustomerRequests CustomerRequest[]
 
   @@map("admin_accounts")
 }
@@ -137,4 +138,108 @@ model AdminSession {
 
   @@index([adminAccountId, expiresAt])
   @@map("admin_sessions")
+}
+
+
+enum CustomerAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum CustomerVerificationChannel {
+  PHONE
+  EMAIL
+}
+
+enum CustomerVerificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum CustomerRequestType {
+  SAVINGS_DEPOSIT
+  MONTHLY_WITHDRAWAL
+}
+
+enum CustomerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Client identity. Both contact coordinates are required and independently unique.
+/// ACTIVE must not be assigned until both verification channels have succeeded.
+model CustomerAccount {
+  id              String                @id @default(uuid()) @db.Uuid
+  phoneNumber     String                @unique @map("phone_number")
+  email           String                @unique
+  passwordHash    String                @map("password_hash")
+  status          CustomerAccountStatus @default(PENDING)
+  phoneVerifiedAt DateTime?             @map("phone_verified_at")
+  emailVerifiedAt DateTime?             @map("email_verified_at")
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+  sessions        CustomerSession[]
+  verifications   CustomerVerification[]
+  requests        CustomerRequest[]
+
+  @@map("customer_accounts")
+}
+
+model CustomerSession {
+  id               String          @id @default(uuid()) @db.Uuid
+  customerAccountId String         @db.Uuid @map("customer_account_id")
+  tokenHash        String           @unique @db.Char(64) @map("token_hash")
+  expiresAt        DateTime         @map("expires_at")
+  revokedAt        DateTime?        @map("revoked_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  customerAccount  CustomerAccount  @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([customerAccountId, expiresAt])
+  @@map("customer_sessions")
+}
+
+model CustomerVerification {
+  id                String                       @id @default(uuid()) @db.Uuid
+  customerAccountId String                       @db.Uuid @map("customer_account_id")
+  channel           CustomerVerificationChannel
+  tokenHash         String                       @unique @db.Char(64) @map("token_hash")
+  status            CustomerVerificationStatus   @default(PENDING)
+  expiresAt         DateTime                     @map("expires_at")
+  verifiedAt        DateTime?                    @map("verified_at")
+  createdAt         DateTime                     @default(now()) @map("created_at")
+  customerAccount   CustomerAccount              @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([customerAccountId, channel, status])
+  @@map("customer_verifications")
+}
+
+model CustomerRequest {
+  id                String               @id @default(uuid()) @db.Uuid
+  reference         String               @unique
+  customerAccountId String               @db.Uuid @map("customer_account_id")
+  type              CustomerRequestType
+  status            CustomerRequestStatus @default(PENDING)
+  productCode       String?              @map("product_code")
+  amount            Int?
+  currency          String               @default("XAF") @db.Char(3)
+  paymentChannel    String?              @map("payment_channel")
+  paymentReference  String?              @map("payment_reference")
+  idempotencyKey    String               @unique @map("idempotency_key")
+  requestedAt       DateTime             @default(now()) @map("requested_at")
+  decidedAt         DateTime?            @map("decided_at")
+  decidedByAdminId  String?              @db.Uuid @map("decided_by_admin_id")
+  verificationNote  String?              @map("verification_note")
+  rejectionReason   String?              @map("rejection_reason")
+  receiptReference  String?              @unique @map("receipt_reference")
+  customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  decidedByAdmin    AdminAccount?        @relation(fields: [decidedByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([status, type, requestedAt])
+  @@index([customerAccountId, requestedAt])
+  @@map("customer_requests")
 }
