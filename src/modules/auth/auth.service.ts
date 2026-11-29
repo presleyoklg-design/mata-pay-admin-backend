@@ -3,11 +3,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
 import { PrismaService } from '../../database/prisma.service';
 import { AdminAuthenticatedPrincipal } from './admin-authenticated-principal';
 
-const scryptAsync = promisify(scrypt);
 const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_COST = 16_384;
 const SCRYPT_BLOCK_SIZE = 8;
@@ -31,13 +29,24 @@ type AccountWithGrants = {
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async derivePasswordHash(password: string, salt: Buffer): Promise<Buffer> {
-    return (await scryptAsync(password, salt, SCRYPT_KEY_LENGTH, {
-      N: SCRYPT_COST,
-      r: SCRYPT_BLOCK_SIZE,
-      p: SCRYPT_PARALLELISM,
-      maxmem: 64 * 1024 * 1024,
-    })) as Buffer;
+  private derivePasswordHash(password: string, salt: Buffer): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      scrypt(
+        password,
+        salt,
+        SCRYPT_KEY_LENGTH,
+        {
+          N: SCRYPT_COST,
+          r: SCRYPT_BLOCK_SIZE,
+          p: SCRYPT_PARALLELISM,
+          maxmem: 64 * 1024 * 1024,
+        },
+        (error, derivedKey) => {
+          if (error) reject(error);
+          else resolve(derivedKey);
+        },
+      );
+    });
   }
 
   /**
