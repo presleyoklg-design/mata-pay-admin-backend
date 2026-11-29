@@ -4,6 +4,7 @@ import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomerService } from './customer.service';
 import { CustomerDepositRequestDto, CustomerLoginDto, CustomerRegisterDto, CustomerVerifyDto, CustomerWithdrawalRequestDto } from './customer-auth.dto';
 
+@Public()
 @Controller('customer')
 export class CustomerController {
   constructor(private readonly customers: CustomerService) {}
