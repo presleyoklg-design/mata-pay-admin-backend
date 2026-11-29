@@ -6,19 +6,23 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_ROUTE } from '../../common/decorators/public.decorator';
+import { AdminAuthenticatedRequest } from './admin-authenticated-principal';
+import { AuthService } from './auth.service';
 
 /**
  * Fail-closed authentication boundary.
  *
- * Until a real token verifier and database-backed session/account lookup are
- * implemented, every non-public route is denied. This guard deliberately
- * does not trust client-provided roles, permissions, or actor identifiers.
+ * Public routes are explicitly marked. Every other route requires a valid,
+ * unexpired, non-revoked database session for an ACTIVE account.
  */
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly authService: AuthService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(
       IS_PUBLIC_ROUTE,
       [context.getHandler(), context.getClass()],
@@ -28,8 +32,24 @@ export class AdminAuthGuard implements CanActivate {
       return true;
     }
 
-    throw new UnauthorizedException(
-      'Authentification administrateur non disponible.',
-    );
+    const request =
+      context.switchToHttp().getRequest<AdminAuthenticatedRequest>();
+    const authorization = request?.headers?.authorization;
+    const match =
+      typeof authorization === 'string'
+        ? /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization)
+        : null;
+
+    if (!match) {
+      throw new UnauthorizedException('Session administrateur requise.');
+    }
+
+    const principal = await this.authService.authenticateToken(match[1]);
+    if (!principal) {
+      throw new UnauthorizedException('Session administrateur invalide ou expirée.');
+    }
+
+    request.adminPrincipal = principal;
+    return true;
   }
 }
