@@ -17,7 +17,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
-    "db:migrate:dev": "prisma migrate dev"
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "provision:admin": "ts-node scripts/provision-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -64,5 +66,8 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
   }
 }
