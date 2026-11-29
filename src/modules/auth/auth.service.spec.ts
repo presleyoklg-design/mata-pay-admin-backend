@@ -1,0 +1,132 @@
+import { UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { AuthService } from './auth.service';
+
+describe('AuthService', () => {
+  let service: AuthService;
+  let prisma: {
+    adminAccount: { findUnique: jest.Mock };
+    adminSession: {
+      create: jest.Mock;
+      findUnique: jest.Mock;
+      updateMany: jest.Mock;
+    };
+  };
+
+  const activeAccount = (passwordHash: string) => ({
+    id: 'account-1',
+    professionalIdentifier: 'ADMIN-001',
+    passwordHash,
+    status: 'ACTIVE',
+    roles: [
+      {
+        role: {
+          code: 'ADM',
+          permissions: [
+            { permission: { code: 'admin.roles.read' } },
+            { permission: { code: 'admin.permissions.read' } },
+          ],
+        },
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    prisma = {
+      adminAccount: { findUnique: jest.fn() },
+      adminSession: {
+        create: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    service = new AuthService(prisma as unknown as PrismaService);
+  });
+
+  it('creates salted scrypt password hashes and issues opaque sessions', async () => {
+    const passwordHash = await service.hashPasswordForProvisioning(
+      'Correct-Horse-Battery-42!',
+    );
+    prisma.adminAccount.findUnique.mockResolvedValue(activeAccount(passwordHash));
+
+    const result = await service.login(
+      'ADMIN-001',
+      'Correct-Horse-Battery-42!',
+    );
+
+    expect(result.tokenType).toBe('Bearer');
+    expect(result.accessToken).toMatch(/^[A-Za-z0-9_-]{40,64}$/);
+    expect(prisma.adminSession.create).toHaveBeenCalledTimes(1);
+    const savedSession = prisma.adminSession.create.mock.calls[0][0].data;
+    expect(savedSession.tokenHash).toHaveLength(64);
+    expect(savedSession.tokenHash).not.toBe(result.accessToken);
+    expect(savedSession.adminAccountId).toBe('account-1');
+  });
+
+  it('rejects incorrect passwords with a generic authentication error', async () => {
+    const passwordHash = await service.hashPasswordForProvisioning(
+      'Correct-Horse-Battery-42!',
+    );
+    prisma.adminAccount.findUnique.mockResolvedValue(activeAccount(passwordHash));
+
+    await expect(
+      service.login('ADMIN-001', 'incorrect-password'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.adminSession.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects accounts that are not ACTIVE', async () => {
+    const passwordHash = await service.hashPasswordForProvisioning(
+      'Correct-Horse-Battery-42!',
+    );
+    prisma.adminAccount.findUnique.mockResolvedValue({
+      ...activeAccount(passwordHash),
+      status: 'SUSPENDED',
+    });
+
+    await expect(
+      service.login('ADMIN-001', 'Correct-Horse-Battery-42!'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.adminSession.create).not.toHaveBeenCalled();
+  });
+
+  it('loads role grants from database relations for a valid session', async () => {
+    const token = Buffer.alloc(32, 4).toString('base64url');
+    prisma.adminSession.findUnique.mockResolvedValue({
+      id: 'session-1',
+      adminAccountId: 'account-1',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      adminAccount: activeAccount('unused'),
+    });
+
+    await expect(service.authenticateToken(token)).resolves.toEqual({
+      accountId: 'account-1',
+      status: 'ACTIVE',
+      permissions: ['admin.roles.read', 'admin.permissions.read'],
+      roleCodes: ['ADM'],
+      sessionId: 'session-1',
+    });
+  });
+
+  it('rejects revoked and expired sessions', async () => {
+    const token = Buffer.alloc(32, 5).toString('base64url');
+    prisma.adminSession.findUnique.mockResolvedValue({
+      id: 'session-1',
+      adminAccountId: 'account-1',
+      revokedAt: new Date(),
+      expiresAt: new Date(Date.now() - 60_000),
+      adminAccount: activeAccount('unused'),
+    });
+
+    await expect(service.authenticateToken(token)).resolves.toBeNull();
+  });
+
+  it('revokes the current session without deleting its record', async () => {
+    await service.revokeSession('session-1');
+    expect(prisma.adminSession.updateMany).toHaveBeenCalledWith({
+      where: { id: 'session-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+});
