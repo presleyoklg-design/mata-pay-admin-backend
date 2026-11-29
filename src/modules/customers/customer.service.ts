@@ -1,10 +1,11 @@
-import { ConflictException, Injectable, UnauthorizedException, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 
 const PASSWORD_KEY_LENGTH = 64;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const VERIFY_MS = 10 * 60 * 1000;
+const MAX_VERIFY_ATTEMPTS = 5;
 
 type CustomerPrincipal = { customerAccountId: string; sessionId: string };
 
@@ -47,42 +48,58 @@ export class CustomerService {
       data: { phoneNumber, email, passwordHash: await this.hashPassword(input.password) },
       select: { id: true, status: true },
     });
-    const challenges: Array<{ channel: 'PHONE' | 'EMAIL'; code: string }> = [];
+    const verification: Array<{ verificationId: string; channel: 'PHONE' | 'EMAIL'; code?: string }> = [];
     for (const channel of ['PHONE', 'EMAIL'] as const) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-      await this.prisma.customerVerification.create({
+      const challenge = await this.prisma.customerVerification.create({
         data: {
           customerAccountId: account.id, channel,
           tokenHash: createHash('sha256').update(code).digest('hex'),
           expiresAt: new Date(Date.now() + VERIFY_MS),
         },
+        select: { id: true },
       });
-      challenges.push({ channel, code });
+      verification.push({
+        verificationId: challenge.id,
+        channel,
+        ...(process.env.NODE_ENV === 'production' ? {} : { code }),
+      });
     }
-
-    // Codes are exposed only for local development. No false claim of SMS/email delivery.
-    if (process.env.NODE_ENV === 'production') {
-      throw new ServiceUnavailableException('La livraison SMS/e-mail doit être configurée avant l’activation des inscriptions.');
-    }
-    return { customerId: account.id, status: account.status, verification: challenges, deliveryMode: 'DEVELOPMENT_ONLY' };
+    return {
+      customerId: account.id,
+      status: account.status,
+      verification,
+      deliveryMode: process.env.NODE_ENV === 'production' ? 'NOT_CONFIGURED' : 'DEVELOPMENT_ONLY',
+      message: process.env.NODE_ENV === 'production'
+        ? 'Compte créé en attente : la livraison SMS et e-mail doit être configurée.'
+        : 'Codes de test réservés au développement. Aucun SMS ni e-mail réel n’a été envoyé.',
+    };
   }
 
-  async verify(customerId: string, channel: 'PHONE' | 'EMAIL', code: string) {
-    const hash = createHash('sha256').update(code).digest('hex');
-    const challenge = await this.prisma.customerVerification.findFirst({
-      where: { customerAccountId: customerId, channel, tokenHash: hash, status: 'PENDING', expiresAt: { gt: new Date() } },
+  async verify(verificationId: string, channel: 'PHONE' | 'EMAIL', code: string) {
+    const now = new Date();
+    const attempt = await this.prisma.customerVerification.updateMany({
+      where: { id: verificationId, channel, status: 'PENDING', expiresAt: { gt: now }, attempts: { lt: MAX_VERIFY_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
     });
-    if (!challenge) throw new BadRequestException('Code invalide ou expiré.');
+    if (attempt.count !== 1) throw new BadRequestException('Code invalide, expiré ou nombre maximal de tentatives atteint.');
+    const challenge = await this.prisma.customerVerification.findUnique({ where: { id: verificationId } });
+    if (!challenge || challenge.tokenHash !== createHash('sha256').update(code).digest('hex')) {
+      if (challenge && challenge.attempts >= MAX_VERIFY_ATTEMPTS) {
+        await this.prisma.customerVerification.update({ where: { id: verificationId }, data: { status: 'EXPIRED' } });
+      }
+      throw new BadRequestException('Code invalide ou expiré.');
+    }
     await this.prisma.$transaction(async tx => {
-      await tx.customerVerification.update({ where: { id: challenge.id }, data: { status: 'VERIFIED', verifiedAt: new Date() } });
-      await tx.customerAccount.update({ where: { id: customerId }, data: channel === 'PHONE'
-        ? { phoneVerifiedAt: new Date() } : { emailVerifiedAt: new Date() } });
+      await tx.customerVerification.update({ where: { id: challenge.id }, data: { status: 'VERIFIED', verifiedAt: now } });
+      await tx.customerAccount.update({ where: { id: challenge.customerAccountId }, data: channel === 'PHONE'
+        ? { phoneVerifiedAt: now } : { emailVerifiedAt: now } });
     });
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
-      where: { id: customerId }, select: { phoneVerifiedAt: true, emailVerifiedAt: true },
+      where: { id: challenge.customerAccountId }, select: { phoneVerifiedAt: true, emailVerifiedAt: true },
     });
     const active = Boolean(account.phoneVerifiedAt && account.emailVerifiedAt);
-    if (active) await this.prisma.customerAccount.update({ where: { id: customerId }, data: { status: 'ACTIVE' } });
+    if (active) await this.prisma.customerAccount.update({ where: { id: challenge.customerAccountId }, data: { status: 'ACTIVE' } });
     return { verified: true, accountActivated: active };
   }
 
@@ -96,7 +113,7 @@ export class CustomerService {
     }
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + SESSION_MS);
-    const session = await this.prisma.customerSession.create({
+    await this.prisma.customerSession.create({
       data: { customerAccountId: account.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt },
     });
     return { accessToken: token, tokenType: 'Bearer', expiresAt: expiresAt.toISOString(), customerId: account.id };
@@ -112,7 +129,7 @@ export class CustomerService {
     return { customerAccountId: session.customerAccountId, sessionId: session.id };
   }
 
-  async createDeposit(customerId: string, input: any, idempotencyKey: string) {
+  async createDeposit(customerId: string, input: { productCode: string; amount: number; paymentChannel: string; paymentReference?: string }, idempotencyKey: string) {
     if (!idempotencyKey || idempotencyKey.length > 128) throw new BadRequestException('En-tête Idempotency-Key obligatoire.');
     const existing = await this.prisma.customerRequest.findUnique({ where: { idempotencyKey } });
     if (existing) {
@@ -128,7 +145,7 @@ export class CustomerService {
     }});
   }
 
-  async createWithdrawal(customerId: string, input: any, idempotencyKey: string) {
+  async createWithdrawal(customerId: string, input: { amount?: number }, idempotencyKey: string) {
     if (!idempotencyKey || idempotencyKey.length > 128) throw new BadRequestException('En-tête Idempotency-Key obligatoire.');
     const existing = await this.prisma.customerRequest.findUnique({ where: { idempotencyKey } });
     if (existing) {
@@ -139,7 +156,6 @@ export class CustomerService {
       reference: 'MP-' + randomUUID().slice(0, 8).toUpperCase(),
       customerAccountId: customerId, type: 'MONTHLY_WITHDRAWAL', status: 'PENDING',
       amount: input.amount ?? null, currency: 'XAF', idempotencyKey,
-      verificationNote: input.note ?? null,
     }});
   }
 
