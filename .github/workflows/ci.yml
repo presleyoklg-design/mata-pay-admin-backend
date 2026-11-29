@@ -49,6 +49,9 @@ jobs:
       - name: Apply database migrations
         run: npx prisma migrate deploy
 
+      - name: Seed role and permission catalogs without grants
+        run: npm run db:seed
+
       - name: Compile TypeScript
         run: npm run build
 
