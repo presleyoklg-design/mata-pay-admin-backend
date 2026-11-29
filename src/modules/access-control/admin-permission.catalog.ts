@@ -36,6 +36,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.profile.read',
+    description: 'Consulter uniquement son propre profil administrateur.',
+    risk: 'LOW',
+    scope: 'SELF',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.accounts.read',
     description: 'Consulter les comptes administratifs dans un périmètre autorisé.',
     risk: 'LOW',
