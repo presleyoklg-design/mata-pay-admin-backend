@@ -134,6 +134,11 @@ export class CustomerService {
     const existing = await this.prisma.customerRequest.findUnique({ where: { idempotencyKey } });
     if (existing) {
       if (existing.customerAccountId !== customerId) throw new ConflictException('Clé de requête déjà utilisée.');
+      if (existing.type !== 'SAVINGS_DEPOSIT' || existing.productCode !== input.productCode ||
+          existing.amount !== input.amount || existing.paymentChannel !== input.paymentChannel ||
+          existing.paymentReference !== (input.paymentReference ?? null)) {
+        throw new ConflictException('Cette clé de requête a déjà été utilisée avec des données différentes.');
+      }
       return existing;
     }
     return this.prisma.customerRequest.create({ data: {
@@ -150,6 +155,9 @@ export class CustomerService {
     const existing = await this.prisma.customerRequest.findUnique({ where: { idempotencyKey } });
     if (existing) {
       if (existing.customerAccountId !== customerId) throw new ConflictException('Clé de requête déjà utilisée.');
+      if (existing.type !== 'MONTHLY_WITHDRAWAL' || existing.amount !== (input.amount ?? null)) {
+        throw new ConflictException('Cette clé de requête a déjà été utilisée avec des données différentes.');
+      }
       return existing;
     }
     return this.prisma.customerRequest.create({ data: {
