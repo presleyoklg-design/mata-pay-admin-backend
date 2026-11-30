@@ -74,7 +74,7 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
 - Le jeton de session est généré aléatoirement ; seul son hash est conservé en base.
 - Les sessions ont une durée configurée de huit heures et peuvent être révoquées à la déconnexion.
 - Le garde global refuse par défaut les routes qui ne sont pas explicitement publiques et vérifie la session côté serveur.
-- Les refus et connexions sont transmis au service d'audit.
+- Les refus de connexion et les refus d'autorisation sur les routes portant une permission explicite sont transmis au journal d'audit append-only ; si l'écriture d'un refus d'autorisation échoue, la requête échoue également (refus par défaut).
 
 Ces éléments constituent un socle d'authentification, mais ne suffisent pas à déclarer le système prêt pour la production.
 
@@ -84,7 +84,8 @@ Ces éléments constituent un socle d'authentification, mais ne suffisent pas à
 - Ajouter une limitation robuste des tentatives de connexion et une stratégie de temporisation/verrouillage contrôlée.
 - Vérifier les parcours de récupération de compte, la révocation administrative et la gestion des sessions concurrentes.
 - Vérifier la configuration HTTPS, les secrets, les sauvegardes, la restauration et la supervision.
-- Tester les autorisations pour chaque rôle et chaque permission, y compris les refus.
+- Finaliser et faire approuver la correspondance rôle-permission : les huit profils sont actuellement testés en refus par défaut sans attribution de droits, car la matrice documentaire reste une proposition non activée.
+- Étendre les tests d'autorisation aux permissions et périmètres approuvés, y compris les refus.
 - Faire réaliser une revue de sécurité indépendante avant toute utilisation réelle.
 
 ### Santé technique
