@@ -1,0 +1,384 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AccessChangeKind,
+  AccessChangeRequestStatus,
+  AdminAccountStatus,
+} from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { AdminAuthenticatedPrincipal } from '../auth/admin-authenticated-principal';
+import { CreateAccessChangeRequestDto } from './create-access-change-request.dto';
+import { AssignmentWorkflow } from './assignment-workflow';
+
+const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const REQUIRED_PERMISSION: Record<AccessChangeKind, string> = {
+  ROLE_ASSIGN: 'admin.roles.assign',
+  ROLE_REVOKE: 'admin.roles.revoke',
+  PERMISSION_ASSIGN: 'admin.permissions.assign',
+  PERMISSION_REVOKE: 'admin.permissions.revoke',
+};
+
+@Injectable()
+export class AccessChangeRequestsService {
+  private readonly workflow = new AssignmentWorkflow();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(status?: AccessChangeRequestStatus) {
+    return this.prisma.accessChangeRequest.findMany({
+      where: status ? { status } : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        requester: {
+          select: { id: true, professionalIdentifier: true },
+        },
+        targetAccount: {
+          select: { id: true, professionalIdentifier: true, status: true },
+        },
+        targetRole: { select: { id: true, code: true, name: true } },
+        permission: { select: { id: true, code: true, description: true } },
+        approver: {
+          select: { id: true, professionalIdentifier: true },
+        },
+        rejecter: {
+          select: { id: true, professionalIdentifier: true },
+        },
+      },
+    });
+  }
+
+  async create(
+    kind: AccessChangeKind,
+    dto: CreateAccessChangeRequestDto,
+    actor: AdminAuthenticatedPrincipal,
+  ) {
+    if (!actor.permissions.includes(REQUIRED_PERMISSION[kind])) {
+      throw new ForbiddenException('Permission métier insuffisante pour cette demande.');
+    }
+
+    const role = await this.prisma.role.findUnique({
+      where: { code: dto.roleCode },
+      select: { id: true, code: true },
+    });
+    if (!role) throw new NotFoundException('Rôle administratif introuvable.');
+
+    // SA provisioning is deliberately kept outside the ordinary workflow.
+    if (role.code === 'SA') {
+      throw new ForbiddenException(
+        'Les attributions du profil SA exigent une procédure exceptionnelle distincte.',
+      );
+    }
+
+    let targetAccountId: string | null = null;
+    let permissionId: string | null = null;
+
+    if (kind === AccessChangeKind.ROLE_ASSIGN || kind === AccessChangeKind.ROLE_REVOKE) {
+      if (!dto.targetAccountId || dto.permissionCode) {
+        throw new BadRequestException('Une demande de rôle exige un compte cible et aucun code permission.');
+      }
+      if (dto.targetAccountId === actor.accountId) {
+        throw new ForbiddenException('Il est interdit de modifier ses propres rôles.');
+      }
+      const target = await this.prisma.adminAccount.findUnique({
+        where: { id: dto.targetAccountId },
+        select: { id: true, status: true },
+      });
+      if (!target || target.status !== AdminAccountStatus.ACTIVE) {
+        throw new BadRequestException('Le compte cible doit exister et être actif.');
+      }
+      targetAccountId = target.id;
+    } else {
+      if (dto.targetAccountId || !dto.permissionCode) {
+        throw new BadRequestException('Une demande de permission exige un code permission et aucun compte cible.');
+      }
+      const permission = await this.prisma.permission.findUnique({
+        where: { code: dto.permissionCode },
+        select: { id: true },
+      });
+      if (!permission) throw new NotFoundException('Permission introuvable.');
+      permissionId = permission.id;
+    }
+
+    const now = new Date();
+    const request = await this.prisma.accessChangeRequest.create({
+      data: {
+        kind,
+        requestedByAccountId: actor.accountId,
+        targetAccountId,
+        targetRoleId: role.id,
+        permissionId,
+        reason: dto.reason.trim(),
+        expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+      },
+      include: {
+        targetRole: { select: { code: true, name: true } },
+        permission: { select: { code: true } },
+        targetAccount: { select: { id: true, professionalIdentifier: true } },
+      },
+    });
+
+    await this.audit.record({
+      actorAccountId: actor.accountId,
+      actorType: 'HUMAN',
+      action: 'ADMIN_ACCESS_CHANGE_REQUESTED',
+      targetAccountId: targetAccountId ?? role.id,
+      scope: 'ACCESS_CONTROL',
+      requestId: randomUUID(),
+      reason: dto.reason.trim(),
+      outcome: 'SUCCESS',
+    });
+
+    return request;
+  }
+
+  async approve(id: string, actor: AdminAuthenticatedPrincipal) {
+    const request = await this.prisma.accessChangeRequest.findUnique({
+      where: { id },
+      include: { targetRole: true, permission: true },
+    });
+    if (!request) throw new NotFoundException('Demande de modification introuvable.');
+
+    const required = REQUIRED_PERMISSION[request.kind];
+    if (!actor.permissions.includes(required)) {
+      throw new ForbiddenException('Vous ne détenez pas la permission nécessaire pour approuver cette demande.');
+    }
+
+    const now = new Date();
+    const targetIdentity = request.targetAccountId ?? `ROLE:${request.targetRoleId}`;
+    const decision = this.workflow.evaluate(
+      {
+        status: request.status,
+        requestedByAccountId: request.requestedByAccountId,
+        targetAccountId: targetIdentity,
+        approvedByAccountId: request.approvedByAccountId ?? undefined,
+        expiresAt: request.expiresAt,
+      },
+      'APPROVE',
+      { accountId: actor.accountId, kind: 'HUMAN' },
+      now,
+    );
+    if (!decision.allowed) {
+      if (decision.reason === 'REQUEST_EXPIRED') {
+        await this.prisma.accessChangeRequest.updateMany({
+          where: { id, status: AccessChangeRequestStatus.REQUESTED },
+          data: { status: AccessChangeRequestStatus.EXPIRED },
+        });
+        throw new BadRequestException('La demande a expiré et ne peut plus être approuvée.');
+      }
+      throw new ForbiddenException(`Approbation refusée : ${decision.reason}.`);
+    }
+
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const fresh = await tx.accessChangeRequest.findUnique({ where: { id } });
+      if (
+        !fresh ||
+        fresh.status !== AccessChangeRequestStatus.REQUESTED ||
+        fresh.expiresAt.getTime() <= now.getTime()
+      ) {
+        throw new ConflictException('La demande a déjà été traitée ou a expiré.');
+      }
+
+      await tx.accessChangeRequest.update({
+        where: { id },
+        data: {
+          status: AccessChangeRequestStatus.APPROVED,
+          approvedByAccountId: actor.accountId,
+          approvedAt: now,
+        },
+      });
+
+      const applyDecision = this.workflow.evaluate(
+        {
+          status: AccessChangeRequestStatus.APPROVED,
+          requestedByAccountId: fresh.requestedByAccountId,
+          targetAccountId: targetIdentity,
+          approvedByAccountId: actor.accountId,
+          expiresAt: fresh.expiresAt,
+        },
+        'APPLY',
+        { accountId: 'SYSTEM', kind: 'SYSTEM' },
+        now,
+      );
+      if (!applyDecision.allowed) {
+        throw new ConflictException(`Exécution refusée : ${applyDecision.reason}.`);
+      }
+
+      if (fresh.kind === AccessChangeKind.ROLE_ASSIGN) {
+        const target = await tx.adminAccount.findUnique({
+          where: { id: fresh.targetAccountId! },
+          select: { status: true },
+        });
+        if (!target || target.status !== AdminAccountStatus.ACTIVE) {
+          throw new ConflictException('Le compte cible n’est plus actif.');
+        }
+        await tx.adminAccountRole.upsert({
+          where: {
+            adminAccountId_roleId: {
+              adminAccountId: fresh.targetAccountId!,
+              roleId: fresh.targetRoleId,
+            },
+          },
+          create: {
+            adminAccountId: fresh.targetAccountId!,
+            roleId: fresh.targetRoleId,
+          },
+          update: {},
+        });
+      } else if (fresh.kind === AccessChangeKind.ROLE_REVOKE) {
+        const removed = await tx.adminAccountRole.deleteMany({
+          where: {
+            adminAccountId: fresh.targetAccountId!,
+            roleId: fresh.targetRoleId,
+          },
+        });
+        if (removed.count === 0) {
+          throw new ConflictException('Le rôle demandé n’est pas attribué au compte cible.');
+        }
+      } else if (fresh.kind === AccessChangeKind.PERMISSION_ASSIGN) {
+        await tx.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: fresh.targetRoleId,
+              permissionId: fresh.permissionId!,
+            },
+          },
+          create: {
+            roleId: fresh.targetRoleId,
+            permissionId: fresh.permissionId!,
+          },
+          update: {},
+        });
+      } else {
+        const removed = await tx.rolePermission.deleteMany({
+          where: {
+            roleId: fresh.targetRoleId,
+            permissionId: fresh.permissionId!,
+          },
+        });
+        if (removed.count === 0) {
+          throw new ConflictException('Cette permission n’est pas attribuée au rôle ciblé.');
+        }
+      }
+
+      return tx.accessChangeRequest.update({
+        where: { id },
+        data: {
+          status: AccessChangeRequestStatus.APPLIED,
+          appliedAt: now,
+        },
+        include: {
+          targetRole: { select: { code: true, name: true } },
+          permission: { select: { code: true } },
+          targetAccount: { select: { id: true, professionalIdentifier: true } },
+          approver: { select: { id: true, professionalIdentifier: true } },
+        },
+      });
+    });
+
+    await this.audit.record({
+      actorAccountId: actor.accountId,
+      actorType: 'HUMAN',
+      action: 'ADMIN_ACCESS_CHANGE_APPROVED_AND_APPLIED',
+      targetAccountId: request.targetAccountId ?? request.targetRoleId,
+      scope: 'ACCESS_CONTROL',
+      requestId: randomUUID(),
+      reason: `Demande ${id} approuvée indépendamment et appliquée.`,
+      outcome: 'SUCCESS',
+    });
+
+    return applied;
+  }
+
+  async reject(id: string, reason: string, actor: AdminAuthenticatedPrincipal) {
+    const request = await this.prisma.accessChangeRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Demande de modification introuvable.');
+    if (!actor.permissions.includes(REQUIRED_PERMISSION[request.kind])) {
+      throw new ForbiddenException('Permission métier insuffisante pour refuser cette demande.');
+    }
+    if (actor.accountId === request.requestedByAccountId || actor.accountId === request.targetAccountId) {
+      throw new ForbiddenException('Le demandeur et le compte cible ne peuvent pas décider de cette demande.');
+    }
+    if (request.status !== AccessChangeRequestStatus.REQUESTED) {
+      throw new ConflictException('Seules les demandes en attente peuvent être refusées.');
+    }
+    const now = new Date();
+    if (request.expiresAt.getTime() <= now.getTime()) {
+      await this.prisma.accessChangeRequest.update({
+        where: { id },
+        data: { status: AccessChangeRequestStatus.EXPIRED },
+      });
+      throw new ConflictException('La demande a expiré.');
+    }
+
+    const rejected = await this.prisma.accessChangeRequest.updateMany({
+      where: { id, status: AccessChangeRequestStatus.REQUESTED },
+      data: {
+        status: AccessChangeRequestStatus.REJECTED,
+        rejectedByAccountId: actor.accountId,
+      },
+    });
+    if (rejected.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
+
+    await this.audit.record({
+      actorAccountId: actor.accountId,
+      actorType: 'HUMAN',
+      action: 'ADMIN_ACCESS_CHANGE_REJECTED',
+      targetAccountId: request.targetAccountId ?? request.targetRoleId,
+      scope: 'ACCESS_CONTROL',
+      requestId: randomUUID(),
+      reason: reason.trim(),
+      outcome: 'SUCCESS',
+    });
+
+    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
+  }
+
+  async cancel(id: string, actor: AdminAuthenticatedPrincipal) {
+    const request = await this.prisma.accessChangeRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Demande de modification introuvable.');
+    const decision = this.workflow.evaluate(
+      {
+        status: request.status,
+        requestedByAccountId: request.requestedByAccountId,
+        targetAccountId: request.targetAccountId ?? `ROLE:${request.targetRoleId}`,
+        approvedByAccountId: request.approvedByAccountId ?? undefined,
+        expiresAt: request.expiresAt,
+      },
+      'CANCEL',
+      { accountId: actor.accountId, kind: 'HUMAN' },
+      new Date(),
+    );
+    if (!decision.allowed) throw new ForbiddenException(`Annulation refusée : ${decision.reason}.`);
+
+    const cancelled = await this.prisma.accessChangeRequest.updateMany({
+      where: { id, status: AccessChangeRequestStatus.REQUESTED },
+      data: { status: AccessChangeRequestStatus.CANCELLED },
+    });
+    if (cancelled.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
+
+    await this.audit.record({
+      actorAccountId: actor.accountId,
+      actorType: 'HUMAN',
+      action: 'ADMIN_ACCESS_CHANGE_CANCELLED',
+      targetAccountId: request.targetAccountId ?? request.targetRoleId,
+      scope: 'ACCESS_CONTROL',
+      requestId: randomUUID(),
+      reason: 'Annulation par le demandeur initial.',
+      outcome: 'SUCCESS',
+    });
+
+    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
+  }
+}
