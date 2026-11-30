@@ -44,6 +44,9 @@ model AdminAccount {
   accessChangeRequestsRejected AccessChangeRequest[] @relation("AccessChangeRejecter")
   sessions               AdminSession[]
   loginChallenges        AdminLoginChallenge[]
+  lifecycleRequestsCreated AdminAccountLifecycleRequest[] @relation("AccountLifecycleRequester")
+  lifecycleRequestsTargeted AdminAccountLifecycleRequest[] @relation("AccountLifecycleTarget")
+  lifecycleRequestsDecided AdminAccountLifecycleRequest[] @relation("AccountLifecycleDecider")
   reportedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentReporter")
   assignedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentAssignee")
   ownedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionOwner")
@@ -147,6 +150,46 @@ model AccessChangeRequest {
   @@index([requestedByAccountId, createdAt])
   @@index([targetAccountId, createdAt])
   @@map("access_change_requests")
+}
+
+
+enum AdminAccountLifecycleAction {
+  ACTIVATE
+  SUSPEND
+  REACTIVATE
+  DISABLE
+}
+
+enum AdminAccountLifecycleRequestStatus {
+  REQUESTED
+  REJECTED
+  CANCELLED
+  APPLIED
+  EXPIRED
+}
+
+model AdminAccountLifecycleRequest {
+  id                   String                            @id @default(uuid()) @db.Uuid
+  action               AdminAccountLifecycleAction
+  status               AdminAccountLifecycleRequestStatus @default(REQUESTED)
+  requestedByAccountId String                            @db.Uuid @map("requested_by_account_id")
+  targetAccountId      String                            @db.Uuid @map("target_account_id")
+  decidedByAccountId   String?                           @db.Uuid @map("decided_by_account_id")
+  reason               String
+  decisionReason       String?                           @map("decision_reason")
+  expiresAt             DateTime                          @map("expires_at")
+  decidedAt             DateTime?                         @map("decided_at")
+  appliedAt             DateTime?                         @map("applied_at")
+  createdAt             DateTime                          @default(now()) @map("created_at")
+  updatedAt             DateTime                          @updatedAt @map("updated_at")
+  requester             AdminAccount                      @relation("AccountLifecycleRequester", fields: [requestedByAccountId], references: [id], onDelete: Restrict)
+  targetAccount         AdminAccount                      @relation("AccountLifecycleTarget", fields: [targetAccountId], references: [id], onDelete: Restrict)
+  decider               AdminAccount?                     @relation("AccountLifecycleDecider", fields: [decidedByAccountId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt, createdAt])
+  @@index([requestedByAccountId, createdAt])
+  @@index([targetAccountId, createdAt])
+  @@map("admin_account_lifecycle_requests")
 }
 
 enum AuditActorType {
