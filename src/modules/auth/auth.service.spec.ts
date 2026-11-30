@@ -1,13 +1,14 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { encryptTotpSecret } from './totp';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let audit: { record: jest.Mock };
+  let audit: { record: jest.Mock; recordWithinTransaction: jest.Mock };
   let prisma: {
-    adminAccount: { findUnique: jest.Mock; update: jest.Mock };
+    adminAccount: { findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
     loginAttemptBucket: { findMany: jest.Mock; upsert: jest.Mock; deleteMany: jest.Mock };
     adminLoginChallenge: { create: jest.Mock; findUnique: jest.Mock; updateMany: jest.Mock };
     $transaction: jest.Mock;
@@ -41,7 +42,7 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     prisma = {
-      adminAccount: { findUnique: jest.fn(), update: jest.fn() },
+      adminAccount: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       adminLoginChallenge: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
       $transaction: jest.fn(),
       loginAttemptBucket: {
@@ -55,7 +56,10 @@ describe('AuthService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    audit = { record: jest.fn().mockResolvedValue({}) };
+    audit = {
+      record: jest.fn().mockResolvedValue({}),
+      recordWithinTransaction: jest.fn().mockResolvedValue({}),
+    };
     service = new AuthService(prisma as unknown as PrismaService, audit as never);
   });
 
@@ -81,6 +85,28 @@ describe('AuthService', () => {
     const ids = prisma.loginAttemptBucket.upsert.mock.calls.map((call) => call[0].where.id);
     expect(ids.every((id: string) => /^[a-f0-9]{64}$/.test(id))).toBe(true);
     expect(ids).not.toContain('203.0.113.10');
+  });
+
+  it('requires a second-factor challenge after password verification for MFA-enabled accounts', async () => {
+    const passwordHash = await service.hashPasswordForProvisioning('Correct-Horse-Battery-42!');
+    prisma.adminAccount.findUnique.mockResolvedValue({
+      ...activeAccount(passwordHash),
+      totpSecretEncrypted: encryptTotpSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'),
+      totpEnabledAt: new Date(),
+    });
+    prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
+    prisma.adminLoginChallenge.create.mockResolvedValue({});
+
+    const result = await service.login('ADMIN-001', 'Correct-Horse-Battery-42!', '203.0.113.10');
+
+    expect(result).toMatchObject({ requiresTwoFactor: true });
+    expect(result.challengeToken).toMatch(/^[A-Za-z0-9_-]{40,64}$/);
+    expect(prisma.adminLoginChallenge.create).toHaveBeenCalledTimes(1);
+    expect(prisma.adminSession.create).not.toHaveBeenCalled();
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'ADMIN_LOGIN_PASSWORD_VERIFIED_MFA_REQUIRED' }),
+    );
   });
 
   it('creates salted scrypt password hashes and issues opaque sessions', async () => {
