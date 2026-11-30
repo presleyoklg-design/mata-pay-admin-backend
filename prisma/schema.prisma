@@ -166,7 +166,7 @@ model SecurityIncident {
   category            String
   summary             String
   description         String
-  firstResponseDueAt  DateTime                  @map("first_response_due_at")
+  firstResponseDueAt  DateTime?                 @map("first_response_due_at")
   firstRespondedAt    DateTime?                 @map("first_responded_at")
   resolutionSummary   String?                   @map("resolution_summary")
   resolvedAt          DateTime?                 @map("resolved_at")
