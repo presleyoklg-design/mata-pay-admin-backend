@@ -54,10 +54,24 @@ jobs:
                 severity: item.severity,
                 direct: item.isDirect,
                 range: item.range,
+                via: item.via,
+                effects: item.effects,
+                nodes: item.nodes,
                 fixAvailable: item.fixAvailable
               }));
             }
           "
+
+      - name: Upload dependency diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-diagnostics
+          path: |
+            npm-audit.json
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Validate Prisma schema
         run: npm run db:validate
