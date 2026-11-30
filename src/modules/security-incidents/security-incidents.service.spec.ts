@@ -10,6 +10,9 @@ describe('SecurityIncidentsService', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    securityIncidentReview: {
+      create: jest.fn(),
+    },
   };
   const audit = { record: jest.fn() };
   let service: SecurityIncidentsService;
@@ -99,4 +102,55 @@ describe('SecurityIncidentsService', () => {
       NotFoundException,
     );
   });
+  it('allows only the CI role to create an independent S3/S4 review', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.RESOLVED,
+      severity: SecurityIncidentSeverity.S3,
+      postIncidentReview: null,
+      correctiveActions: [],
+    });
+    prisma.securityIncidentReview.create.mockResolvedValue({
+      id: 'review-id',
+      incidentId: 'incident-id',
+    });
+
+    await expect(
+      service.createPostIncidentReview(
+        'incident-id',
+        {
+          findings: 'Findings documented after independent verification.',
+          rootCause: 'The root cause was identified and documented.',
+          lessonsLearned: 'Access controls require an additional validation step.',
+        },
+        'ci-admin-id',
+        ['CI'],
+      ),
+    ).resolves.toMatchObject({ id: 'review-id' });
+
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED',
+        actorAccountId: 'ci-admin-id',
+      }),
+    );
+  });
+
+  it('rejects post-incident review from a non-CI role', async () => {
+    await expect(
+      service.createPostIncidentReview(
+        'incident-id',
+        {
+          findings: 'Findings documented after independent verification.',
+          rootCause: 'The root cause was identified and documented.',
+          lessonsLearned: 'Access controls require an additional validation step.',
+        },
+        'admin-id',
+        ['SEC'],
+      ),
+    ).rejects.toThrow('La revue indépendante est réservée au profil CI.');
+
+    expect(prisma.securityIncident.findUnique).not.toHaveBeenCalled();
+  });
+
 });
