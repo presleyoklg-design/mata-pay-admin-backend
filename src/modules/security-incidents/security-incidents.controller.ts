@@ -13,6 +13,7 @@ import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
+import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
 import { SecurityIncidentsService } from './security-incidents.service';
 
 @Controller('admin/security/incidents')
@@ -54,4 +55,20 @@ export class SecurityIncidentsController {
       request.adminPrincipal!.accountId,
     );
   }
+  @Post(':id/review')
+  @RequireAdminPermissions('admin.security.incidents.review')
+  createPostIncidentReview(
+    @Param('id') id: string,
+    @Body() dto: CreateSecurityIncidentReviewDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.createPostIncidentReview(
+      id,
+      dto,
+      principal.accountId,
+      principal.roleCodes,
+    );
+  }
+
 }
