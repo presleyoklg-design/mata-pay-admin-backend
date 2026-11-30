@@ -141,5 +141,5 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - Les tests de concurrence et de charge du limiteur doivent être complétés, notamment pour plusieurs instances API derrière un proxy correctement configuré.
 - La gestion complète des comptes, des organisations et des périmètres reste à construire.
 - La liste des demandes en attente d'approbation nécessite un modèle d'organisation et de délégation avant de pouvoir être exposée aux décideurs.
-- Les opérations de création, refus et annulation de demandes doivent encore être rapprochées transactionnellement de leur événement d'audit.
+- Les opérations de création, approbation/application, refus et annulation des demandes d'accès sont maintenant regroupées avec leur événement d'audit dans une transaction PostgreSQL sérialisable.
 - La matrice rôle-permission reste sans attribution active ; aucun droit ne doit être accordé avant validation et tests de séparation des tâches.
