@@ -14,7 +14,8 @@ const SCRYPT_BLOCK_SIZE = 8;
 const SCRYPT_PARALLELISM = 1;
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const MAX_LOGIN_FAILURES = 5;
+const MAX_IDENTIFIER_FAILURES = 5;
+const MAX_IP_FAILURES = 25;
 
 type AccountWithGrants = {
   id: string;
@@ -128,9 +129,14 @@ export class AuthService {
     const ids = this.loginBucketIds(identifier, clientIp, windowStart);
     const buckets = await this.prisma.loginAttemptBucket.findMany({
       where: { id: { in: ids }, expiresAt: { gt: new Date(now) } },
-      select: { failures: true },
+      select: { id: true, failures: true },
     });
-    if (buckets.some((bucket) => bucket.failures >= MAX_LOGIN_FAILURES)) {
+    const identifierId = ids[0];
+    const ipId = ids[1];
+    if (buckets.some((bucket) =>
+      (bucket.id === identifierId && bucket.failures >= MAX_IDENTIFIER_FAILURES) ||
+      (bucket.id === ipId && bucket.failures >= MAX_IP_FAILURES),
+    )) {
       await this.audit.record({
         actorAccountId: 'SYSTEM',
         actorType: 'SYSTEM',
