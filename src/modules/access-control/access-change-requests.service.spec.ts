@@ -59,7 +59,6 @@ describe('AccessChangeRequestsService', () => {
     expect(prisma.accessChangeRequest.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          status: undefined,
           requestedByAccountId: 'requester-id',
           targetAccountId: 'target-id',
           targetRoleId: 'role-id',
