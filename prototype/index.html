@@ -969,6 +969,7 @@ document.addEventListener("click",e=>{
   (store.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status)).forEach(x=>notices.push({title:"Incident à suivre · "+(x.level||"À qualifier"),detail:(x.title||x.id)+" · "+x.status}));
   (store.savingsDeposits||[]).filter(x=>x.status==="En attente").forEach(x=>notices.push({title:"Épargne à valider · "+x.id,detail:(x.client||"Client")+" · "+Number(x.amount||0).toLocaleString("fr-FR")+" FCFA"}));
   try{
+   (store.correctiveActions||[]).filter(x=>x.status!=="Vérifiée"&&dateIsLate(x.dueDate)).forEach(x=>notices.push({title:"Action corrective en retard · "+x.id,detail:x.title+" · Responsable : "+x.owner+" · À suivre par SEC / DG"}));
    JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]").filter(x=>x.status==="En attente de validation").forEach(x=>notices.push({title:"Attribution de rôle à valider",detail:(x.name||x.user||x.id)+" · "+x.id}));
    JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]").filter(x=>x.status==="À étudier").forEach(x=>notices.push({title:"Proposition de rôle à étudier",detail:(x.name||x.role||x.id)+" · "+x.id}));
   }catch(error){console.warn("Notifications locales illisibles",error)}
