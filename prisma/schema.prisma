@@ -33,6 +33,11 @@ model AdminAccount {
   updatedAt              DateTime            @updatedAt @map("updated_at")
   roles                  AdminAccountRole[]
   sessions               AdminSession[]
+  reportedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentReporter")
+  assignedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentAssignee")
+  ownedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionOwner")
+  verifiedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionVerifier")
+  reviewedSecurityIncidents SecurityIncidentReview[] @relation("SecurityIncidentReviewer")
 
   @@map("admin_accounts")
 }
@@ -159,8 +164,8 @@ enum SecurityIncidentStatus {
 model SecurityIncident {
   id                  String                    @id @default(uuid()) @db.Uuid
   reference           String                    @unique
-  reporterAccountId   String                    @map("reporter_account_id")
-  assignedToAccountId String?                   @map("assigned_to_account_id")
+  reporterAccountId   String                    @db.Uuid @map("reporter_account_id")
+  assignedToAccountId String?                   @db.Uuid @map("assigned_to_account_id")
   severity            SecurityIncidentSeverity
   status              SecurityIncidentStatus    @default(REPORTED)
   category            String
@@ -174,6 +179,8 @@ model SecurityIncident {
   createdAt           DateTime                  @default(now()) @map("created_at")
   updatedAt           DateTime                  @updatedAt @map("updated_at")
   correctiveActions   SecurityCorrectiveAction[]
+  reporter            AdminAccount              @relation("SecurityIncidentReporter", fields: [reporterAccountId], references: [id], onDelete: Restrict)
+  assignee            AdminAccount?             @relation("SecurityIncidentAssignee", fields: [assignedToAccountId], references: [id], onDelete: Restrict)
   postIncidentReview  SecurityIncidentReview?
 
   @@index([status, severity, createdAt])
@@ -196,17 +203,19 @@ model SecurityCorrectiveAction {
   incidentId  String                @db.Uuid @map("incident_id")
   title       String
   description String
-  ownerAccountId String              @map("owner_account_id")
+  ownerAccountId String                @db.Uuid @map("owner_account_id")
   dueAt       DateTime?             @map("due_at")
   status      CorrectiveActionStatus @default(OPEN)
   evidenceRef String?               @map("evidence_ref")
   verificationNote String?           @map("verification_note")
   verifiedAt DateTime?               @map("verified_at")
-  verifiedByAccountId String?        @map("verified_by_account_id")
+  verifiedByAccountId String?          @db.Uuid @map("verified_by_account_id")
   completedAt DateTime?             @map("completed_at")
   createdAt   DateTime              @default(now()) @map("created_at")
   updatedAt   DateTime              @updatedAt @map("updated_at")
   incident    SecurityIncident      @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  owner       AdminAccount          @relation("CorrectiveActionOwner", fields: [ownerAccountId], references: [id], onDelete: Restrict)
+  verifiedBy  AdminAccount?         @relation("CorrectiveActionVerifier", fields: [verifiedByAccountId], references: [id], onDelete: Restrict)
 
   @@index([incidentId, status])
   @@index([ownerAccountId, status, dueAt])
@@ -216,12 +225,13 @@ model SecurityCorrectiveAction {
 model SecurityIncidentReview {
   id                String           @id @default(uuid()) @db.Uuid
   incidentId        String           @unique @db.Uuid @map("incident_id")
-  reviewerAccountId String           @map("reviewer_account_id")
+  reviewerAccountId String           @db.Uuid @map("reviewer_account_id")
   findings          String
   rootCause         String           @map("root_cause")
   lessonsLearned    String           @map("lessons_learned")
   reviewedAt        DateTime         @default(now()) @map("reviewed_at")
   incident          SecurityIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  reviewer          AdminAccount     @relation("SecurityIncidentReviewer", fields: [reviewerAccountId], references: [id], onDelete: Restrict)
 
   @@map("security_incident_reviews")
 }
