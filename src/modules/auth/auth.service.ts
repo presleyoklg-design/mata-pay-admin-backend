@@ -1,6 +1,7 @@
 import {
   Injectable,
   UnauthorizedException,
+  TooManyRequestsException,
 } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -12,6 +13,8 @@ const SCRYPT_COST = 16_384;
 const SCRYPT_BLOCK_SIZE = 8;
 const SCRYPT_PARALLELISM = 1;
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_LOGIN_FAILURES = 5;
 
 type AccountWithGrants = {
   id: string;
@@ -111,8 +114,59 @@ export class AuthService {
     };
   }
 
-  async login(professionalIdentifier: string, password: string) {
+  private loginBucketIds(identifier: string, clientIp: string, windowStart: number): string[] {
+    const normalizedIp = clientIp.trim().slice(0, 128) || 'unknown';
+    return [
+      createHash('sha256').update(`identifier:${identifier}:${windowStart}`).digest('hex'),
+      createHash('sha256').update(`ip:${normalizedIp}:${windowStart}`).digest('hex'),
+    ];
+  }
+
+  private async enforceLoginRateLimit(identifier: string, clientIp: string): Promise<void> {
+    const now = Date.now();
+    const windowStart = Math.floor(now / LOGIN_WINDOW_MS) * LOGIN_WINDOW_MS;
+    const ids = this.loginBucketIds(identifier, clientIp, windowStart);
+    const buckets = await this.prisma.loginAttemptBucket.findMany({
+      where: { id: { in: ids }, expiresAt: { gt: new Date(now) } },
+      select: { failures: true },
+    });
+    if (buckets.some((bucket) => bucket.failures >= MAX_LOGIN_FAILURES)) {
+      await this.audit.record({
+        actorAccountId: 'SYSTEM',
+        actorType: 'SYSTEM',
+        action: 'ADMIN_LOGIN_THROTTLED',
+        targetAccountId: 'UNKNOWN',
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Limite de tentatives de connexion atteinte.',
+        outcome: 'DENIED',
+      });
+      throw new TooManyRequestsException(
+        'Trop de tentatives de connexion. Réessayez après la fin de la période de sécurité.',
+      );
+    }
+  }
+
+  private async recordLoginFailure(identifier: string, clientIp: string): Promise<void> {
+    const now = Date.now();
+    const windowStart = Math.floor(now / LOGIN_WINDOW_MS) * LOGIN_WINDOW_MS;
+    const expiresAt = new Date(windowStart + LOGIN_WINDOW_MS);
+    const ids = this.loginBucketIds(identifier, clientIp, windowStart);
+    await Promise.all(ids.map((id) =>
+      this.prisma.loginAttemptBucket.upsert({
+        where: { id },
+        create: { id, failures: 1, expiresAt },
+        update: { failures: { increment: 1 }, expiresAt },
+      }),
+    ));
+    await this.prisma.loginAttemptBucket.deleteMany({
+      where: { expiresAt: { lt: new Date(now - LOGIN_WINDOW_MS) } },
+    });
+  }
+
+  async login(professionalIdentifier: string, password: string, clientIp = 'unknown') {
     const normalizedIdentifier = professionalIdentifier.trim();
+    await this.enforceLoginRateLimit(normalizedIdentifier, clientIp);
     const account = (await this.prisma.adminAccount.findUnique({
       where: { professionalIdentifier: normalizedIdentifier },
       include: {
@@ -131,12 +185,14 @@ export class AuthService {
     if (!account) {
       // Perform a comparable password derivation to reduce identifier timing leaks.
       await this.derivePasswordHash(password, Buffer.alloc(16, 7));
+      await this.recordLoginFailure(normalizedIdentifier, clientIp);
       await this.recordAuthenticationDenial('UNKNOWN');
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
     const passwordIsValid = await this.verifyPassword(password, account.passwordHash);
     if (!passwordIsValid || account.status !== 'ACTIVE') {
+      await this.recordLoginFailure(normalizedIdentifier, clientIp);
       await this.recordAuthenticationDenial(account.id);
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
