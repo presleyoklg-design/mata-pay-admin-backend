@@ -1,6 +1,10 @@
+import { Prisma } from '@prisma/client';
 import {
   Injectable,
   UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
@@ -8,6 +12,15 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import { AdminAuthenticatedPrincipal } from './admin-authenticated-principal';
+import {
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  totpEnrollmentUri,
+  verifyTotpCode,
+} from './totp';
 
 const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_COST = 16_384;
@@ -23,6 +36,8 @@ type AccountWithGrants = {
   professionalIdentifier: string;
   passwordHash: string;
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+  totpSecretEncrypted: string | null;
+  totpEnabledAt: Date | null;
   roles: Array<{
     role: {
       code: string;
@@ -205,6 +220,26 @@ export class AuthService {
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
+    if (account.totpEnabledAt) {
+      if (!account.totpSecretEncrypted) {
+        throw new UnauthorizedException('Configuration de double authentification invalide.');
+      }
+      const challengeToken = randomBytes(32).toString('base64url');
+      const challengeExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
+      await this.prisma.adminLoginChallenge.create({
+        data: {
+          adminAccountId: account.id,
+          tokenHash: createHash('sha256').update(challengeToken).digest('hex'),
+          expiresAt: challengeExpiresAt,
+        },
+      });
+      return {
+        requiresTwoFactor: true as const,
+        challengeToken,
+        expiresAt: challengeExpiresAt.toISOString(),
+      };
+    }
+
     const rawToken = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
@@ -235,6 +270,209 @@ export class AuthService {
       });
       throw error;
     }
+
+    return {
+      accessToken: rawToken,
+      tokenType: 'Bearer' as const,
+      expiresAt: expiresAt.toISOString(),
+    };
+  }
+
+
+  async beginMfaEnrollment(accountId: string) {
+    const account = await this.prisma.adminAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true, professionalIdentifier: true, totpEnabledAt: true },
+    });
+    if (!account) throw new NotFoundException('Compte administrateur introuvable.');
+    if (account.totpEnabledAt) {
+      throw new ConflictException('La double authentification est déjà activée.');
+    }
+
+    const secret = generateTotpSecret();
+    const encrypted = encryptTotpSecret(secret);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.adminAccount.update({
+        where: { id: accountId },
+        data: {
+          totpPendingSecretEncrypted: encrypted,
+          totpPendingExpiresAt: expiresAt,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_MFA_ENROLLMENT_STARTED',
+        targetAccountId: accountId,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Initialisation de la configuration TOTP.',
+        outcome: 'SUCCESS',
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    return {
+      secret,
+      otpauthUri: totpEnrollmentUri(account.professionalIdentifier, secret),
+      expiresAt: expiresAt.toISOString(),
+      instructions: 'Ajoutez ce compte dans une application d’authentification, puis confirmez avec le code à six chiffres.',
+    };
+  }
+
+  async confirmMfaEnrollment(accountId: string, code: string) {
+    const account = await this.prisma.adminAccount.findUnique({
+      where: { id: accountId },
+      select: {
+        id: true,
+        totpPendingSecretEncrypted: true,
+        totpPendingExpiresAt: true,
+        totpEnabledAt: true,
+      },
+    });
+    if (!account) throw new NotFoundException('Compte administrateur introuvable.');
+    if (account.totpEnabledAt) {
+      throw new ConflictException('La double authentification est déjà activée.');
+    }
+    if (
+      !account.totpPendingSecretEncrypted ||
+      !account.totpPendingExpiresAt ||
+      account.totpPendingExpiresAt.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException('La configuration TOTP est absente ou expirée. Recommencez.');
+    }
+
+    const secret = decryptTotpSecret(account.totpPendingSecretEncrypted);
+    if (!verifyTotpCode(secret, code)) {
+      throw new BadRequestException('Code d’authentification incorrect.');
+    }
+
+    const recovery = generateRecoveryCodes();
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.adminAccount.update({
+        where: { id: accountId },
+        data: {
+          totpSecretEncrypted: account.totpPendingSecretEncrypted,
+          totpPendingSecretEncrypted: null,
+          totpPendingExpiresAt: null,
+          totpEnabledAt: now,
+          totpRecoveryCodeHashes: recovery.hashes,
+        },
+      });
+      await tx.adminSession.updateMany({
+        where: { adminAccountId: accountId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_MFA_ENABLED',
+        targetAccountId: accountId,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Double authentification TOTP activée ; sessions existantes révoquées.',
+        outcome: 'SUCCESS',
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    return {
+      enabled: true,
+      recoveryCodes: recovery.codes,
+      message: 'Conservez ces codes de récupération hors ligne. Ils ne seront plus affichés.',
+      sessionsRevoked: true,
+    };
+  }
+
+  async completeMfaLogin(challengeToken: string, code: string, clientIp = 'unknown') {
+    if (!/^[A-Za-z0-9_-]{40,64}$/.test(challengeToken)) {
+      throw new UnauthorizedException('Vérification de connexion invalide ou expirée.');
+    }
+    const tokenHash = createHash('sha256').update(challengeToken).digest('hex');
+    const challenge = await this.prisma.adminLoginChallenge.findUnique({
+      where: { tokenHash },
+      include: {
+        adminAccount: {
+          include: {
+            roles: {
+              include: {
+                role: {
+                  include: {
+                    permissions: { include: { permission: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (
+      !challenge ||
+      challenge.usedAt ||
+      challenge.expiresAt.getTime() <= Date.now() ||
+      challenge.adminAccount.status !== 'ACTIVE' ||
+      !challenge.adminAccount.totpSecretEncrypted
+    ) {
+      throw new UnauthorizedException('Vérification de connexion invalide ou expirée.');
+    }
+
+    const account = challenge.adminAccount as AccountWithGrants;
+    await this.enforceLoginRateLimit(account.professionalIdentifier, clientIp);
+    const secret = decryptTotpSecret(account.totpSecretEncrypted);
+    const validTotp = verifyTotpCode(secret, code);
+    const recoveryHash = hashRecoveryCode(code);
+    const recoveryIndex = account.totpRecoveryCodeHashes.indexOf(recoveryHash);
+    if (!validTotp && recoveryIndex < 0) {
+      await this.recordLoginFailure(account.professionalIdentifier, clientIp);
+      await this.recordAuthenticationDenial(account.id);
+      throw new UnauthorizedException('Code incorrect ou vérification expirée.');
+    }
+
+    const rawToken = randomBytes(32).toString('base64url');
+    const sessionTokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + SESSION_DURATION_MS);
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.adminLoginChallenge.findUnique({ where: { id: challenge.id } });
+      if (!current || current.usedAt || current.expiresAt.getTime() <= now.getTime()) {
+        throw new UnauthorizedException('Vérification de connexion déjà utilisée ou expirée.');
+      }
+      const consumed = await tx.adminLoginChallenge.updateMany({
+        where: { id: challenge.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException('Vérification de connexion déjà utilisée ou expirée.');
+      }
+      if (recoveryIndex >= 0) {
+        await tx.adminAccount.update({
+          where: { id: account.id },
+          data: {
+            totpRecoveryCodeHashes: account.totpRecoveryCodeHashes.filter((_, index) => index !== recoveryIndex),
+          },
+        });
+      }
+      await tx.adminSession.create({
+        data: {
+          adminAccountId: account.id,
+          tokenHash: sessionTokenHash,
+          expiresAt,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: account.id,
+        actorType: 'HUMAN',
+        action: 'ADMIN_LOGIN_SUCCESS_MFA',
+        targetAccountId: account.id,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: recoveryIndex >= 0
+          ? 'Authentification réussie avec un code de récupération à usage unique.'
+          : 'Authentification réussie avec un code TOTP.',
+        outcome: 'SUCCESS',
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return {
       accessToken: rawToken,
@@ -286,6 +524,7 @@ export class AuthService {
       permissions: grants.permissions,
       roleCodes: grants.roleCodes,
       sessionId: session.id,
+      mfaEnabledAt: session.adminAccount.totpEnabledAt,
     };
   }
 
