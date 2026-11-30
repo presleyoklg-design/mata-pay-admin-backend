@@ -89,9 +89,14 @@ describe('AuthService', () => {
 
   it('requires a second-factor challenge after password verification for MFA-enabled accounts', async () => {
     const passwordHash = await service.hashPasswordForProvisioning('Correct-Horse-Battery-42!');
+    const previousKey = process.env.MFA_ENCRYPTION_KEY;
+    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const encryptedSecret = encryptTotpSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    if (previousKey === undefined) delete process.env.MFA_ENCRYPTION_KEY;
+    else process.env.MFA_ENCRYPTION_KEY = previousKey;
     prisma.adminAccount.findUnique.mockResolvedValue({
       ...activeAccount(passwordHash),
-      totpSecretEncrypted: encryptTotpSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'),
+      totpSecretEncrypted: encryptedSecret,
       totpEnabledAt: new Date(),
     });
     prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
@@ -100,7 +105,7 @@ describe('AuthService', () => {
     const result = await service.login('ADMIN-001', 'Correct-Horse-Battery-42!', '203.0.113.10');
 
     expect(result).toMatchObject({ requiresTwoFactor: true });
-    expect(result.challengeToken).toMatch(/^[A-Za-z0-9_-]{40,64}$/);
+    expect('challengeToken' in result ? result.challengeToken : '').toMatch(/^[A-Za-z0-9_-]{40,64}$/);
     expect(prisma.adminLoginChallenge.create).toHaveBeenCalledTimes(1);
     expect(prisma.adminSession.create).not.toHaveBeenCalled();
     expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
