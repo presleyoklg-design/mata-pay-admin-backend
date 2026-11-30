@@ -1237,24 +1237,6 @@ document.addEventListener("click",e=>{
  else if(a==="ack-notification"){const item=(store.notifications||[]).find(x=>x.id===id);if(item&&item.status!=="Accusée réception"){const actor=typeof currentDemoAdmin==="function"?currentDemoAdmin().name:"Profil de démonstration";item.status="Accusée réception";item.ackBy=actor;item.ackAt=new Date().toLocaleString("fr-FR");store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:"Accusé de réception notification "+item.id,actor,severity:"Information",date:item.ackAt});persist();render();toast("Accusé de réception enregistré localement.");}}
  else if(a==="ack-all-notifications"){const actor=typeof currentDemoAdmin==="function"?currentDemoAdmin().name:"Profil de démonstration",now=new Date().toLocaleString("fr-FR");(store.notifications||[]).filter(x=>x.status!=="Accusée réception").forEach(x=>{x.status="Accusée réception";x.ackBy=actor;x.ackAt=now});store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:"Accusé de réception global des notifications",actor,severity:"Information",date:now});persist();render();toast("Les notifications visibles dans le centre ont été accusées réception.");}
  else if(a==="export-notifications"){downloadCSV("mata-pay-notifications-demo.csv",[["id","title","detail","priority","recipients","source","date","status","ackBy","ackAt"],...(store.notifications||[]).map(x=>[x.id,x.title,x.detail,x.priority,x.recipients,x.source,x.date,x.status,x.ackBy||"",x.ackAt||""])]);}
- else if(a==="notifications-popover-unused"){
- const current=document.querySelector(".notification-pop:not(.profile-pop)");
- document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
- if(!current){
-  const notices=[];
-  (store.userRequests||[]).filter(x=>x.status==="En attente").forEach(x=>notices.push({title:"Demande de création en attente",detail:(x.name||x.id)+" · "+x.id}));
-  (store.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status)).forEach(x=>notices.push({title:"Incident à suivre · "+(x.level||"À qualifier"),detail:(x.title||x.id)+" · "+x.status}));
-  (store.savingsDeposits||[]).filter(x=>x.status==="En attente").forEach(x=>notices.push({title:"Épargne à valider · "+x.id,detail:(x.client||"Client")+" · "+Number(x.amount||0).toLocaleString("fr-FR")+" FCFA"}));
-  try{
-   (store.correctiveActions||[]).filter(x=>x.status!=="Vérifiée"&&dateIsLate(x.dueDate)).forEach(x=>notices.push({title:"Action corrective en retard · "+x.id,detail:x.title+" · Responsable : "+x.owner+" · À suivre par SEC / DG"}));
-   JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]").filter(x=>x.status==="En attente de validation").forEach(x=>notices.push({title:"Attribution de rôle à valider",detail:(x.name||x.user||x.id)+" · "+x.id}));
-   JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]").filter(x=>x.status==="À étudier").forEach(x=>notices.push({title:"Proposition de rôle à étudier",detail:(x.name||x.role||x.id)+" · "+x.id}));
-  }catch(error){console.warn("Notifications locales illisibles",error)}
-  const n=document.createElement("div");n.className="notification-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Centre de notifications");
-  n.innerHTML="<div class=\"notification-head\"><h3>Centre de notifications</h3><button type=\"button\" class=\"notification-close\" data-action=\"close-popovers\" aria-label=\"Fermer les notifications\" title=\"Fermer\">×</button></div>"+(notices.length?notices.slice(0,12).map(x=>"<p><b>"+esc(x.title)+"</b><br>"+esc(x.detail)+"</p>").join(""):"<p>Aucune notification en attente. Les nouveaux éléments de démonstration apparaîtront ici.</p>");
-  document.body.append(n);
- }
-}
  else if(a==="profile-menu"){openProfileMenu()}
  else if(a==="choose-profile-photo"){document.getElementById("admin-profile-photo-input")?.click()}
  else if(a==="remove-profile-photo"){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));if(getCurrentProfileId()==="DG")localStorage.removeItem("mata-pay-admin-profile-photo");paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}
