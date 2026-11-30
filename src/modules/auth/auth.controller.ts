@@ -12,6 +12,10 @@ import { AdminAuthenticatedRequest } from './admin-authenticated-principal';
 import { AdminLoginDto } from './login.dto';
 import { AuthService } from './auth.service';
 
+function requestIp(request: AdminAuthenticatedRequest): string {
+  return request.ip ?? 'unknown';
+}
+
 @Controller('admin/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -19,10 +23,11 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() body: AdminLoginDto) {
+  login(@Body() body: AdminLoginDto, @Req() request: AdminAuthenticatedRequest) {
     return this.authService.login(
       body.professionalIdentifier,
       body.password,
+      requestIp(request),
     );
   }
 
