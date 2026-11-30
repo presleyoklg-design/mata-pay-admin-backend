@@ -2,17 +2,25 @@
 
 Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est distinct de l'application destinée aux clients MATA-PAY.
 
-> **État actuel : socle de développement en construction. Pas prêt pour la production.** La base de données n'est pas raccordée à l'application, l'authentification réelle n'est pas implémentée et les opérations financières restent exclusivement simulées.
+> **État actuel : socle de développement avancé, non autorisé pour la production financière.** Le backend possède une authentification administrateur avec sessions en base de données et des contrôles d'accès côté serveur. La double authentification (2FA), la limitation des tentatives de connexion et plusieurs contrôles opérationnels de production restent à finaliser et à tester. Toutes les opérations financières du prototype restent simulées.
+
+## Périmètre et branche
+
+- Branche de travail : `refonte-professionnelle`.
+- Ne pas effectuer les évolutions de cette refonte sur `main`.
+- Le prototype d'interface se trouve dans `prototype/`.
+- L'API backend NestJS se trouve dans `src/`.
+- Les opérations de paiement, d'épargne et de crédit réelles sont hors périmètre : aucune transaction réelle ne doit être exécutée par ce prototype.
 
 ## Prérequis
 
 - Node.js 20 ou supérieur (CI exécutée avec Node.js 22).
 - npm.
-- PostgreSQL pour les futures fonctions qui utiliseront Prisma.
+- PostgreSQL disponible pour exécuter l'application et les commandes Prisma.
 
 ## Installation locale
 
-1. Cloner le dépôt et se placer sur la branche de travail :
+1. Cloner le dépôt et sélectionner la branche de travail :
 
    ```bash
    git clone https://github.com/presleyoklg-design/mata-pay-admin-backend.git
@@ -32,7 +40,17 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
    cp .env.example .env
    ```
 
-4. Modifier localement `.env` avec une URL PostgreSQL de développement si vous exécutez les commandes Prisma. Ne jamais publier ce fichier ni y placer des identifiants réels dans Git.
+4. Renseigner dans `.env` une variable `DATABASE_URL` pointant vers une base PostgreSQL de développement autorisée. Ne jamais publier ce fichier, des identifiants réels, des jetons ou des secrets dans Git.
+
+5. Préparer la base selon les migrations du projet, puis démarrer :
+
+   ```bash
+   npx prisma migrate deploy
+   npm run db:generate
+   npm run start:dev
+   ```
+
+**Important :** `PrismaModule` est importé par `AuthModule`, lui-même importé par `AppModule`. Le service Prisma tente donc une connexion PostgreSQL au démarrage de NestJS. Sans base disponible et configuration valide, l'application ne doit pas être considérée comme démarrée correctement.
 
 ## Commandes disponibles
 
@@ -40,28 +58,63 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
 | --- | --- |
 | `npm run build` | Compile le backend NestJS. |
 | `npm test -- --runInBand` | Exécute les tests unitaires. |
+| `npm run test:e2e` | Exécute les tests de bout en bout configurés. |
 | `npm run db:validate` | Vérifie le schéma Prisma. |
 | `npm run db:generate` | Génère le client Prisma. |
+| `npm run db:migrate:dev` | Crée/applique des migrations en développement. |
+| `npm run db:seed` | Initialise les catalogues prévus par le seed. |
 | `npm run start:dev` | Démarre NestJS en mode développement. |
 
-## État des fonctions et limites importantes
+## État des fonctions
 
-- `GET /api/v1/health` est un contrôle public de santé technique. Il indique volontairement `readiness: not-ready`, `database: not-connected` et `authentication: not-implemented`.
-- Un garde global refuse par défaut les routes qui ne sont pas explicitement déclarées publiques. Cette barrière provisoire ne constitue pas une connexion : aucun mot de passe ou jeton n'est actuellement vérifié.
-- Le service Prisma et son module sont préparés, mais ne sont pas encore enregistrés dans l'application principale. La CI valide le schéma et génère le client ; elle ne démarre pas de serveur PostgreSQL et ne prouve donc pas une connexion réelle à la base.
-- Les permissions effectives ne doivent jamais être déduites du seul code de rôle. La matrice de permissions des profils SA, DG, ADM, RS, AG, CI, SEC et AC doit être validée avant son activation.
-- Le prototype financier ne doit jamais encaisser, conserver ni transférer de fonds réels.
+### Authentification et sessions
 
-## Sécurité et données
+- La route `POST /api/v1/admin/auth/login` vérifie l'identifiant professionnel, le mot de passe et le statut actif du compte.
+- Les mots de passe sont vérifiés avec scrypt.
+- Le jeton de session est généré aléatoirement ; seul son hash est conservé en base.
+- Les sessions ont une durée configurée de huit heures et peuvent être révoquées à la déconnexion.
+- Le garde global refuse par défaut les routes qui ne sont pas explicitement publiques et vérifie la session côté serveur.
+- Les refus et connexions sont transmis au service d'audit.
 
-- Ne pas créer de compte administrateur par défaut ni publier des identifiants de démonstration réutilisables.
-- Ne pas envoyer de mots de passe, secrets, jetons ou URL de base de données contenant des identifiants dans les issues, commits ou journaux.
-- Ne pas faire confiance aux rôles, permissions ou identifiants d'acteur envoyés par le navigateur.
-- Les actions sensibles devront être contrôlées côté serveur et reliées à une piste d'audit persistante.
-- Les règles de gouvernance et de séparation des tâches sont documentées dans `docs/refonte-professionnelle-roadmap.md`.
+Ces éléments constituent un socle d'authentification, mais ne suffisent pas à déclarer le système prêt pour la production.
 
-## Développement
+### Points de sécurité à finaliser
 
-Les travaux de refonte sont réalisés sur `refonte-professionnelle`. Ne pas fusionner dans `main` et ne pas considérer les changements de cette branche comme publiés sur la démonstration avant une revue et une décision explicite.
+- Mettre en place et tester la 2FA selon les profils et les actions sensibles.
+- Ajouter une limitation robuste des tentatives de connexion et une stratégie de temporisation/verrouillage contrôlée.
+- Vérifier les parcours de récupération de compte, la révocation administrative et la gestion des sessions concurrentes.
+- Vérifier la configuration HTTPS, les secrets, les sauvegardes, la restauration et la supervision.
+- Tester les autorisations pour chaque rôle et chaque permission, y compris les refus.
+- Faire réaliser une revue de sécurité indépendante avant toute utilisation réelle.
 
-Consulter la [feuille de route de la refonte](docs/refonte-professionnelle-roadmap.md).
+### Santé technique
+
+- `GET /api/v1/health` est un endpoint public de contrôle.
+- Ses champs de readiness, database et authentication sont actuellement des valeurs déclaratives codées dans le contrôleur ; ils ne constituent pas encore un diagnostic dynamique de la connexion ou de l'état de sécurité.
+- Ne pas utiliser ce seul endpoint pour décider qu'un environnement est prêt pour la production.
+
+### Permissions, audit et prototype
+
+- Les permissions effectives doivent être accordées et contrôlées côté serveur. Ne jamais faire confiance aux rôles, permissions ou identifiants d'acteur envoyés par le navigateur.
+- Les politiques documentées pour SA, DG, ADM, RS, AG, CI, SEC et AC doivent rester conformes à la matrice approuvée ; une documentation seule ne prouve pas qu'un circuit complet fonctionne.
+- Le prototype HTML conserve des données locales de démonstration. Le stockage navigateur n'est pas une piste d'audit inviolable et ne remplace pas l'API.
+- Les données et actions financières restent exclusivement simulées.
+
+## Sécurité des données
+
+- Ne pas créer de compte administrateur par défaut ni publier d'identifiants de démonstration réutilisables.
+- Ne pas envoyer de mots de passe, secrets, jetons ou URL de base contenant des identifiants dans les issues, commits ou journaux.
+- Les actions sensibles doivent être contrôlées côté serveur et reliées à une piste d'audit persistante.
+- Ne jamais utiliser de données financières réelles dans le prototype.
+
+## Déploiement du prototype
+
+Le workflow GitHub Pages de cette branche est déclenché par les changements dans `prototype/` ou dans son propre fichier de workflow, ainsi que par un lancement manuel. Le workflow publie uniquement le contenu de `prototype/`. Un déploiement réussi doit être confirmé dans l'onglet Actions avant de considérer le site comme mis à jour.
+
+## Documentation
+
+- [Feuille de route de la refonte](docs/refonte-professionnelle-roadmap.md)
+- [Matrice des permissions](docs/access-control-permission-matrix.md)
+- [Circuit d'attribution des accès](docs/access-control-assignment-workflow.md)
+- [Authentification administrateur](docs/admin-authentication.md)
+- [Traçabilité d'audit](docs/audit-traceability.md)
