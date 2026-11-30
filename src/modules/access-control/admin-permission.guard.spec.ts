@@ -83,6 +83,30 @@ describe('AdminPermissionGuard', () => {
     },
   );
 
+  it.each(['SA', 'DG', 'ADM', 'RS', 'AG', 'CI', 'SEC', 'AC'] as const)(
+    'keeps the %s profile denied by default until explicit grants are approved',
+    async (roleCode) => {
+      await expect(
+        guard.canActivate(
+          makeContext({
+            adminPrincipal: {
+              accountId: 'admin-' + roleCode.toLowerCase(),
+              status: 'ACTIVE',
+              roleCodes: [roleCode],
+              permissions: [],
+            },
+          }),
+        ),
+      ).resolves.toBe(false);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'ADMIN_ACCESS_DENIED',
+          outcome: 'DENIED',
+        }),
+      );
+    },
+  );
+
   it('denies and audits when the exact permission is missing', async () => {
     await expect(
       guard.canActivate(
