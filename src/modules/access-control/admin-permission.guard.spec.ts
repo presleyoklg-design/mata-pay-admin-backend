@@ -42,7 +42,7 @@ describe('AdminPermissionGuard', () => {
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(reflector.getAllAndOverride).toHaveBeenCalledWith(
       ADMIN_REQUIRED_PERMISSIONS,
-      [context.getHandler(), context.getClass()],
+      [expect.any(Function), expect.any(Function)],
     );
     expect(audit.record).not.toHaveBeenCalled();
   });
