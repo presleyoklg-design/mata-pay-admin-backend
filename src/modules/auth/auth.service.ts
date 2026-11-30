@@ -1,7 +1,8 @@
 import {
   Injectable,
   UnauthorizedException,
-  TooManyRequestsException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -147,8 +148,9 @@ export class AuthService {
         reason: 'Limite de tentatives de connexion atteinte.',
         outcome: 'DENIED',
       });
-      throw new TooManyRequestsException(
+      throw new HttpException(
         'Trop de tentatives de connexion. Réessayez après la fin de la période de sécurité.',
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
   }
