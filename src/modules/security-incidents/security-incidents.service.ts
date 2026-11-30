@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  CorrectiveActionStatus,
   SecurityIncidentSeverity,
   SecurityIncidentStatus,
 } from '@prisma/client';
@@ -13,7 +14,17 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
+import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
+import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
+
+const ALLOWED_ACTION_TRANSITIONS: Record<CorrectiveActionStatus, readonly CorrectiveActionStatus[]> = {
+  OPEN: ['IN_PROGRESS', 'BLOCKED', 'CANCELLED'],
+  IN_PROGRESS: ['BLOCKED', 'COMPLETED'],
+  BLOCKED: ['IN_PROGRESS', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
 
 const ALLOWED_TRANSITIONS: Record<SecurityIncidentStatus, readonly SecurityIncidentStatus[]> = {
   REPORTED: ['QUALIFYING'],
@@ -175,6 +186,96 @@ export class SecurityIncidentsService {
       scope: 'SECURITY_INCIDENT',
       requestId: randomUUID(),
       reason: `Statut modifié de ${current.status} vers ${dto.status}.`,
+      outcome: 'SUCCESS',
+    });
+
+    return updated;
+  }
+
+
+  async createCorrectiveAction(
+    incidentId: string,
+    dto: CreateCorrectiveActionDto,
+    actorAccountId: string,
+  ) {
+    const incident = await this.getById(incidentId);
+    if (incident.status === SecurityIncidentStatus.CLOSED) {
+      throw new BadRequestException('Impossible d’ajouter une action à un incident clôturé.');
+    }
+
+    const owner = await this.prisma.adminAccount.findUnique({
+      where: { id: dto.ownerAccountId },
+      select: { id: true, status: true },
+    });
+    if (!owner || owner.status !== 'ACTIVE') {
+      throw new BadRequestException('Le responsable désigné doit être un administrateur actif.');
+    }
+
+    const action = await this.prisma.securityCorrectiveAction.create({
+      data: {
+        incidentId,
+        title: dto.title.trim(),
+        description: dto.description.trim(),
+        ownerAccountId: dto.ownerAccountId,
+        dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
+      },
+    });
+
+    await this.audit.record({
+      actorAccountId,
+      actorType: 'HUMAN',
+      action: 'SECURITY_CORRECTIVE_ACTION_CREATED',
+      targetAccountId: incidentId,
+      scope: 'SECURITY_INCIDENT',
+      requestId: randomUUID(),
+      reason: 'Création d’une action corrective avec responsable désigné.',
+      outcome: 'SUCCESS',
+    });
+
+    return action;
+  }
+
+  async updateCorrectiveAction(
+    incidentId: string,
+    actionId: string,
+    dto: UpdateCorrectiveActionDto,
+    actorAccountId: string,
+  ) {
+    const current = await this.prisma.securityCorrectiveAction.findUnique({
+      where: { id: actionId },
+    });
+    if (!current || current.incidentId !== incidentId) {
+      throw new NotFoundException('Action corrective introuvable.');
+    }
+    if (!ALLOWED_ACTION_TRANSITIONS[current.status].includes(dto.status)) {
+      throw new BadRequestException(
+        `Transition d’action interdite : ${current.status} vers ${dto.status}.`,
+      );
+    }
+    if (dto.status === CorrectiveActionStatus.COMPLETED && !dto.evidenceRef?.trim()) {
+      throw new BadRequestException('Une référence de preuve est obligatoire pour terminer l’action.');
+    }
+
+    const updated = await this.prisma.securityCorrectiveAction.update({
+      where: { id: actionId },
+      data: {
+        status: dto.status,
+        ...(dto.status === CorrectiveActionStatus.COMPLETED
+          ? { completedAt: new Date(), evidenceRef: dto.evidenceRef!.trim() }
+          : dto.evidenceRef
+            ? { evidenceRef: dto.evidenceRef.trim() }
+            : {}),
+      },
+    });
+
+    await this.audit.record({
+      actorAccountId,
+      actorType: 'HUMAN',
+      action: 'SECURITY_CORRECTIVE_ACTION_UPDATED',
+      targetAccountId: incidentId,
+      scope: 'SECURITY_INCIDENT',
+      requestId: randomUUID(),
+      reason: `Action corrective modifiée vers le statut ${dto.status}.`,
       outcome: 'SUCCESS',
     });
 
