@@ -32,6 +32,9 @@ model AdminAccount {
   createdAt              DateTime            @default(now()) @map("created_at")
   updatedAt              DateTime            @updatedAt @map("updated_at")
   roles                  AdminAccountRole[]
+  accessChangeRequestsCreated AccessChangeRequest[] @relation("AccessChangeRequester")
+  accessChangeRequestsTargeted AccessChangeRequest[] @relation("AccessChangeTarget")
+  accessChangeRequestsApproved AccessChangeRequest[] @relation("AccessChangeApprover")
   sessions               AdminSession[]
   reportedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentReporter")
   assignedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentAssignee")
@@ -52,6 +55,7 @@ model Role {
   updatedAt      DateTime            @updatedAt @map("updated_at")
   accounts       AdminAccountRole[]
   permissions   RolePermission[]
+  accessChangeRequests AccessChangeRequest[]
 
   @@map("roles")
 }
@@ -62,6 +66,7 @@ model Permission {
   description String
   createdAt   DateTime         @default(now()) @map("created_at")
   roles       RolePermission[]
+  accessChangeRequests AccessChangeRequest[]
 
   @@map("permissions")
 }
@@ -88,6 +93,50 @@ model RolePermission {
   @@id([roleId, permissionId])
   @@index([permissionId])
   @@map("role_permissions")
+}
+
+enum AccessChangeKind {
+  ROLE_ASSIGN
+  ROLE_REVOKE
+  PERMISSION_ASSIGN
+  PERMISSION_REVOKE
+}
+
+enum AccessChangeRequestStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+  APPLIED
+  EXPIRED
+}
+
+
+model AccessChangeRequest {
+  id                   String                    @id @default(uuid()) @db.Uuid
+  kind                 AccessChangeKind
+  status               AccessChangeRequestStatus @default(REQUESTED)
+  requestedByAccountId String                    @db.Uuid @map("requested_by_account_id")
+  targetAccountId      String?                   @db.Uuid @map("target_account_id")
+  targetRoleId         String                    @db.Uuid @map("target_role_id")
+  permissionId         String?                   @db.Uuid @map("permission_id")
+  approvedByAccountId  String?                   @db.Uuid @map("approved_by_account_id")
+  reason               String
+  expiresAt            DateTime                  @map("expires_at")
+  approvedAt           DateTime?                 @map("approved_at")
+  appliedAt            DateTime?                 @map("applied_at")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
+  requester            AdminAccount              @relation("AccessChangeRequester", fields: [requestedByAccountId], references: [id], onDelete: Restrict)
+  targetAccount        AdminAccount?             @relation("AccessChangeTarget", fields: [targetAccountId], references: [id], onDelete: Restrict)
+  approver             AdminAccount?             @relation("AccessChangeApprover", fields: [approvedByAccountId], references: [id], onDelete: Restrict)
+  targetRole           Role                      @relation(fields: [targetRoleId], references: [id], onDelete: Restrict)
+  permission           Permission?               @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt, createdAt])
+  @@index([requestedByAccountId, createdAt])
+  @@index([targetAccountId, createdAt])
+  @@map("access_change_requests")
 }
 
 enum AuditActorType {
