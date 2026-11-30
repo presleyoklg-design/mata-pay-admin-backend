@@ -411,6 +411,14 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .ci-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:13px;align-items:start;margin-bottom:13px}.ci-side{display:grid;gap:13px;min-width:0}.ci-panel{margin-bottom:13px}.ci-check-list{display:grid;gap:0}.ci-check{display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px;padding:11px 0;border-bottom:1px solid #edf0eb}.ci-check:last-child{border-bottom:0}.ci-check>span{font-size:9px;font-weight:800;color:#8b6a24}.ci-check b{display:block;font-size:11px;color:#304238;margin-bottom:3px}.ci-check small{font-size:9px;color:#7c887f;line-height:1.5}.ci-responsibility{display:grid;gap:8px}.ci-responsibility>div{padding:10px;border:1px solid #e7ebe5;border-radius:9px;background:#fbfcfa}.ci-responsibility b{display:block;font-size:10px;color:#174b38;margin-bottom:3px}.ci-responsibility span{font-size:9px;color:#748177;line-height:1.5}.ci-note{padding:12px;border:1px solid #e6e9df;border-radius:9px;background:#fafbf7;color:#68766c;font-size:9px;line-height:1.6}
 @media(max-width:900px){.ci-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ci-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.ci-banner{align-items:flex-start}.ci-demo-label{font-size:7px}.ci-check{grid-template-columns:1fr;gap:4px}}
+
+/* Poste de travail ADM */
+.adm-welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;margin:0 0 14px;border:1px solid #dce8df;border-radius:13px;background:linear-gradient(115deg,#f0f7f2,#fffdf7)}
+.adm-welcome-copy{min-width:0}.adm-eyebrow{font-size:9px;letter-spacing:1px;font-weight:800;color:#a17a2c;margin-bottom:6px}.adm-welcome h2{font-size:19px;line-height:1.25;color:#174b38;margin:0 0 5px}.adm-welcome p{font-size:10px;line-height:1.6;color:#77857a;margin:0;max-width:620px}.adm-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.adm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.adm-kpi{background:#fff;border:1px solid #e5eae4;border-radius:11px;padding:13px;min-width:0}.adm-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.adm-kpi-label{font-size:9px;color:#7d8a80}.adm-kpi-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#f0f5f0;color:#235a43;font-size:14px}.adm-kpi strong{display:block;font-size:25px;color:#174b38;margin-top:8px;line-height:1}.adm-kpi small{display:block;font-size:8px;color:#929b93;margin-top:6px;line-height:1.4}
+.adm-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.8fr);gap:13px;align-items:start}.adm-stack{display:grid;gap:13px;min-width:0}.adm-panel{margin:0}.adm-queue{display:grid;gap:0}.adm-queue-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #edf0ec;min-width:0}.adm-queue-item:last-child{border-bottom:0}.adm-queue-mark{width:31px;height:31px;border-radius:9px;display:grid;place-items:center;background:#f3f5f1;color:#42644e;flex:none;font-size:12px}.adm-queue-main{min-width:0;flex:1}.adm-queue-main b{display:block;font-size:10px;color:#33463a;overflow-wrap:anywhere}.adm-queue-main small{display:block;font-size:8px;color:#8b958d;margin-top:3px;line-height:1.4}.adm-queue-item .btn{flex:none}.adm-services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.adm-service{display:flex;align-items:center;gap:9px;text-align:left;padding:11px;border:1px solid #e7ebe5;border-radius:9px;background:#fff;cursor:pointer;color:#34483c;min-width:0}.adm-service:hover{border-color:#b7c9ba;background:#fbfdfb}.adm-service-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#f1f5ef;color:#245c43;flex:none}.adm-service b{display:block;font-size:10px}.adm-service small{display:block;font-size:8px;color:#8b958d;margin-top:3px;line-height:1.4}.adm-scope-note{padding:12px;border:1px solid #e8e9dc;background:#fbfaf3;border-radius:9px;font-size:9px;line-height:1.6;color:#74745e}.adm-scope-note b{color:#64552c}
+@media(max-width:900px){.adm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adm-layout{grid-template-columns:1fr}}
+@media(max-width:560px){.adm-welcome{align-items:flex-start;flex-direction:column}.adm-actions{justify-content:flex-start;width:100%}.adm-services{grid-template-columns:1fr}.adm-kpi strong{font-size:22px}}
 </style>
 </head>
 <body>
@@ -425,6 +433,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
       <nav class="nav-list" id="main-nav">
         <button type="button" class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span>Vue générale</span></button>
         <div class="nav-section">GESTION OPÉRATIONNELLE</div>
+        <button type="button" class="nav-item" data-page="admin-center"><span class="nav-icon">▣</span><span>Poste de travail ADM</span></button>
         <button type="button" class="nav-item" data-page="users"><span class="nav-icon">♙</span><span>Utilisateurs</span><span class="nav-count" id="user-nav-count">—</span></button>
         <button type="button" class="nav-item" data-page="permissions"><span class="nav-icon">▤</span><span>Rôles & permissions</span></button>
         <button type="button" class="nav-item" data-page="savings"><span class="nav-icon">◈</span><span>Épargne</span></button>
@@ -828,9 +837,58 @@ function internalControlCenter(s){
  <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Traçabilité et limites du prototype</div><div class="panel-subtitle">Principes de contrôle à conserver lors du passage au backend.</div></div></div><div class="ci-note">Chaque mise à jour conserve un historique horodaté avec l’état précédent, le nouvel état, l’auteur déclaré et le commentaire. Les preuves devront être conservées avec leur origine, leur date, leur intégrité et leur historique. Les conclusions CI ne pourront pas être effacées par le service contrôlé. Les permissions serveur et les alertes réelles nécessiteront le backend.</div></section>`;
 }
 
-function renderPage(p,s){if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
 
-const titles={dashboard:"Vue générale",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
+function adminWorkspace(s){
+ const requests=(s.userRequests||[]).filter(x=>x.status==="En attente");
+ const deposits=(s.savingsDeposits||[]).filter(x=>x.status==="En attente");
+ const openIncidents=(s.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status));
+ const tickets=(s.tickets||[]).filter(x=>!["Clôturé","Résolu"].includes(x.status));
+ const openLoans=(s.loans||[]).filter(x=>["À étudier","En analyse"].includes(x.status));
+ const activeUsers=(s.users||[]).filter(x=>x.status==="Actif").length;
+ const recent=(s.accessEvents||[]).slice(0,5);
+ const queue=[
+  ...requests.map(x=>({icon:"♙",title:"Demande de compte · "+(x.name||x.id),detail:x.id+" · "+(x.role||"Profil")+" · "+(x.service||"Service non précisé"),page:"users",label:"Examiner"})),
+  ...deposits.map(x=>({icon:"✓",title:"Dépôt à vérifier · "+x.id,detail:(x.client||"Client démo")+" · "+Number(x.amount||0).toLocaleString("fr-FR")+" FCFA · "+(x.product||"Épargne"),page:"savings-validation",label:"Consulter"})),
+  ...openIncidents.map(x=>({icon:"⚑",title:"Incident "+x.level+" · "+(x.title||x.id),detail:x.id+" · "+(x.status||"Statut inconnu"),page:"incidents",label:"Suivre"})),
+  ...tickets.map(x=>({icon:"◌",title:"Ticket clientèle · "+(x.subject||x.id),detail:x.id+" · "+(x.priority||"Priorité normale")+" · "+(x.status||""),page:"support",label:"Ouvrir"}))
+ ];
+ const queueHtml=queue.slice(0,9).map(x=>'<div class="adm-queue-item"><span class="adm-queue-mark">'+x.icon+'</span><span class="adm-queue-main"><b>'+esc(x.title)+'</b><small>'+esc(x.detail)+'</small></span><button type="button" class="btn btn-sm" data-page="'+x.page+'">'+x.label+'</button></div>').join("");
+ const services=[["Comptes & demandes","users","♙","Création, consultation et suivi des comptes"],["Épargne","savings","◈","Comptes et dossiers d’épargne"],["Validation des épargnes","savings-validation","✓","Demandes de dépôts en attente"],["Dossiers de crédit","loans","▤","Suivi administratif des dossiers"],["Service clientèle","support","◌","Tickets et réclamations"],["Personnel","hr","♧","Répertoire et affectations des équipes"],["Incidents","incidents","⚑","Signalements et statuts"],["Rapports","reports","▥","Consultation des indicateurs"]];
+ const activityHtml=recent.map(x=>'<div class="adm-queue-item"><span class="adm-queue-mark">⌁</span><span class="adm-queue-main"><b>'+esc(x.event||"Événement administratif")+'</b><small>'+esc(x.actor||"Acteur non renseigné")+' · '+esc(x.date||"Date non renseignée")+'</small></span></div>').join("");
+ const profile=(s.users||[]).find(x=>String(x.id)===getCurrentProfileId());
+ const displayName=profile?.name||"Administrateur";
+ return `${head("GESTION ADMINISTRATIVE","Poste de travail ADM","Centre opérationnel de gestion des comptes, des équipes et des demandes administratives.",'<button type="button" class="btn" data-action="export-readable-key" data-key="users">Rapport des comptes</button><button type="button" class="btn btn-primary" data-page="users">＋ Gérer les comptes</button>')}
+ <div class="adm-welcome"><div class="adm-welcome-copy"><div class="adm-eyebrow">ADMINISTRATEUR CENTRAL · ESPACE OPÉRATIONNEL</div><h2>Bonjour, ${esc(displayName)}</h2><p>Retrouvez les demandes à traiter, surveillez l’activité de votre périmètre et accédez rapidement aux outils de gestion.</p></div><div class="adm-actions"><button type="button" class="btn" data-action="refresh">↻ Actualiser</button><button type="button" class="btn btn-primary" data-page="users">Ouvrir les comptes</button></div></div>
+ <div class="adm-kpis">
+  <div class="adm-kpi"><div class="adm-kpi-top"><span class="adm-kpi-label">Comptes actifs</span><span class="adm-kpi-icon">♙</span></div><strong>${activeUsers}</strong><small>Sur ${s.users.length} comptes de démonstration</small></div>
+  <div class="adm-kpi"><div class="adm-kpi-top"><span class="adm-kpi-label">Demandes de compte</span><span class="adm-kpi-icon">◷</span></div><strong>${requests.length}</strong><small>En attente de traitement</small></div>
+  <div class="adm-kpi"><div class="adm-kpi-top"><span class="adm-kpi-label">Dépôts à examiner</span><span class="adm-kpi-icon">✓</span></div><strong>${deposits.length}</strong><small>Demandes de validation d’épargne</small></div>
+  <div class="adm-kpi"><div class="adm-kpi-top"><span class="adm-kpi-label">Incidents ouverts</span><span class="adm-kpi-icon">⚑</span></div><strong>${openIncidents.length}</strong><small>${openIncidents.filter(x=>["S3","S4"].includes(x.level)).length} de niveau S3 / S4</small></div>
+ </div>
+ <div class="adm-layout">
+  <div class="adm-stack">
+   <section class="panel adm-panel"><div class="panel-head"><div><div class="panel-title">File de travail administrative</div><div class="panel-subtitle">Éléments en attente issus des modules opérationnels.</div></div><span class="tag">${queue.length} élément(s)</span></div><div class="adm-queue">${queueHtml||'<div class="empty-state">Aucune demande opérationnelle en attente.</div>'}</div></section>
+   <section class="panel adm-panel"><div class="panel-head"><div><div class="panel-title">Accès rapides aux services</div><div class="panel-subtitle">Ouvrir directement le module concerné.</div></div></div><div class="adm-services">${services.map(x=>'<button type="button" class="adm-service" data-page="'+x[1]+'"><span class="adm-service-icon">'+x[2]+'</span><span><b>'+x[0]+'</b><small>'+x[3]+'</small></span></button>').join("")}</div></section>
+  </div>
+  <div class="adm-stack">
+   <section class="panel adm-panel"><div class="panel-head"><div><div class="panel-title">Charge de travail</div><div class="panel-subtitle">Dossiers opérationnels en cours.</div></div></div>
+    <div class="ci-check-list">
+     <div class="ci-check"><span>CRÉDIT</span><div><b>${openLoans.length} dossiers à étudier</b><small>Suivi dans le module des prêts</small></div></div>
+     <div class="ci-check"><span>CLIENTÈLE</span><div><b>${tickets.length} tickets ouverts</b><small>Demandes et réclamations à suivre</small></div></div>
+     <div class="ci-check"><span>PERSONNEL</span><div><b>${s.staff.length} membres répertoriés</b><small>Répertoire de démonstration</small></div></div>
+     <div class="ci-check"><span>ÉPARGNE</span><div><b>${s.savings.length} comptes suivis</b><small>Comptes de démonstration</small></div></div>
+    </div>
+   </section>
+   <section class="panel adm-panel"><div class="panel-head"><div><div class="panel-title">Dernières activités journalisées</div><div class="panel-subtitle">Événements présents dans le journal local.</div></div><button type="button" class="btn btn-sm" data-page="security">Journal SEC</button></div><div class="adm-queue">${activityHtml||'<div class="empty-state">Aucune activité journalisée.</div>'}</div></section>
+   <div class="adm-scope-note"><b>Limites du rôle ADM</b><br>L’ADM intervient uniquement dans son périmètre attribué. Il ne s’accorde pas de privilèges P3/P4, ne modifie pas les conclusions du CI et ne remplace pas SEC dans les décisions de sécurité. Les droits réels devront être contrôlés par le backend.</div>
+  </div>
+ </div>
+ <div class="ref-demo-note">MODE DÉMONSTRATION — les comptes, montants, dépôts, crédits, tickets et journaux affichés sont fictifs. Aucune opération financière réelle n’est exécutée.</div>`;
+}
+
+function renderPage(p,s){if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
+
+const titles={dashboard:"Vue générale","admin-center":"Poste de travail ADM",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
 let store=loadStore(),page="dashboard";const content=document.getElementById("page-content");
 function persist(){const ok=saveStore(store);badges();if(!ok)toast("Stockage local indisponible : les changements ne sont peut-être pas conservés.","error");return ok}
 function badges(){
