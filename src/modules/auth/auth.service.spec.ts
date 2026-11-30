@@ -23,6 +23,9 @@ describe('AuthService', () => {
     professionalIdentifier: 'ADMIN-001',
     passwordHash,
     status: 'ACTIVE',
+    totpSecretEncrypted: null,
+    totpEnabledAt: null,
+    totpRecoveryCodeHashes: [],
     roles: [
       {
         role: {
@@ -152,6 +155,7 @@ describe('AuthService', () => {
       permissions: ['admin.roles.read', 'admin.permissions.read'],
       roleCodes: ['ADM'],
       sessionId: 'session-1',
+      mfaEnabledAt: null,
     });
   });
 
