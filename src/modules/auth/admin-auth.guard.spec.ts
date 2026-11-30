@@ -1,4 +1,4 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AdminAuthGuard } from './admin-auth.guard';
 import { AuthService } from './auth.service';
@@ -51,6 +51,48 @@ describe('AdminAuthGuard', () => {
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
+  });
+
+  it('blocks non-enrolled accounts when MFA is mandatory', async () => {
+    const previous = process.env.MFA_REQUIRED;
+    process.env.MFA_REQUIRED = 'true';
+    reflector.getAllAndOverride
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(false);
+    authService.authenticateToken.mockResolvedValue({
+      accountId: 'account-1',
+      status: 'ACTIVE',
+      permissions: [],
+      roleCodes: ['AG'],
+      sessionId: 'session-1',
+      mfaEnabledAt: null,
+    });
+    const { context } = makeContext('Bearer ' + 'c'.repeat(43));
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+    if (previous === undefined) delete process.env.MFA_REQUIRED;
+    else process.env.MFA_REQUIRED = previous;
+  });
+
+  it('allows an authenticated account to complete MFA enrollment when MFA is mandatory', async () => {
+    const previous = process.env.MFA_REQUIRED;
+    process.env.MFA_REQUIRED = 'true';
+    reflector.getAllAndOverride
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const principal = {
+      accountId: 'account-1',
+      status: 'ACTIVE' as const,
+      permissions: [],
+      roleCodes: ['AG'],
+      sessionId: 'session-1',
+      mfaEnabledAt: null,
+    };
+    authService.authenticateToken.mockResolvedValue(principal);
+    const { context, request } = makeContext('Bearer ' + 'd'.repeat(43));
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.adminPrincipal).toEqual(principal);
+    if (previous === undefined) delete process.env.MFA_REQUIRED;
+    else process.env.MFA_REQUIRED = previous;
   });
 
   it('attaches the principal returned by the database-backed auth service', async () => {
