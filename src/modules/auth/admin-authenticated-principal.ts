@@ -15,6 +15,7 @@ export interface AdminAuthenticatedPrincipal {
 
 export interface AdminAuthenticatedRequest {
   adminPrincipal?: AdminAuthenticatedPrincipal;
+  readonly ip?: string;
   readonly headers?: {
     readonly authorization?: string;
   };
