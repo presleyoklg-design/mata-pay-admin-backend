@@ -3,9 +3,11 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_ROUTE } from '../../common/decorators/public.decorator';
+import { ALLOW_UNENROLLED_MFA } from './allow-unenrolled-mfa.decorator';
 import { AdminAuthenticatedRequest } from './admin-authenticated-principal';
 import { AuthService } from './auth.service';
 
@@ -47,6 +49,20 @@ export class AdminAuthGuard implements CanActivate {
     const principal = await this.authService.authenticateToken(match[1]);
     if (!principal) {
       throw new UnauthorizedException('Session administrateur invalide ou expirée.');
+    }
+
+    const allowUnenrolledMfa = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_UNENROLLED_MFA,
+      [context.getHandler(), context.getClass()],
+    );
+    if (
+      process.env.MFA_REQUIRED === 'true' &&
+      !principal.mfaEnabledAt &&
+      !allowUnenrolledMfa
+    ) {
+      throw new ForbiddenException(
+        'La configuration de la double authentification est obligatoire avant toute utilisation du portail.',
+      );
     }
 
     request.adminPrincipal = principal;
