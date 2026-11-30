@@ -1,4 +1,4 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Controller, Get, NotImplementedException, Req } from '@nestjs/common';
 import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
 import { AdminAccountsService } from './admin-accounts.service';
@@ -9,8 +9,12 @@ export class AdminAccountsController {
 
   @Get()
   @RequireAdminPermissions('admin.accounts.read')
-  listAccounts() {
-    return this.accounts.listAccounts();
+  listAccounts(): never {
+    // Global account listing is deliberately disabled until organization scopes
+    // and case-based authorization are implemented.
+    throw new NotImplementedException(
+      'Le répertoire global est désactivé jusqu’à la mise en place des périmètres organisationnels.',
+    );
   }
 
   @Get('me')
