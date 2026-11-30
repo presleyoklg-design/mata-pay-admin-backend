@@ -5,8 +5,8 @@ import { AuditService } from './audit.service';
 import { PrismaAuditEventStore } from './prisma-audit-event.store';
 
 /**
- * Prepared audit module. Import into AppModule only when PostgreSQL is
- * configured and the reviewed migration has been applied.
+ * Active PostgreSQL-backed audit module. Its consumers require the reviewed
+ * audit migrations to be applied and DATABASE_URL to target the intended DB.
  */
 @Module({
   imports: [PrismaModule],
