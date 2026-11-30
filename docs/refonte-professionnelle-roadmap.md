@@ -122,3 +122,24 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - Les actions de l'interface ne sont pas filtrées selon une session réelle et les rôles ne constituent pas encore un contrôle d'accès effectif.
 - La dernière connexion ne peut pas être affichée de façon fiable avant la mise en place de l'authentification et de sessions côté serveur.
 - Aucun test visuel réel sur navigateur Android n'a encore été effectué pour cette évolution.
+
+
+## Point d'avancement — 30 novembre 2026 (lot de sécurisation)
+
+### Modifications enregistrées sur `refonte-professionnelle`
+
+- Ajout d'un compteur persistant de tentatives de connexion dans PostgreSQL. Les clés de compteur sont hachées : aucune adresse IP ni aucun identifiant professionnel brut n'est stocké dans cette table.
+- Limites par fenêtre fixe de 15 minutes : 5 échecs pour un identifiant et 25 échecs pour une adresse IP. Le seuil IP plus élevé évite de bloquer trop rapidement un réseau partagé.
+- Ajout d'en-têtes HTTP restrictifs, désactivation de l'en-tête `X-Powered-By` et désactivation du cache des réponses API.
+- Désactivation explicite du répertoire global des comptes (réponse 501) tant que les périmètres organisationnels et les autorisations au dossier ne sont pas implémentés.
+- La consultation des demandes de changement d'accès est limitée aux demandes du compte connecté ou le concernant comme cible.
+- L'application d'une modification d'accès et son événement d'audit sont maintenant écrits dans une même transaction PostgreSQL sérialisable. Une défaillance de l'audit annule ainsi l'attribution ou le retrait concerné.
+
+### Contrôles restant obligatoires
+
+- La 2FA n'est pas encore implémentée.
+- Les tests de concurrence et de charge du limiteur doivent être complétés, notamment pour plusieurs instances API derrière un proxy correctement configuré.
+- La gestion complète des comptes, des organisations et des périmètres reste à construire.
+- La liste des demandes en attente d'approbation nécessite un modèle d'organisation et de délégation avant de pouvoir être exposée aux décideurs.
+- Les opérations de création, refus et annulation de demandes doivent encore être rapprochées transactionnellement de leur événement d'audit.
+- La matrice rôle-permission reste sans attribution active ; aucun droit ne doit être accordé avant validation et tests de séparation des tâches.
