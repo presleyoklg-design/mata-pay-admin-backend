@@ -19,7 +19,7 @@ import {
   generateTotpSecret,
   hashRecoveryCode,
   totpEnrollmentUri,
-  verifyTotpCode,
+  findVerifiedTotpStep,
 } from './totp';
 
 const SCRYPT_KEY_LENGTH = 64;
@@ -358,7 +358,8 @@ export class AuthService {
 
     await this.enforceLoginRateLimit(account.professionalIdentifier, clientIp);
     const secret = decryptTotpSecret(account.totpPendingSecretEncrypted);
-    if (!verifyTotpCode(secret, code)) {
+    const enrollmentStep = findVerifiedTotpStep(secret, code);
+    if (enrollmentStep === null) {
       await this.recordLoginFailure(account.professionalIdentifier, clientIp);
       await this.audit.record({
         actorAccountId: accountId,
@@ -383,6 +384,7 @@ export class AuthService {
           totpPendingSecretEncrypted: null,
           totpPendingExpiresAt: null,
           totpEnabledAt: now,
+          totpLastUsedStep: enrollmentStep,
           totpRecoveryCodeHashes: recovery.hashes,
         },
       });
@@ -449,7 +451,8 @@ export class AuthService {
     }
     await this.enforceLoginRateLimit(account.professionalIdentifier, clientIp);
     const secret = decryptTotpSecret(account.totpSecretEncrypted);
-    const validTotp = verifyTotpCode(secret, code);
+    const validTotpStep = findVerifiedTotpStep(secret, code);
+    const validTotp = validTotpStep !== null;
     const recoveryHash = hashRecoveryCode(code);
     const recoveryIndex = account.totpRecoveryCodeHashes.indexOf(recoveryHash);
     if (!validTotp && recoveryIndex < 0) {
@@ -473,6 +476,21 @@ export class AuthService {
       });
       if (consumed.count !== 1) {
         throw new UnauthorizedException('Vérification de connexion déjà utilisée ou expirée.');
+      }
+      if (validTotpStep !== null) {
+        const stepUpdate = await tx.adminAccount.updateMany({
+          where: {
+            id: account.id,
+            OR: [
+              { totpLastUsedStep: null },
+              { totpLastUsedStep: { lt: validTotpStep } },
+            ],
+          },
+          data: { totpLastUsedStep: validTotpStep },
+        });
+        if (stepUpdate.count !== 1) {
+          throw new UnauthorizedException('Ce code TOTP a déjà été utilisé.');
+        }
       }
       if (recoveryIndex >= 0) {
         await tx.adminAccount.update({
