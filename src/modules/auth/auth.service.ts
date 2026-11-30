@@ -38,6 +38,7 @@ type AccountWithGrants = {
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
   totpSecretEncrypted: string | null;
   totpEnabledAt: Date | null;
+  totpRecoveryCodeHashes: string[];
   roles: Array<{
     role: {
       code: string;
