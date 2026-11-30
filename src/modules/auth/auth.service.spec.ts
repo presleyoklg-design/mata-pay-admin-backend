@@ -7,8 +7,10 @@ describe('AuthService', () => {
   let service: AuthService;
   let audit: { record: jest.Mock };
   let prisma: {
-    adminAccount: { findUnique: jest.Mock };
+    adminAccount: { findUnique: jest.Mock; update: jest.Mock };
     loginAttemptBucket: { findMany: jest.Mock; upsert: jest.Mock; deleteMany: jest.Mock };
+    adminLoginChallenge: { create: jest.Mock; findUnique: jest.Mock; updateMany: jest.Mock };
+    $transaction: jest.Mock;
     adminSession: {
       create: jest.Mock;
       findUnique: jest.Mock;
@@ -36,7 +38,9 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     prisma = {
-      adminAccount: { findUnique: jest.fn() },
+      adminAccount: { findUnique: jest.fn(), update: jest.fn() },
+      adminLoginChallenge: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
+      $transaction: jest.fn(),
       loginAttemptBucket: {
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn().mockResolvedValue({}),
