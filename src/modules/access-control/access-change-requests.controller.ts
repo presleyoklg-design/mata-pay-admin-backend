@@ -26,8 +26,9 @@ export class AccessChangeRequestsController {
   list(
     @Query('status', new ParseEnumPipe(AccessChangeRequestStatus, { optional: true }))
     status: AccessChangeRequestStatus | undefined,
+    @Req() request: AdminAuthenticatedRequest,
   ) {
-    return this.requests.list(status);
+    return this.requests.list(request.adminPrincipal!.accountId, status);
   }
 
   @Post('roles/assign')
