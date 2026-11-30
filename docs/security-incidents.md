@@ -8,7 +8,7 @@
 - La liste est limitée à 100 éléments et peut être filtrée par statut.
 - Les changements de statut suivent une machine à états explicite.
 - Un résumé est obligatoire pour passer un incident à « Résolu ».
-- Les actions correctives peuvent être créées avec un responsable actif, une échéance facultative et un suivi de statut. Une preuve est obligatoire pour les terminer.
+- Les actions correctives peuvent être créées avec un responsable actif, une échéance facultative et un suivi de statut. Une preuve est obligatoire pour les soumettre à vérification ; seul le profil CI peut les valider indépendamment et les marquer terminées.
 - Une revue post-incident est exigée avant la clôture des incidents S3 et S4. Elle est créée après résolution et réservée au profil CI, avec permission dédiée.
 - Les signalements et changements de statut alimentent le journal d'audit.
 
@@ -27,6 +27,7 @@
 - `GET /api/v1/admin/security/incidents/:id` — détail avec la même permission.
 - `PATCH /api/v1/admin/security/incidents/:id/status` — évolution avec permission `admin.security.incidents.manage`.
 - `POST /api/v1/admin/security/incidents/:id/actions` et `PATCH /api/v1/admin/security/incidents/:id/actions/:actionId` — gestion des actions correctives avec permission `admin.security.incidents.manage`.
+- `POST /api/v1/admin/security/incidents/:id/actions/:actionId/verify` — vérification indépendante par CI avec permission `admin.security.incidents.verify_actions`.
 - `POST /api/v1/admin/security/incidents/:id/review` — revue post-incident après résolution, réservée au rôle CI et à la permission `admin.security.incidents.review`.
 
 Toutes les opérations financières de MATA-PAY restent en mode simulation.
