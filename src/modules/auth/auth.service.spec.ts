@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { TooManyRequestsException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from './auth.service';
 
@@ -7,6 +7,7 @@ describe('AuthService', () => {
   let audit: { record: jest.Mock };
   let prisma: {
     adminAccount: { findUnique: jest.Mock };
+    loginAttemptBucket: { findMany: jest.Mock; upsert: jest.Mock; deleteMany: jest.Mock };
     adminSession: {
       create: jest.Mock;
       findUnique: jest.Mock;
@@ -35,6 +36,11 @@ describe('AuthService', () => {
   beforeEach(() => {
     prisma = {
       adminAccount: { findUnique: jest.fn() },
+      loginAttemptBucket: {
+        findMany: jest.fn().mockResolvedValue([]),
+        upsert: jest.fn().mockResolvedValue({}),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       adminSession: {
         create: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn(),
@@ -43,6 +49,26 @@ describe('AuthService', () => {
     };
     audit = { record: jest.fn().mockResolvedValue({}) };
     service = new AuthService(prisma as unknown as PrismaService, audit as never);
+  });
+
+  it('blocks login when either identifier or IP has reached five failures in the current window', async () => {
+    prisma.loginAttemptBucket.findMany.mockResolvedValue([{ failures: 5 }]);
+    await expect(service.login('ADMIN-001', 'wrong', '203.0.113.10'))
+      .rejects.toBeInstanceOf(TooManyRequestsException);
+    expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'ADMIN_LOGIN_THROTTLED', outcome: 'DENIED',
+    }));
+  });
+
+  it('records failed attempts in hashed identifier and IP buckets', async () => {
+    prisma.adminAccount.findUnique.mockResolvedValue(null);
+    await expect(service.login('UNKNOWN-001', 'wrong', '203.0.113.10'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.loginAttemptBucket.upsert).toHaveBeenCalledTimes(2);
+    const ids = prisma.loginAttemptBucket.upsert.mock.calls.map((call) => call[0].where.id);
+    expect(ids.every((id: string) => /^[a-f0-9]{64}$/.test(id))).toBe(true);
+    expect(ids).not.toContain('203.0.113.10');
   });
 
   it('creates salted scrypt password hashes and issues opaque sessions', async () => {
