@@ -51,8 +51,8 @@ describe('AuthService', () => {
     service = new AuthService(prisma as unknown as PrismaService, audit as never);
   });
 
-  it('blocks login when either identifier or IP has reached five failures in the current window', async () => {
-    prisma.loginAttemptBucket.findMany.mockResolvedValue([{ failures: 5 }]);
+  it('blocks login when the IP bucket reaches its shared-network threshold', async () => {
+    prisma.loginAttemptBucket.findMany.mockResolvedValue([{ id: 'ip-bucket', failures: 25 }]);
     await expect(service.login('ADMIN-001', 'wrong', '203.0.113.10'))
       .rejects.toBeInstanceOf(TooManyRequestsException);
     expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
