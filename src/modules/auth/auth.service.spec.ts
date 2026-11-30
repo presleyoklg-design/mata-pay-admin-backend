@@ -1,4 +1,5 @@
 import { TooManyRequestsException, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from './auth.service';
 
@@ -52,7 +53,11 @@ describe('AuthService', () => {
   });
 
   it('blocks login when the IP bucket reaches its shared-network threshold', async () => {
-    prisma.loginAttemptBucket.findMany.mockResolvedValue([{ id: 'ip-bucket', failures: 25 }]);
+    const windowStart = Math.floor(Date.now() / (15 * 60 * 1000)) * (15 * 60 * 1000);
+    const ipBucketId = createHash('sha256')
+      .update(`ip:203.0.113.10:${windowStart}`)
+      .digest('hex');
+    prisma.loginAttemptBucket.findMany.mockResolvedValue([{ id: ipBucketId, failures: 25 }]);
     await expect(service.login('ADMIN-001', 'wrong', '203.0.113.10'))
       .rejects.toBeInstanceOf(TooManyRequestsException);
     expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
