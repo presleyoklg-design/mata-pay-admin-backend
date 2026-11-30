@@ -15,6 +15,8 @@ import { RequireAdminPermissions } from '../access-control/require-admin-permiss
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
+import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
+import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
 import { SecurityIncidentsService } from './security-incidents.service';
 
 @Controller('admin/security/incidents')
@@ -56,6 +58,37 @@ export class SecurityIncidentsController {
       request.adminPrincipal!.accountId,
     );
   }
+
+  @Post(':id/actions')
+  @RequireAdminPermissions('admin.security.incidents.manage')
+  createCorrectiveAction(
+    @Param('id') id: string,
+    @Body() dto: CreateCorrectiveActionDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.createCorrectiveAction(
+      id,
+      dto,
+      request.adminPrincipal!.accountId,
+    );
+  }
+
+  @Patch(':id/actions/:actionId')
+  @RequireAdminPermissions('admin.security.incidents.manage')
+  updateCorrectiveAction(
+    @Param('id') id: string,
+    @Param('actionId') actionId: string,
+    @Body() dto: UpdateCorrectiveActionDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.updateCorrectiveAction(
+      id,
+      actionId,
+      dto,
+      request.adminPrincipal!.accountId,
+    );
+  }
+
   @Post(':id/review')
   @RequireAdminPermissions('admin.security.incidents.review')
   createPostIncidentReview(
