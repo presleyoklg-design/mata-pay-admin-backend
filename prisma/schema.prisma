@@ -32,6 +32,7 @@ model AdminAccount {
   totpPendingSecretEncrypted String?          @map("totp_pending_secret_encrypted")
   totpPendingExpiresAt    DateTime?           @map("totp_pending_expires_at")
   totpEnabledAt           DateTime?           @map("totp_enabled_at")
+  totpLastUsedStep        BigInt?             @map("totp_last_used_step")
   totpRecoveryCodeHashes  String[]            @default([]) @map("totp_recovery_code_hashes")
   status                 AdminAccountStatus @default(PENDING)
   createdAt              DateTime            @default(now()) @map("created_at")
