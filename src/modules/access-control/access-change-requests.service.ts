@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Prisma,
   AccessChangeKind,
   AccessChangeRequestStatus,
   AdminAccountStatus,
@@ -199,6 +200,7 @@ export class AccessChangeRequestsService {
       throw new ForbiddenException(`Approbation refusée : ${decision.reason}.`);
     }
 
+    const auditRequestId = randomUUID();
     const applied = await this.prisma.$transaction(async (tx) => {
       const fresh = await tx.accessChangeRequest.findUnique({ where: { id } });
       if (
@@ -291,7 +293,7 @@ export class AccessChangeRequestsService {
         }
       }
 
-      return tx.accessChangeRequest.update({
+      const appliedRequest = await tx.accessChangeRequest.update({
         where: { id },
         data: {
           status: AccessChangeRequestStatus.APPLIED,
@@ -304,18 +306,19 @@ export class AccessChangeRequestsService {
           approver: { select: { id: true, professionalIdentifier: true } },
         },
       });
-    });
 
-    await this.audit.record({
-      actorAccountId: actor.accountId,
-      actorType: 'HUMAN',
-      action: 'ADMIN_ACCESS_CHANGE_APPROVED_AND_APPLIED',
-      targetAccountId: request.targetAccountId ?? request.targetRoleId,
-      scope: 'ACCESS_CONTROL',
-      requestId: randomUUID(),
-      reason: `Demande ${id} approuvée indépendamment et appliquée.`,
-      outcome: 'SUCCESS',
-    });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: actor.accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_ACCESS_CHANGE_APPROVED_AND_APPLIED',
+        targetAccountId: request.targetAccountId ?? request.targetRoleId,
+        scope: 'ACCESS_CONTROL',
+        requestId: auditRequestId,
+        reason: `Demande ${id} approuvée indépendamment et appliquée.`,
+        outcome: 'SUCCESS',
+      });
+      return appliedRequest;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     return applied;
   }
