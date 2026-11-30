@@ -161,7 +161,7 @@ describe('SecurityIncidentsService', () => {
     expect(prisma.securityIncident.findUnique).not.toHaveBeenCalled();
   });
 
-  it('requires evidence before completing a corrective action', async () => {
+  it('requires evidence before submitting a corrective action for verification', async () => {
     prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
       id: 'action-id',
       incidentId: 'incident-id',
@@ -172,7 +172,7 @@ describe('SecurityIncidentsService', () => {
       service.updateCorrectiveAction(
         'incident-id',
         'action-id',
-        { status: 'COMPLETED' as any },
+        { status: 'AWAITING_VERIFICATION' as any },
         'sec-admin-id',
       ),
     ).rejects.toThrow('Une référence de preuve est obligatoire');
@@ -206,6 +206,36 @@ describe('SecurityIncidentsService', () => {
     ).rejects.toThrow('Le responsable désigné doit être un administrateur actif.');
 
     expect(prisma.securityCorrectiveAction.create).not.toHaveBeenCalled();
+  });
+
+  it('requires CI verification before marking a corrective action completed', async () => {
+    prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
+      id: 'action-id',
+      incidentId: 'incident-id',
+      status: 'AWAITING_VERIFICATION',
+      evidenceRef: 'evidence-2026-001',
+    });
+    prisma.securityCorrectiveAction.update.mockResolvedValue({
+      id: 'action-id',
+      status: 'COMPLETED',
+      verifiedByAccountId: 'ci-admin-id',
+    });
+
+    await expect(
+      service.verifyCorrectiveAction(
+        'incident-id',
+        'action-id',
+        { approved: true, note: 'Evidence checked and verified independently.' },
+        'ci-admin-id',
+        ['CI'],
+      ),
+    ).resolves.toMatchObject({ status: 'COMPLETED' });
+
+    expect(prisma.securityCorrectiveAction.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'COMPLETED', verifiedByAccountId: 'ci-admin-id' }),
+      }),
+    );
   });
 
 });
