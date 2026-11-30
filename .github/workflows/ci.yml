@@ -40,6 +40,25 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Report dependency vulnerabilities
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "
+            const audit = require('./npm-audit.json');
+            const meta = audit.metadata?.vulnerabilities ?? {};
+            console.log('npm audit summary:', JSON.stringify(meta));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          "
+
       - name: Validate Prisma schema
         run: npm run db:validate
 
