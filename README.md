@@ -75,13 +75,17 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
 - Les sessions ont une durée configurée de huit heures et peuvent être révoquées à la déconnexion.
 - Le garde global refuse par défaut les routes qui ne sont pas explicitement publiques et vérifie la session côté serveur.
 - Les refus de connexion et les refus d'autorisation sur les routes portant une permission explicite sont transmis au journal d'audit append-only ; si l'écriture d'un refus d'autorisation échoue, la requête échoue également (refus par défaut).
+- Les échecs de connexion sont comptés sur des fenêtres de 15 minutes dans PostgreSQL : seuil de 5 échecs par identifiant et 25 échecs par adresse IP. Les identifiants de compte et IP sont hachés avant stockage.
+- Les réponses HTTP reçoivent des en-têtes de sécurité restrictifs et ne sont pas mises en cache.
+- Le répertoire global des comptes renvoie volontairement une réponse 501 tant que les périmètres organisationnels et les autorisations au dossier ne sont pas construits. Le profil personnel reste accessible.
+- La liste des demandes de changement d'accès est limitée aux demandes créées par le compte connecté ou le concernant comme cible.
 
 Ces éléments constituent un socle d'authentification, mais ne suffisent pas à déclarer le système prêt pour la production.
 
 ### Points de sécurité à finaliser
 
 - Mettre en place et tester la 2FA selon les profils et les actions sensibles.
-- Ajouter une limitation robuste des tentatives de connexion et une stratégie de temporisation/verrouillage contrôlée.
+- Étendre les tests de charge et de concurrence de la limitation des connexions ; définir une stratégie de stockage partagé si plusieurs instances API sont déployées.
 - Vérifier les parcours de récupération de compte, la révocation administrative et la gestion des sessions concurrentes.
 - Vérifier la configuration HTTPS, les secrets, les sauvegardes, la restauration et la supervision.
 - Finaliser et faire approuver la correspondance rôle-permission : les huit profils sont actuellement testés en refus par défaut sans attribution de droits, car la matrice documentaire reste une proposition non activée.
