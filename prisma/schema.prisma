@@ -132,6 +132,7 @@ model AccessChangeRequest {
   requester            AdminAccount              @relation("AccessChangeRequester", fields: [requestedByAccountId], references: [id], onDelete: Restrict)
   targetAccount        AdminAccount?             @relation("AccessChangeTarget", fields: [targetAccountId], references: [id], onDelete: Restrict)
   approver             AdminAccount?             @relation("AccessChangeApprover", fields: [approvedByAccountId], references: [id], onDelete: Restrict)
+  rejecter             AdminAccount?             @relation("AccessChangeRejecter", fields: [rejectedByAccountId], references: [id], onDelete: Restrict)
   targetRole           Role                      @relation(fields: [targetRoleId], references: [id], onDelete: Restrict)
   permission           Permission?               @relation(fields: [permissionId], references: [id], onDelete: Restrict)
 
