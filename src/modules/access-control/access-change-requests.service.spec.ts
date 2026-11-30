@@ -32,6 +32,7 @@ describe('AccessChangeRequestsService', () => {
     service = new AccessChangeRequestsService(prisma as any, audit as any);
     audit.record.mockResolvedValue({});
     audit.recordWithinTransaction.mockResolvedValue({});
+    prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
   });
 
   it('creates a role assignment request without granting the role immediately', async () => {
@@ -66,7 +67,8 @@ describe('AccessChangeRequestsService', () => {
         }),
       }),
     );
-    expect(audit.record).toHaveBeenCalledWith(
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({ action: 'ADMIN_ACCESS_CHANGE_REQUESTED' }),
     );
   });
