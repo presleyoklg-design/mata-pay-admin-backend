@@ -1,4 +1,4 @@
-import { TooManyRequestsException, UnauthorizedException } from '@nestjs/common';
+import { HttpException, UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from './auth.service';
@@ -59,7 +59,7 @@ describe('AuthService', () => {
       .digest('hex');
     prisma.loginAttemptBucket.findMany.mockResolvedValue([{ id: ipBucketId, failures: 25 }]);
     await expect(service.login('ADMIN-001', 'wrong', '203.0.113.10'))
-      .rejects.toBeInstanceOf(TooManyRequestsException);
+      .rejects.toMatchObject({ status: 429 });
     expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
       action: 'ADMIN_LOGIN_THROTTLED', outcome: 'DENIED',
