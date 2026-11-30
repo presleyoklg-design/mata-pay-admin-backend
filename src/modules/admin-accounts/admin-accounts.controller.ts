@@ -7,6 +7,12 @@ import { AdminAccountsService } from './admin-accounts.service';
 export class AdminAccountsController {
   constructor(private readonly accounts: AdminAccountsService) {}
 
+  @Get()
+  @RequireAdminPermissions('admin.accounts.read')
+  listAccounts() {
+    return this.accounts.listAccounts();
+  }
+
   @Get('me')
   @RequireAdminPermissions('admin.profile.read')
   getOwnProfile(@Req() request: AdminAuthenticatedRequest) {
