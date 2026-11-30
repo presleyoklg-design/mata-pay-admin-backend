@@ -82,9 +82,26 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
 
 Ces éléments constituent un socle d'authentification, mais ne suffisent pas à déclarer le système prêt pour la production.
 
+### Double authentification (TOTP)
+
+- Enrôlement TOTP avec secret temporaire chiffré AES-256-GCM en base.
+- Vérification TOTP avec fenêtre de tolérance d'un pas de temps.
+- Après activation, la connexion par mot de passe seule ne crée plus de session : un challenge de cinq minutes exige le deuxième facteur.
+- Dix codes de récupération à usage unique sont générés ; seuls leurs hashes sont conservés.
+- L'activation révoque toutes les sessions existantes. Le personnel doit ensuite se reconnecter avec les deux facteurs.
+- Lorsque `MFA_REQUIRED=true`, les comptes non enrôlés ne peuvent utiliser que les routes d'enrôlement, de confirmation et de déconnexion.
+- `MFA_ENCRYPTION_KEY` doit être une clé aléatoire de 32 octets encodée en base64, stockée dans le gestionnaire de secrets du serveur. Ne jamais la committer.
+- La configuration exemple exige MFA. Générer la clé avec `openssl rand -base64 32`, puis la définir dans l'environnement avant le démarrage.
+
+Routes :
+- `POST /api/v1/admin/auth/login` : mot de passe ; retourne un challenge si le TOTP est déjà activé.
+- `POST /api/v1/admin/auth/verify-2fa` : vérification TOTP ou code de récupération.
+- `POST /api/v1/admin/auth/mfa/enroll` : démarrage de l'enrôlement authentifié.
+- `POST /api/v1/admin/auth/mfa/confirm` : activation après vérification TOTP ; les codes de récupération sont affichés une seule fois.
+
 ### Points de sécurité à finaliser
 
-- Mettre en place et tester la 2FA selon les profils et les actions sensibles.
+- Construire une procédure indépendante et contrôlée de réinitialisation de la 2FA en cas de perte d'appareil ou de codes de récupération.
 - Étendre les tests de charge et de concurrence de la limitation des connexions ; définir une stratégie de stockage partagé si plusieurs instances API sont déployées.
 - Vérifier les parcours de récupération de compte, la révocation administrative et la gestion des sessions concurrentes.
 - Vérifier la configuration HTTPS, les secrets, les sauvegardes, la restauration et la supervision.
