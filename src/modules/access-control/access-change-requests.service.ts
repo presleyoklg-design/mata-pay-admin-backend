@@ -122,35 +122,38 @@ export class AccessChangeRequestsService {
     }
 
     const now = new Date();
-    const request = await this.prisma.accessChangeRequest.create({
-      data: {
-        kind,
-        requestedByAccountId: actor.accountId,
-        targetAccountId,
-        targetRoleId: role.id,
-        permissionId,
+    const auditRequestId = randomUUID();
+    const request = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.accessChangeRequest.create({
+        data: {
+          kind,
+          requestedByAccountId: actor.accountId,
+          targetAccountId,
+          targetRoleId: role.id,
+          permissionId,
+          reason: dto.reason.trim(),
+          expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+        },
+        include: {
+          targetRole: { select: { code: true, name: true } },
+          permission: { select: { code: true } },
+          targetAccount: { select: { id: true, professionalIdentifier: true } },
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: actor.accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_ACCESS_CHANGE_REQUESTED',
+        targetAccountId: targetAccountId ?? role.id,
+        scope: 'ACCESS_CONTROL',
+        requestId: auditRequestId,
         reason: dto.reason.trim(),
-        expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
-      },
-      include: {
-        targetRole: { select: { code: true, name: true } },
-        permission: { select: { code: true } },
-        targetAccount: { select: { id: true, professionalIdentifier: true } },
-      },
-    });
+        outcome: 'SUCCESS',
+      });
+      return created;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    await this.audit.record({
-      actorAccountId: actor.accountId,
-      actorType: 'HUMAN',
-      action: 'ADMIN_ACCESS_CHANGE_REQUESTED',
-      targetAccountId: targetAccountId ?? role.id,
-      scope: 'ACCESS_CONTROL',
-      requestId: randomUUID(),
-      reason: dto.reason.trim(),
-      outcome: 'SUCCESS',
-    });
-
-    return request;
+    return request;    return request;
   }
 
   async approve(id: string, actor: AdminAuthenticatedPrincipal) {
@@ -344,27 +347,32 @@ export class AccessChangeRequestsService {
       throw new ConflictException('La demande a expiré.');
     }
 
-    const rejected = await this.prisma.accessChangeRequest.updateMany({
-      where: { id, status: AccessChangeRequestStatus.REQUESTED },
-      data: {
-        status: AccessChangeRequestStatus.REJECTED,
-        rejectedByAccountId: actor.accountId,
-      },
-    });
-    if (rejected.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
+    const auditRequestId = randomUUID();
+    return this.prisma.$transaction(async (tx) => {
+      const rejected = await tx.accessChangeRequest.updateMany({
+        where: { id, status: AccessChangeRequestStatus.REQUESTED },
+        data: {
+          status: AccessChangeRequestStatus.REJECTED,
+          rejectedByAccountId: actor.accountId,
+        },
+      });
+      if (rejected.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
 
-    await this.audit.record({
-      actorAccountId: actor.accountId,
-      actorType: 'HUMAN',
-      action: 'ADMIN_ACCESS_CHANGE_REJECTED',
-      targetAccountId: request.targetAccountId ?? request.targetRoleId,
-      scope: 'ACCESS_CONTROL',
-      requestId: randomUUID(),
-      reason: reason.trim(),
-      outcome: 'SUCCESS',
-    });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: actor.accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_ACCESS_CHANGE_REJECTED',
+        targetAccountId: request.targetAccountId ?? request.targetRoleId,
+        scope: 'ACCESS_CONTROL',
+        requestId: auditRequestId,
+        reason: reason.trim(),
+        outcome: 'SUCCESS',
+      });
+      return tx.accessChangeRequest.findUnique({ where: { id } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
 
-    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
+  async cancel(id: string, actor: AdminAuthenticatedPrincipal) {    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
   }
 
   async cancel(id: string, actor: AdminAuthenticatedPrincipal) {
@@ -384,23 +392,27 @@ export class AccessChangeRequestsService {
     );
     if (!decision.allowed) throw new ForbiddenException(`Annulation refusée : ${decision.reason}.`);
 
-    const cancelled = await this.prisma.accessChangeRequest.updateMany({
-      where: { id, status: AccessChangeRequestStatus.REQUESTED },
-      data: { status: AccessChangeRequestStatus.CANCELLED },
-    });
-    if (cancelled.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
+    const auditRequestId = randomUUID();
+    return this.prisma.$transaction(async (tx) => {
+      const cancelled = await tx.accessChangeRequest.updateMany({
+        where: { id, status: AccessChangeRequestStatus.REQUESTED },
+        data: { status: AccessChangeRequestStatus.CANCELLED },
+      });
+      if (cancelled.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
 
-    await this.audit.record({
-      actorAccountId: actor.accountId,
-      actorType: 'HUMAN',
-      action: 'ADMIN_ACCESS_CHANGE_CANCELLED',
-      targetAccountId: request.targetAccountId ?? request.targetRoleId,
-      scope: 'ACCESS_CONTROL',
-      requestId: randomUUID(),
-      reason: 'Annulation par le demandeur initial.',
-      outcome: 'SUCCESS',
-    });
-
-    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: actor.accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_ACCESS_CHANGE_CANCELLED',
+        targetAccountId: request.targetAccountId ?? request.targetRoleId,
+        scope: 'ACCESS_CONTROL',
+        requestId: auditRequestId,
+        reason: 'Annulation par le demandeur initial.',
+        outcome: 'SUCCESS',
+      });
+      return tx.accessChangeRequest.findUnique({ where: { id } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+}    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
   }
 }
