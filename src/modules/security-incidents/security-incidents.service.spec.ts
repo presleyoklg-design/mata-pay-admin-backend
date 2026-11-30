@@ -1,0 +1,102 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { SecurityIncidentSeverity, SecurityIncidentStatus } from '@prisma/client';
+import { SecurityIncidentsService } from './security-incidents.service';
+
+describe('SecurityIncidentsService', () => {
+  const prisma = {
+    securityIncident: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+  };
+  const audit = { record: jest.fn() };
+  let service: SecurityIncidentsService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new SecurityIncidentsService(prisma as any, audit as any);
+    audit.record.mockResolvedValue({});
+  });
+
+  it('allows an authenticated administrator to report an incident', async () => {
+    prisma.securityIncident.create.mockResolvedValue({
+      id: 'incident-id',
+      reference: 'MP-SEC-20261130-ABC123',
+      severity: SecurityIncidentSeverity.S3,
+      status: SecurityIncidentStatus.REPORTED,
+      category: 'ACCESS',
+      summary: 'Suspicious access attempt',
+      firstResponseDueAt: new Date(),
+      createdAt: new Date(),
+    });
+
+    const result = await service.report(
+      {
+        severity: SecurityIncidentSeverity.S3,
+        category: ' ACCESS ',
+        summary: ' Suspicious access attempt ',
+        description: 'A suspicious access attempt was observed.',
+      },
+      'admin-id',
+    );
+
+    expect(result.id).toBe('incident-id');
+    expect(prisma.securityIncident.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          reporterAccountId: 'admin-id',
+          category: 'ACCESS',
+          summary: 'Suspicious access attempt',
+        }),
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_REPORTED' }),
+    );
+  });
+
+  it('rejects an invalid status transition', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.REPORTED,
+      severity: SecurityIncidentSeverity.S2,
+      postIncidentReview: null,
+    });
+
+    await expect(
+      service.updateStatus(
+        'incident-id',
+        { status: SecurityIncidentStatus.CLOSED },
+        'admin-id',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.securityIncident.update).not.toHaveBeenCalled();
+  });
+
+  it('requires a post-incident review before closing S3 incidents', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.RESOLVED,
+      severity: SecurityIncidentSeverity.S3,
+      postIncidentReview: null,
+    });
+
+    await expect(
+      service.updateStatus(
+        'incident-id',
+        { status: SecurityIncidentStatus.CLOSED },
+        'admin-id',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns not found for an unknown incident', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue(null);
+    await expect(service.getById('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});
