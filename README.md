@@ -86,7 +86,7 @@ Ces éléments constituent un socle d'authentification, mais ne suffisent pas à
 
 - Enrôlement TOTP avec secret temporaire chiffré AES-256-GCM en base.
 - Vérification TOTP avec fenêtre de tolérance d'un pas de temps.
-- Après activation, la connexion par mot de passe seule ne crée plus de session : un challenge de cinq minutes exige le deuxième facteur.
+- Après activation, la connexion par mot de passe seule ne crée plus de session : un challenge de cinq minutes exige le deuxième facteur. Un pas TOTP déjà utilisé est refusé pour empêcher la réutilisation du même code.
 - Dix codes de récupération à usage unique sont générés ; seuls leurs hashes sont conservés.
 - L'activation révoque toutes les sessions existantes. Le personnel doit ensuite se reconnecter avec les deux facteurs.
 - Lorsque `MFA_REQUIRED=true`, les comptes non enrôlés ne peuvent utiliser que les routes d'enrôlement, de confirmation et de déconnexion.
