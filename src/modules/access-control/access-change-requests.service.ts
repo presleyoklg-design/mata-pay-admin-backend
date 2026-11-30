@@ -153,7 +153,7 @@ export class AccessChangeRequestsService {
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    return request;    return request;
+    return request;
   }
 
   async approve(id: string, actor: AdminAuthenticatedPrincipal) {
@@ -372,9 +372,6 @@ export class AccessChangeRequestsService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  async cancel(id: string, actor: AdminAuthenticatedPrincipal) {    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
-  }
-
   async cancel(id: string, actor: AdminAuthenticatedPrincipal) {
     const request = await this.prisma.accessChangeRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException('Demande de modification introuvable.');
@@ -412,7 +409,5 @@ export class AccessChangeRequestsService {
       });
       return tx.accessChangeRequest.findUnique({ where: { id } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  }
-}    return this.prisma.accessChangeRequest.findUnique({ where: { id } });
   }
 }
