@@ -13,6 +13,14 @@ describe('SecurityIncidentsService', () => {
     securityIncidentReview: {
       create: jest.fn(),
     },
+    securityCorrectiveAction: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    adminAccount: {
+      findUnique: jest.fn(),
+    },
   };
   const audit = { record: jest.fn() };
   let service: SecurityIncidentsService;
@@ -151,6 +159,53 @@ describe('SecurityIncidentsService', () => {
     ).rejects.toThrow('La revue indépendante est réservée au profil CI.');
 
     expect(prisma.securityIncident.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('requires evidence before completing a corrective action', async () => {
+    prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
+      id: 'action-id',
+      incidentId: 'incident-id',
+      status: 'IN_PROGRESS',
+    });
+
+    await expect(
+      service.updateCorrectiveAction(
+        'incident-id',
+        'action-id',
+        { status: 'COMPLETED' as any },
+        'sec-admin-id',
+      ),
+    ).rejects.toThrow('Une référence de preuve est obligatoire');
+
+    expect(prisma.securityCorrectiveAction.update).not.toHaveBeenCalled();
+  });
+
+  it('does not assign corrective work to an inactive administrator', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.IN_PROGRESS,
+      severity: SecurityIncidentSeverity.S2,
+      postIncidentReview: null,
+      correctiveActions: [],
+    });
+    prisma.adminAccount.findUnique.mockResolvedValue({
+      id: 'owner-id',
+      status: 'SUSPENDED',
+    });
+
+    await expect(
+      service.createCorrectiveAction(
+        'incident-id',
+        {
+          title: 'Apply additional access control',
+          description: 'Review and correct the access control configuration.',
+          ownerAccountId: 'owner-id',
+        },
+        'sec-admin-id',
+      ),
+    ).rejects.toThrow('Le responsable désigné doit être un administrateur actif.');
+
+    expect(prisma.securityCorrectiveAction.create).not.toHaveBeenCalled();
   });
 
 });
