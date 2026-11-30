@@ -143,3 +143,16 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - La liste des demandes en attente d'approbation nécessite un modèle d'organisation et de délégation avant de pouvoir être exposée aux décideurs.
 - Les opérations de création, approbation/application, refus et annulation des demandes d'accès sont maintenant regroupées avec leur événement d'audit dans une transaction PostgreSQL sérialisable.
 - La matrice rôle-permission reste sans attribution active ; aucun droit ne doit être accordé avant validation et tests de séparation des tâches.
+
+
+### Lot MFA — 30 novembre 2026
+
+- Enrôlement TOTP et chiffrement AES-256-GCM des secrets dans PostgreSQL.
+- Challenge de deuxième facteur de cinq minutes après validation du mot de passe.
+- Codes de récupération à usage unique, hachés en base.
+- Révocation des sessions lors de l'activation de la 2FA.
+- Mode `MFA_REQUIRED=true` : les comptes non enrôlés sont limités aux routes d'enrôlement, de confirmation et de déconnexion.
+- La clé `MFA_ENCRYPTION_KEY` est obligatoire au démarrage lorsque MFA est exigée.
+- Les tests unitaires des primitives TOTP et des frontières du garde MFA sont ajoutés.
+
+À compléter : réinitialisation de MFA avec approbation indépendante, tests d'intégration complets du parcours de connexion MFA et essais réels avec une application d'authentification sur Android.
