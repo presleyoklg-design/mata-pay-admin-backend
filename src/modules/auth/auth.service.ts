@@ -227,13 +227,25 @@ export class AuthService {
       }
       const challengeToken = randomBytes(32).toString('base64url');
       const challengeExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
-      await this.prisma.adminLoginChallenge.create({
-        data: {
-          adminAccountId: account.id,
-          tokenHash: createHash('sha256').update(challengeToken).digest('hex'),
-          expiresAt: challengeExpiresAt,
-        },
-      });
+      await this.prisma.$transaction(async (tx) => {
+        await tx.adminLoginChallenge.create({
+          data: {
+            adminAccountId: account.id,
+            tokenHash: createHash('sha256').update(challengeToken).digest('hex'),
+            expiresAt: challengeExpiresAt,
+          },
+        });
+        await this.audit.recordWithinTransaction(tx, {
+          actorAccountId: account.id,
+          actorType: 'HUMAN',
+          action: 'ADMIN_LOGIN_PASSWORD_VERIFIED_MFA_REQUIRED',
+          targetAccountId: account.id,
+          scope: 'AUTHENTICATION',
+          requestId: randomUUID(),
+          reason: 'Mot de passe vérifié ; deuxième facteur requis.',
+          outcome: 'SUCCESS',
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return {
         requiresTwoFactor: true as const,
         challengeToken,
@@ -321,7 +333,7 @@ export class AuthService {
     };
   }
 
-  async confirmMfaEnrollment(accountId: string, code: string) {
+  async confirmMfaEnrollment(accountId: string, code: string, clientIp = 'unknown') {
     const account = await this.prisma.adminAccount.findUnique({
       where: { id: accountId },
       select: {
@@ -329,6 +341,7 @@ export class AuthService {
         totpPendingSecretEncrypted: true,
         totpPendingExpiresAt: true,
         totpEnabledAt: true,
+        professionalIdentifier: true,
       },
     });
     if (!account) throw new NotFoundException('Compte administrateur introuvable.');
@@ -343,8 +356,20 @@ export class AuthService {
       throw new BadRequestException('La configuration TOTP est absente ou expirée. Recommencez.');
     }
 
+    await this.enforceLoginRateLimit(account.professionalIdentifier, clientIp);
     const secret = decryptTotpSecret(account.totpPendingSecretEncrypted);
     if (!verifyTotpCode(secret, code)) {
+      await this.recordLoginFailure(account.professionalIdentifier, clientIp);
+      await this.audit.record({
+        actorAccountId: accountId,
+        actorType: 'HUMAN',
+        action: 'ADMIN_MFA_ENROLLMENT_DENIED',
+        targetAccountId: accountId,
+        scope: 'AUTHENTICATION',
+        requestId: randomUUID(),
+        reason: 'Code TOTP incorrect lors de la confirmation.',
+        outcome: 'DENIED',
+      });
       throw new BadRequestException('Code d’authentification incorrect.');
     }
 
