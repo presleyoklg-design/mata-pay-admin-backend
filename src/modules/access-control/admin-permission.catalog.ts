@@ -156,6 +156,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.security.incidents.verify_actions',
+    description: 'Vérifier indépendamment les preuves des actions correctives de sécurité.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.security.incidents.review',
     description: 'Réaliser la revue indépendante post-incident pour les événements S3 et S4.',
     risk: 'ELEVATED',
