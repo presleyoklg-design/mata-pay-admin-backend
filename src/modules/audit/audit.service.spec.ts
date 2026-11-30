@@ -25,6 +25,14 @@ describe('AuditService', () => {
     service = new AuditService(store);
   });
 
+  it('records an audit event using the caller transaction', async () => {
+    const transaction = {} as never;
+    const event = await service.recordWithinTransaction(transaction, input);
+    expect(event.previousEventHash).toBeNull();
+    expect(store.getHeadHash).toHaveBeenCalledWith(transaction);
+    expect(store.appendIfHeadMatches).toHaveBeenCalledWith(event, null, transaction);
+  });
+
   it('creates and appends an event linked to the current chain head', async () => {
     const event = await service.record(input);
 
