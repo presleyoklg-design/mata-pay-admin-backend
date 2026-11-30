@@ -85,7 +85,6 @@ model RolePermission {
   @@map("role_permissions")
 }
 
-
 enum AuditActorType {
   HUMAN
   SYSTEM
@@ -137,4 +136,88 @@ model AdminSession {
 
   @@index([adminAccountId, expiresAt])
   @@map("admin_sessions")
+}
+
+enum SecurityIncidentSeverity {
+  S1
+  S2
+  S3
+  S4
+}
+
+enum SecurityIncidentStatus {
+  REPORTED
+  QUALIFYING
+  TAKEN_IN_CHARGE
+  IN_PROGRESS
+  WAITING
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+model SecurityIncident {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  reference           String                    @unique
+  reporterAccountId   String                    @map("reporter_account_id")
+  assignedToAccountId String?                   @map("assigned_to_account_id")
+  severity            SecurityIncidentSeverity
+  status              SecurityIncidentStatus    @default(REPORTED)
+  category            String
+  summary             String
+  description         String
+  firstResponseDueAt  DateTime                  @map("first_response_due_at")
+  firstRespondedAt    DateTime?                 @map("first_responded_at")
+  resolutionSummary   String?                   @map("resolution_summary")
+  resolvedAt          DateTime?                 @map("resolved_at")
+  closedAt            DateTime?                 @map("closed_at")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+  correctiveActions   SecurityCorrectiveAction[]
+  postIncidentReview  SecurityIncidentReview?
+
+  @@index([status, severity, createdAt])
+  @@index([assignedToAccountId, status])
+  @@index([firstResponseDueAt, firstRespondedAt])
+  @@map("security_incidents")
+}
+
+enum CorrectiveActionStatus {
+  OPEN
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+model SecurityCorrectiveAction {
+  id          String                @id @default(uuid()) @db.Uuid
+  incidentId  String                @db.Uuid @map("incident_id")
+  title       String
+  description String
+  ownerAccountId String              @map("owner_account_id")
+  dueAt       DateTime?             @map("due_at")
+  status      CorrectiveActionStatus @default(OPEN)
+  evidenceRef String?               @map("evidence_ref")
+  completedAt DateTime?             @map("completed_at")
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  incident    SecurityIncident      @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([incidentId, status])
+  @@index([ownerAccountId, status, dueAt])
+  @@map("security_corrective_actions")
+}
+
+model SecurityIncidentReview {
+  id                String           @id @default(uuid()) @db.Uuid
+  incidentId        String           @unique @db.Uuid @map("incident_id")
+  reviewerAccountId String           @map("reviewer_account_id")
+  findings          String
+  rootCause         String           @map("root_cause")
+  lessonsLearned    String           @map("lessons_learned")
+  reviewedAt        DateTime         @default(now()) @map("reviewed_at")
+  incident          SecurityIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@map("security_incident_reviews")
 }
