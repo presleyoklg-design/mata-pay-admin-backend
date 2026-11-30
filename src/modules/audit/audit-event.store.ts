@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { AuditEvent } from './audit-event';
 
 /**
@@ -7,10 +8,11 @@ import { AuditEvent } from './audit-event';
  * compare-and-swap), reject duplicate event IDs, and never expose update/delete.
  */
 export interface AuditEventStore {
-  getHeadHash(): Promise<string | null>;
+  getHeadHash(transaction?: Prisma.TransactionClient): Promise<string | null>;
   appendIfHeadMatches(
     event: AuditEvent,
     expectedPreviousHash: string | null,
+    transaction?: Prisma.TransactionClient,
   ): Promise<boolean>;
 }
 
