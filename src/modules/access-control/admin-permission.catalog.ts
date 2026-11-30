@@ -156,6 +156,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.security.incidents.manage',
+    description: 'Qualifier, prendre en charge et faire évoluer les incidents de sécurité.',
+    risk: 'HIGH',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.security.incidents.read',
     description: 'Consulter les informations nécessaires à un incident de sécurité.',
     risk: 'ELEVATED',
