@@ -97,7 +97,7 @@ export function findVerifiedTotpStep(
   code: string,
   timestamp = Date.now(),
 ): bigint | null {
-  if (!/^\\d{6}$/.test(code)) return null;
+  if (!/^\d{6}$/.test(code)) return null;
   const supplied = Buffer.from(code);
   for (const offset of [-1, 0, 1]) {
     const stepTime = timestamp + offset * TOTP_STEP_MS;
