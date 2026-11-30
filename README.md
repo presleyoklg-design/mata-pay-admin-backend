@@ -141,4 +141,5 @@ Le workflow GitHub Pages de cette branche est déclenché par les changements da
 - [Matrice des permissions](docs/access-control-permission-matrix.md)
 - [Circuit d'attribution des accès](docs/access-control-assignment-workflow.md)
 - [Authentification administrateur](docs/admin-authentication.md)
+- [Cycle de vie des comptes](docs/admin-account-lifecycle.md)
 - [Traçabilité d'audit](docs/audit-traceability.md)
