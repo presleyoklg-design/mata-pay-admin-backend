@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   Patch,
   Post,
   Query,
@@ -32,7 +33,7 @@ export class SecurityIncidentsController {
 
   @Get()
   @RequireAdminPermissions('admin.security.incidents.read')
-  list(@Query('status') status?: SecurityIncidentStatus) {
+  list(@Query('status', new ParseEnumPipe(SecurityIncidentStatus, { optional: true })) status?: SecurityIncidentStatus) {
     return this.incidents.list(status);
   }
 
