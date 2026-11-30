@@ -41,3 +41,33 @@ Prisma 7 changes include ESM/module configuration, an explicit generated-client 
 ## Current security boundary
 
 This report is dependency triage only. It does not certify the backend as secure or production-ready. Authentication hardening, two-factor authentication, incident workflows, operational controls, and independent security testing remain separate work items. Financial operations remain simulation-only.
+
+## CI confirmation and migration target (2026-11-30)
+
+The latest CI run for commit `7528e221c5f33e9e6fb05d710ba690e1c2697466` completed successfully. Schema validation, Prisma Client generation, test-database migrations, seed, TypeScript build, unit tests, and all three diagnostic audit steps passed. The successful workflow does not mean the audit is clean: the attached report still contains 7 findings (4 high, 3 moderate).
+
+The latest runtime-style audit (`--omit=dev --omit=peer`) still reports 4 high findings:
+- `deepmerge-ts`: recursive object-graph merge can cause stack exhaustion (GHSA-ggr8-5vv4-36mx).
+- `effect`: concurrent RPC/fiber AsyncLocalStorage context contamination (GHSA-38f7-945m-qr2g).
+- `effect`: regular-expression denial-of-service in Schema.TemplateLiteral (GHSA-7589-6fvf-x4pw).
+- `@prisma/config` / `prisma`: affected Prisma CLI/config dependency tree.
+
+npm's reported remediation target is Prisma `7.10.1` (major upgrade). Prisma's 7.10.1 release notes state that it updates dependencies with security advisories, including `deepmerge-ts`. Prisma's version-support policy states that Prisma 6 stopped receiving fixes on 2026-11-19. The migration target for this project is therefore Prisma `7.10.1`, not an unsupported Prisma 6 release.
+
+Official migration requirements to account for:
+- Node.js 20.19.0 minimum; CI already uses Node 22.
+- TypeScript 5.4 minimum; this project uses TypeScript 5.7.2.
+- ESM configuration for Prisma 7.
+- New `prisma-client` generator with explicit output path and updated imports.
+- Root `prisma.config.ts` for schema, migrations, seed, and `DATABASE_URL`.
+- PostgreSQL driver adapter `@prisma/adapter-pg` and `pg`; connection-pool behavior must be configured and tested.
+- Explicit environment loading for Prisma CLI (for example, `dotenv/config`).
+- Explicit seed invocation remains in CI.
+
+References:
+- Prisma 7 upgrade guide: https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7
+- Prisma version support policy: https://www.prisma.io/docs/orm/versioning-and-support
+- Prisma 7.10.1 release notes: https://github.com/prisma/orm/releases
+
+No package version, Prisma schema, generated-client import, database migration, or runtime adapter has been changed yet. This is intentional: the next code change must convert the module/build/test setup coherently rather than leave a partially upgraded backend.
+
