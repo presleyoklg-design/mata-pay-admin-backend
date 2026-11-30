@@ -17,6 +17,7 @@ import { UpdateSecurityIncidentStatusDto } from './update-security-incident-stat
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
 import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
+import { VerifyCorrectiveActionDto } from './verify-corrective-action.dto';
 import { SecurityIncidentsService } from './security-incidents.service';
 
 @Controller('admin/security/incidents')
@@ -86,6 +87,25 @@ export class SecurityIncidentsController {
       actionId,
       dto,
       request.adminPrincipal!.accountId,
+    );
+  }
+
+
+  @Post(':id/actions/:actionId/verify')
+  @RequireAdminPermissions('admin.security.incidents.verify_actions')
+  verifyCorrectiveAction(
+    @Param('id') id: string,
+    @Param('actionId') actionId: string,
+    @Body() dto: VerifyCorrectiveActionDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.verifyCorrectiveAction(
+      id,
+      actionId,
+      dto,
+      principal.accountId,
+      principal.roleCodes,
     );
   }
 
