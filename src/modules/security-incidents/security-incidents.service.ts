@@ -12,8 +12,8 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
-import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
+import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 
 const ALLOWED_TRANSITIONS: Record<SecurityIncidentStatus, readonly SecurityIncidentStatus[]> = {
   REPORTED: ['QUALIFYING'],
@@ -39,54 +39,6 @@ function firstResponseDeadline(
     return new Date(now.getTime() + 60 * 60 * 1000);
   }
   return now; // S4: immediate, 24/7.
-  async createPostIncidentReview(
-    id: string,
-    dto: CreateSecurityIncidentReviewDto,
-    reviewerAccountId: string,
-    roleCodes: readonly string[],
-  ) {
-    if (!roleCodes.includes('CI')) {
-      throw new ForbiddenException('La revue indépendante est réservée au profil CI.');
-    }
-
-    const incident = await this.getById(id);
-    if (
-      incident.severity !== SecurityIncidentSeverity.S3 &&
-      incident.severity !== SecurityIncidentSeverity.S4
-    ) {
-      throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
-    }
-    if (incident.status !== SecurityIncidentStatus.RESOLVED) {
-      throw new BadRequestException('La revue intervient après la résolution de l’incident.');
-    }
-    if (incident.postIncidentReview) {
-      throw new BadRequestException('Une revue post-incident existe déjà.');
-    }
-
-    const review = await this.prisma.securityIncidentReview.create({
-      data: {
-        incidentId: id,
-        reviewerAccountId,
-        findings: dto.findings.trim(),
-        rootCause: dto.rootCause.trim(),
-        lessonsLearned: dto.lessonsLearned.trim(),
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId: reviewerAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED',
-      targetAccountId: id,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: 'Revue post-incident indépendante réalisée par le profil CI.',
-      outcome: 'SUCCESS',
-    });
-
-    return review;
-  }
-
 }
 
 @Injectable()
@@ -227,5 +179,53 @@ export class SecurityIncidentsService {
     });
 
     return updated;
+  }
+
+  async createPostIncidentReview(
+    id: string,
+    dto: CreateSecurityIncidentReviewDto,
+    reviewerAccountId: string,
+    roleCodes: readonly string[],
+  ) {
+    if (!roleCodes.includes('CI')) {
+      throw new ForbiddenException('La revue indépendante est réservée au profil CI.');
+    }
+
+    const incident = await this.getById(id);
+    if (
+      incident.severity !== SecurityIncidentSeverity.S3 &&
+      incident.severity !== SecurityIncidentSeverity.S4
+    ) {
+      throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
+    }
+    if (incident.status !== SecurityIncidentStatus.RESOLVED) {
+      throw new BadRequestException('La revue intervient après la résolution de l’incident.');
+    }
+    if (incident.postIncidentReview) {
+      throw new BadRequestException('Une revue post-incident existe déjà.');
+    }
+
+    const review = await this.prisma.securityIncidentReview.create({
+      data: {
+        incidentId: id,
+        reviewerAccountId,
+        findings: dto.findings.trim(),
+        rootCause: dto.rootCause.trim(),
+        lessonsLearned: dto.lessonsLearned.trim(),
+      },
+    });
+
+    await this.audit.record({
+      actorAccountId: reviewerAccountId,
+      actorType: 'HUMAN',
+      action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED',
+      targetAccountId: id,
+      scope: 'SECURITY_INCIDENT',
+      requestId: randomUUID(),
+      reason: 'Revue post-incident indépendante réalisée par le profil CI.',
+      outcome: 'SUCCESS',
+    });
+
+    return review;
   }
 }
