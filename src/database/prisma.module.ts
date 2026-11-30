@@ -2,10 +2,8 @@ import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 
 /**
- * Global database module.
- *
- * Import this module into AppModule only after DATABASE_URL points to an
- * available, authorized development PostgreSQL database.
+ * Global PostgreSQL access for backend modules.
+ * DATABASE_URL must point to an authorized development or test database.
  */
 @Global()
 @Module({
