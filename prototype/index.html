@@ -481,6 +481,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
   <script>const KEY="mata-pay-admin-demo-v3";
 const seed={
+ correctiveActions:[],
  users:[
   {id:"USR-001",name:"Clarisse Moukala",email:"c.moukala@mata-pay.demo",role:"Agent clientèle",service:"Service clientèle",status:"Actif",created:"2026-10-12"},
   {id:"USR-002",name:"Junior Nsimba",email:"j.nsimba@mata-pay.demo",role:"Responsable de service",service:"Gestion de l'épargne",status:"Actif",created:"2026-10-18"},
@@ -542,11 +543,11 @@ const seed={
   {id:"CPT-003",date:"25/11/2026",journal:"Charges démo",label:"Frais techniques fictifs",type:"Charge",amount:"5 000 FCFA",status:"À vérifier"}
  ]
 };
-function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY));return saved?{...structuredClone(seed),...saved,accounting:saved.accounting||structuredClone(seed.accounting),userRequests:saved.userRequests||structuredClone(seed.userRequests),savingsDeposits:saved.savingsDeposits||structuredClone(seed.savingsDeposits)}:structuredClone(seed)}catch{return structuredClone(seed)}}
+function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY));return saved?{...structuredClone(seed),...saved,accounting:saved.accounting||structuredClone(seed.accounting),userRequests:saved.userRequests||structuredClone(seed.userRequests),savingsDeposits:saved.savingsDeposits||structuredClone(seed.savingsDeposits),correctiveActions:saved.correctiveActions||[]}:structuredClone(seed)}catch{return structuredClone(seed)}}
 function saveStore(d){try{localStorage.setItem(KEY,JSON.stringify(d));return true}catch(e){console.error("Stockage local indisponible",e);return false}}
 function resetStore(){const d=structuredClone(seed);saveStore(d);return d}
 function exportDemoBackup(){try{const payload={format:"MATA-PAY-ADMIN-DEMO",version:1,exportedAt:new Date().toISOString(),data:store};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="mata-pay-admin-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Sauvegarde JSON créée.")}catch(error){toast("Impossible de créer la sauvegarde.","error")}}
-function validateDemoBackup(p){return !!(p&&p.format==="MATA-PAY-ADMIN-DEMO"&&p.version===1&&p.data&&typeof p.data==="object"&&!Array.isArray(p.data)&&Object.keys(seed).every(k=>Array.isArray(p.data[k])&&p.data[k].every(x=>x&&typeof x==="object"&&!Array.isArray(x))))}
+function validateDemoBackup(p){return !!(p&&p.format==="MATA-PAY-ADMIN-DEMO"&&p.version===1&&p.data&&typeof p.data==="object"&&!Array.isArray(p.data)&&Object.keys(seed).every(k=>Array.isArray(p.data[k]??(k==="correctiveActions"?[]:undefined))&&(p.data[k]??[]).every(x=>x&&typeof x==="object"&&!Array.isArray(x))))}
 function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast("Fichier trop volumineux : limite de 5 Mo.","error");return}const reader=new FileReader();reader.onload=()=>{try{const p=JSON.parse(String(reader.result||""));if(!validateDemoBackup(p)){toast("Sauvegarde invalide ou incompatible.","error");return}if(!confirm("Cette restauration remplacera les données locales actuelles. Continuer ?"))return;const replacement={...structuredClone(seed),...p.data};if(!saveStore(replacement)){toast("Restauration impossible : stockage local insuffisant.","error");return}store=replacement;render();toast("Sauvegarde restaurée.")}catch(error){toast("Fichier illisible ou endommagé.","error")}};reader.onerror=()=>toast("Lecture du fichier impossible.","error");reader.readAsText(file)}
 
 
@@ -769,27 +770,40 @@ function savingsValidationPage(s){
  +'<section class="panel" style="margin-top:14px"><div class="panel-title">Circuit de validation</div><div class="deposit-steps"><div><b>1. Réception</b><span>Le dépôt est signalé et reste en attente.</span></div><div><b>2. Vérification</b><span>L’administrateur contrôle la preuve et la référence.</span></div><div><b>3. Décision</b><span>Confirmation ou rejet motivé, avec auteur et horodatage.</span></div><div><b>4. Calendrier client</b><span>Le statut « Validé » n’apparaît qu’après confirmation enregistrée.</span></div></div></section>';
 }
 
+
+function dateISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dateIsLate(value){return !!value&&value<dateISO()}
+function openCorrectiveActionForm(id){
+ const item=(store.correctiveActions||[]).find(x=>x.id===id);
+ const refs=[...(store.audit||[]).map(x=>({id:x.id,label:x.id+" — "+x.subject})),...(store.incidents||[]).map(x=>({id:x.id,label:x.id+" — "+x.title}))];
+ const refOptions=refs.map(x=>'<option value="'+esc(x.id)+'" '+(item?.sourceId===x.id?'selected':'')+'>'+esc(x.label)+'</option>').join("");
+ const statuses=["À planifier","En cours","En attente de preuve","Soumise à vérification CI","Vérifiée","Rejetée"];
+ const form='<form id="corrective-action-form" class="form-grid">'+
+ '<div class="field full"><label for="ca-title">Action corrective *</label><input id="ca-title" name="title" required maxlength="140" value="'+esc(item?.title||'')+'" placeholder="Décrire précisément la correction attendue"></div>'+
+ '<div class="field"><label for="ca-source">Constat ou incident lié *</label><select id="ca-source" name="sourceId" required><option value="">Choisir une référence</option>'+refOptions+'</select></div>'+
+ '<div class="field"><label for="ca-owner">Responsable de réalisation *</label><input id="ca-owner" name="owner" required maxlength="100" value="'+esc(item?.owner||'')+'" placeholder="Équipe ou responsable désigné"></div>'+
+ '<div class="field"><label for="ca-due">Échéance *</label><input id="ca-due" name="dueDate" type="date" required value="'+esc(item?.dueDate||'')+'"></div>'+
+ '<div class="field"><label for="ca-status">État d’avancement *</label><select id="ca-status" name="status" required>'+statuses.map(x=>'<option '+((item?.status||"À planifier")===x?'selected':'')+'>'+x+'</option>').join("")+'</select></div>'+
+ '<div class="field full"><label for="ca-evidence">Preuve / référence de preuve</label><textarea id="ca-evidence" name="evidence" rows="3" maxlength="1200" placeholder="Décrire la preuve disponible ou indiquer sa référence">'+esc(item?.evidence||'')+'</textarea></div>'+
+ '<div class="field full"><label for="ca-comment">Commentaire de suivi *</label><textarea id="ca-comment" name="comment" rows="3" required maxlength="800" placeholder="Décrire le travail effectué, le blocage ou le résultat de vérification"></textarea><span class="helper">Chaque mise à jour sera ajoutée à l’historique horodaté.</span></div></form>';
+ openModal(item?"Mettre à jour l’action corrective":"Nouvelle action corrective",form,'<button type="button" class="btn" data-action="close-modal">Annuler</button><button type="button" class="btn btn-primary" data-action="save-corrective-action" data-id="'+esc(id||'')+'">Enregistrer le suivi</button>');
+}
 function internalControlCenter(s){
  const rows=(s.audit||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
- const closed=rows.filter(x=>["Clôturé","Résolu","Vérifiée"].includes(x.status)).length;
- const open=rows.length-closed;
- const review=rows.filter(x=>!["Clôturé","Résolu","Vérifiée"].includes(x.status));
+ const closed=rows.filter(x=>["Clôturé","Résolu","Vérifiée"].includes(x.status)).length,open=rows.length-closed;
+ const actions=(s.correctiveActions||[]).slice().sort((a,b)=>String(a.dueDate||"").localeCompare(String(b.dueDate||"")));
+ const active=actions.filter(x=>!["Vérifiée"].includes(x.status));
+ const overdue=active.filter(x=>dateIsLate(x.dueDate)).length;
+ const actionRows=actions.map(x=>{const late=dateIsLate(x.dueDate)&&x.status!=="Vérifiée";return '<tr data-searchable="'+esc([x.id,x.title,x.sourceId,x.owner,x.status,x.dueDate,x.evidence].join(" ").toLowerCase())+'"><td><b>'+esc(x.id)+'</b></td><td>'+esc(x.title)+'</td><td>'+esc(x.sourceId)+'</td><td>'+esc(x.owner)+'</td><td>'+pill(x.status)+'</td><td><span class="'+(late?'text-danger':'')+'">'+esc(x.dueDate)+(late?' · En retard':'')+'</span></td><td><button type="button" class="action-link" data-action="edit-corrective-action" data-id="'+esc(x.id)+'">Mettre à jour</button></td></tr>'}).join("");
  const tableRows=rows.map(x=>'<tr data-searchable="'+esc([x.id,x.subject,x.scope,x.finding,x.status,x.date].join(" ").toLowerCase())+'"><td><b>'+esc(x.id)+'</b></td><td>'+esc(x.subject)+'</td><td>'+esc(x.scope)+'</td><td>'+esc(x.finding)+'</td><td>'+pill(x.status)+'</td><td>'+esc(x.date||"—")+'</td><td><button type="button" class="action-link" data-action="view-record" data-key="audit" data-id="'+esc(x.id)+'">Examiner</button></td></tr>').join("");
- const controls=[
- ["Chaque semaine","Journaux de sécurité","Vérifier l’existence des journaux, la cohérence des événements et le traitement des anomalies."],
- ["Chaque mois","Comptes et permissions","Examiner les preuves de revue des comptes et des droits attribués."],
- ["Chaque mois","Restauration des sauvegardes","Contrôler les procès-verbaux de test, les résultats et les écarts constatés."],
- ["Chaque trimestre","Accès P3 / P4","Vérifier les recertifications, les validations et les exceptions documentées."],
- ["Tous les 6 mois","Plan de reprise (PRA)","Examiner les résultats des exercices de continuité et les actions à corriger."],
- ["Chaque année","Revue globale de sécurité","Vérifier la couverture de la revue annuelle et le suivi des recommandations."]
- ];
+ const controls=[["Chaque semaine","Journaux de sécurité","Vérifier l’existence des journaux, la cohérence des événements et le traitement des anomalies."],["Chaque mois","Comptes et permissions","Examiner les preuves de revue des comptes et des droits attribués."],["Chaque mois","Restauration des sauvegardes","Contrôler les procès-verbaux de test, les résultats et les écarts constatés."],["Chaque trimestre","Accès P3 / P4","Vérifier les recertifications, les validations et les exceptions documentées."],["Tous les 6 mois","Plan de reprise (PRA)","Examiner les résultats des exercices de continuité et les actions à corriger."],["Chaque année","Revue globale de sécurité","Vérifier la couverture de la revue annuelle et le suivi des recommandations."]];
  return `${head("GOUVERNANCE & ASSURANCE","Centre de contrôle interne","Vérification indépendante des contrôles, examen des preuves, constats et suivi des recommandations.",'<button type="button" class="btn" data-action="export-readable-current">↓ Rapport lisible</button><button type="button" class="btn btn-primary" data-action="export-current">Exporter les constats</button>')}
  <div class="ci-banner"><span class="ci-banner-icon">✓</span><div><b>Cellule de contrôle interne indépendante</b><small>Examen des contrôles SEC · Vérification des preuves · Traçabilité des constats · Données locales de démonstration</small></div><span class="ci-demo-label">MODE DÉMO</span></div>
  <div class="ci-kpis">
   <div class="ci-kpi"><span>Contrôles / constats enregistrés</span><b>${rows.length}</b><small>Registre de contrôle interne</small></div>
   <div class="ci-kpi"><span>Éléments à examiner</span><b>${open}</b><small>Statuts non clôturés</small></div>
-  <div class="ci-kpi"><span>Éléments clôturés / vérifiés</span><b>${closed}</b><small>Selon le statut enregistré</small></div>
-  <div class="ci-kpi"><span>Incidents S3 / S4 ouverts</span><b>${(s.incidents||[]).filter(x=>["S3","S4"].includes(x.level)&&!["Résolu","Clôturé"].includes(x.status)).length}</b><small>À inclure dans le suivi indépendant</small></div>
+  <div class="ci-kpi"><span>Actions correctives ouvertes</span><b>${active.length}</b><small>À réaliser ou à vérifier</small></div>
+  <div class="ci-kpi"><span>Actions en retard</span><b>${overdue}</b><small>Échéance dépassée et non vérifiée</small></div>
  </div>
  <div class="ci-grid">
   <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Registre des contrôles et constats</div><div class="panel-subtitle">Consultation des éléments enregistrés ; aucune modification directe des résultats SEC.</div></div><span class="tag">${rows.length} élément(s)</span></div>
@@ -805,12 +819,13 @@ function internalControlCenter(s){
    </div></section>
   </div>
  </div>
- <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Suivi des incidents majeurs</div><div class="panel-subtitle">Revue post-incident requise pour les niveaux S3 et S4.</div></div><button type="button" class="btn" data-page="incidents">Consulter les incidents</button></div>
-  <div class="ci-note">Le CI vérifie qu’une analyse post-incident existe, que les causes et impacts sont documentés et que les actions correctives disposent d’un responsable, d’une échéance et d’une preuve de clôture. Le prototype actuel ne possède pas encore de registre structuré de preuves ni d’actions correctives : ces données ne sont donc pas simulées artificiellement.</div>
+ <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Registre des actions correctives</div><div class="panel-subtitle">Responsable, échéance, preuve, statut et historique de suivi.</div></div><button type="button" class="btn btn-primary" data-action="new-corrective-action">＋ Nouvelle action</button></div>
+  <div class="ci-note">Une action en retard reste ouverte jusqu’à sa vérification. « Soumise à vérification CI » ne signifie pas qu’elle est clôturée : seul le statut « Vérifiée » la clôture dans ce prototype.</div>
+  <div class="toolbar"><div class="toolbar-left"><div class="search-box"><input id="table-search" type="search" placeholder="Rechercher une action, un responsable, une référence…"></div></div><div class="toolbar-right"><button type="button" class="btn" data-action="export-key" data-key="correctiveActions">Exporter CSV ↓</button></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Référence</th><th>Action corrective</th><th>Liée à</th><th>Responsable</th><th>Statut</th><th>Échéance</th><th>Action</th></tr></thead><tbody>${actionRows||'<tr><td colspan="7" class="empty-state">Aucune action corrective enregistrée. Créez une action à partir d’un constat ou d’un incident.</td></tr>'}</tbody></table></div>
  </section>
- <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Traçabilité et limites du prototype</div><div class="panel-subtitle">Principes de contrôle à conserver lors du passage au backend.</div></div></div>
-  <div class="ci-note">Toute consultation ou conclusion CI devra être horodatée et attribuée à un contrôleur identifié. Les preuves devront être conservées avec leur origine, leur date, leur intégrité et leur historique. Les conclusions CI ne pourront pas être effacées par le service contrôlé. Cette interface reste une démonstration locale : les permissions réelles, la conservation inviolable et les validations indépendantes nécessiteront le backend.</div>
- </section>`;
+ <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Suivi des incidents majeurs</div><div class="panel-subtitle">Revue post-incident requise pour les niveaux S3 et S4.</div></div><button type="button" class="btn" data-page="incidents">Consulter les incidents</button></div><div class="ci-note">Le CI vérifie qu’une analyse post-incident existe, que les causes et impacts sont documentés et que les actions correctives disposent d’un responsable, d’une échéance et d’une preuve de clôture.</div></section>
+ <section class="panel ci-panel"><div class="panel-head"><div><div class="panel-title">Traçabilité et limites du prototype</div><div class="panel-subtitle">Principes de contrôle à conserver lors du passage au backend.</div></div></div><div class="ci-note">Chaque mise à jour conserve un historique horodaté avec l’état précédent, le nouvel état, l’auteur déclaré et le commentaire. Les preuves devront être conservées avec leur origine, leur date, leur intégrité et leur historique. Les conclusions CI ne pourront pas être effacées par le service contrôlé. Les permissions serveur et les alertes réelles nécessiteront le backend.</div></section>`;
 }
 
 function renderPage(p,s){if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
@@ -912,6 +927,21 @@ document.addEventListener("click",e=>{
  else if(a==="save-loan")saveForm("loan-form","loans","PRE",(d,x)=>({id:nextId("PRE",x),...d,date:new Date().toLocaleDateString("fr-FR")}));
  else if(a==="save-ticket")saveForm("ticket-form","tickets","TCK",(d,x)=>({id:nextId("TCK",x),...d,status:"Ouvert",date:new Date().toLocaleDateString("fr-FR")}));
  else if(a==="save-audit")saveForm("audit-form","audit","AUD",(d,x)=>({id:nextId("AUD",x),...d,date:new Date().toLocaleDateString("fr-FR")}));
+ else if(a==="new-corrective-action")openCorrectiveActionForm();
+ else if(a==="edit-corrective-action")openCorrectiveActionForm(id);
+ else if(a==="save-corrective-action"){
+  const f=document.getElementById("corrective-action-form"),d=readValidatedForm(f);if(!d)return;
+  if(!store.audit.some(x=>x.id===d.sourceId)&&!store.incidents.some(x=>x.id===d.sourceId)){toast("La référence liée est introuvable.","error");return}
+  const now=new Date().toLocaleString("fr-FR"),existing=(store.correctiveActions||[]).find(x=>x.id===id);
+  if(d.status==="Vérifiée"&&!d.evidence){toast("Ajoutez une preuve avant de déclarer l’action vérifiée.","error");return}
+  if(d.status==="Vérifiée"&&getCurrentProfileId()==="SEC"){toast("Le profil SEC ne peut pas valider indépendamment sa propre action.","error");return}
+  const entry={at:now,actor:getCurrentProfileId(),status:d.status,comment:d.comment,evidence:d.evidence||""};
+  if(existing){const before={status:existing.status,owner:existing.owner,dueDate:existing.dueDate,evidence:existing.evidence};Object.assign(existing,{title:d.title,sourceId:d.sourceId,owner:d.owner,dueDate:d.dueDate,status:d.status,evidence:d.evidence||""});existing.history=existing.history||[];existing.history.push({...entry,before});}
+  else{store.correctiveActions=store.correctiveActions||[];store.correctiveActions.unshift({id:nextId("ACT",store.correctiveActions),...d,createdAt:now,createdBy:getCurrentProfileId(),history:[entry]});}
+  const action=existing||store.correctiveActions[0];
+  store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:"Action corrective "+action.id+" mise à jour",actor:getCurrentProfileId(),targetAccountId:action.sourceId,severity:dateIsLate(action.dueDate)&&action.status!=="Vérifiée"?"Avertissement":"Information",date:now,actionId:action.id,status:action.status});
+  if(!persist())return;closeModal();render();toast("Action corrective enregistrée avec son historique.");
+ }
  else if(a==="save-staff")saveForm("staff-form","staff","RH",(d,x)=>({id:nextId("RH",x),...d}));
  else if(a==="save-accounting")saveForm("accounting-form","accounting","CPT",(d,x)=>({id:nextId("CPT",x),...d}));
  else if(a==="view-user")viewUser(id);
@@ -921,7 +951,7 @@ document.addEventListener("click",e=>{
  else if(a==="toggle-user"){const u=store.users.find(x=>x.id===id);if(!u)return;const previousStatus=u.status;const n=u.status==="Actif"?"Suspendu":"Actif";if(confirm(`${n} le compte fictif ${u.name} ?`)){u.status=n;store.accessEvents=store.accessEvents||[];store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:`${n==="Suspendu"?"Suspension":"Réactivation"} du compte ${u.id}`,actor:"Administrateur de démonstration",targetAccountId:u.id,severity:n==="Suspendu"?"Avertissement":"Information",date:new Date().toLocaleString("fr-FR"),reason:"Action manuelle simulée depuis le répertoire des utilisateurs",previousStatus,nextStatus:n,outcome:"SUCCESS"});persist();render();toast(`Compte fictif ${n.toLowerCase()} et événement journalisé.`)}}
  else if(a==="incident-next"){const i=store.incidents.find(x=>x.id===id);if(!i)return;const seq=["Signalé","En qualification","Pris en charge","En cours","En attente","Résolu","Clôturé"],n=seq[Math.min(seq.indexOf(i.status)+1,seq.length-1)];if(confirm(`Passer l'incident à « ${n} » ?`)){i.status=n;persist();render();toast("Statut actualisé.")}}
  else if(a==="loan-decision"){const x=store.loans.find(z=>z.id===id),next=b.dataset.status;if(!x||!["À étudier","En analyse"].includes(x.status)||!["Validé","Refusé"].includes(next))return;if(!confirm(`${next} le dossier ${x.id} ? Décision fictive uniquement.`))return;x.status=next;store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:`Décision de prêt simulée : ${x.id} → ${next}`,actor:"Administrateur de démonstration",severity:"Information",date:new Date().toLocaleString("fr-FR")});persist();render();toast(`Décision fictive enregistrée : ${next}.`)} else if(a==="advance-record"){const key=b.dataset.key,x=store[key]?.find(z=>z.id===id);if(!x||key==="loans")return;const seq=key==="tickets"?["Ouvert","En cours","En attente","Clôturé"]:["À suivre","En cours","Clôturé"];const at=seq.indexOf(x.status);x.status=seq[Math.min((at<0?0:at)+1,seq.length-1)];persist();render();toast("Statut du dossier actualisé.")}
- else if(a==="export-current"){const key=({users:"users",incidents:"incidents",savings:"savings",loans:"loans",transactions:"transactions",support:"tickets",audit:"audit",hr:"staff",security:"accessEvents",accounting:"accounting"})[page];if(key)csvFor(key);else csvFor("users")}
+ else if(a==="export-current"){const key=({users:"users",incidents:"incidents",savings:"savings",loans:"loans",transactions:"transactions",support:"tickets",audit:"audit",hr:"staff",security:"accessEvents",accounting:"accounting","corrective-actions":"correctiveActions"})[page];if(key)csvFor(key);else csvFor("users")}
  else if(a==="export-readable-current"||a==="export-readable-key"){const key=a==="export-readable-key"?b.dataset.key:({users:"users",incidents:"incidents",savings:"savings",loans:"loans",transactions:"transactions",support:"tickets",audit:"audit",hr:"staff",security:"accessEvents",accounting:"accounting"})[page]||"users";const titles={accounting:"Rapport comptable",users:"Rapport des utilisateurs",incidents:"Rapport des incidents",savings:"Rapport de l’épargne",loans:"Rapport des prêts",transactions:"Rapport des transactions",tickets:"Rapport du service clientèle",audit:"Rapport d’audit",staff:"Rapport du personnel",accessEvents:"Rapport de sécurité"};downloadReadableReport("mata-pay-"+key+"-rapport.html",titles[key]||"Rapport MATA-PAY",store[key]||[])}
  else if(a==="export-key")csvFor(b.dataset.key);
  else if(a==="close-modal")closeModal();
