@@ -1,0 +1,57 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { SecurityIncidentStatus } from '@prisma/client';
+import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
+import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
+import { CreateSecurityIncidentDto } from './create-security-incident.dto';
+import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
+import { SecurityIncidentsService } from './security-incidents.service';
+
+@Controller('admin/security/incidents')
+export class SecurityIncidentsController {
+  constructor(private readonly incidents: SecurityIncidentsService) {}
+
+  // Every authenticated, active admin profile may report an incident.
+  // Deliberately no extra permission is required for this route.
+  @Post()
+  report(
+    @Body() dto: CreateSecurityIncidentDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.report(dto, request.adminPrincipal!.accountId);
+  }
+
+  @Get()
+  @RequireAdminPermissions('admin.security.incidents.read')
+  list(@Query('status') status?: SecurityIncidentStatus) {
+    return this.incidents.list(status);
+  }
+
+  @Get(':id')
+  @RequireAdminPermissions('admin.security.incidents.read')
+  getById(@Param('id') id: string) {
+    return this.incidents.getById(id);
+  }
+
+  @Patch(':id/status')
+  @RequireAdminPermissions('admin.security.incidents.manage')
+  updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateSecurityIncidentStatusDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.updateStatus(
+      id,
+      dto,
+      request.adminPrincipal!.accountId,
+    );
+  }
+}
