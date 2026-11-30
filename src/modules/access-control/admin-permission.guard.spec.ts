@@ -13,8 +13,8 @@ describe('AdminPermissionGuard', () => {
 
   const makeContext = (request: unknown): ExecutionContext =>
     ({
-      getHandler: () => Object.assign(() => undefined, { name: 'getAccounts' }),
-      getClass: () => Object.assign(class AdminAccountsController {}, { name: 'AdminAccountsController' }),
+      getHandler: () => function getAccounts() {},
+      getClass: () => class AdminAccountsController {},
       switchToHttp: () => ({ getRequest: () => request }),
     }) as unknown as ExecutionContext;
 
