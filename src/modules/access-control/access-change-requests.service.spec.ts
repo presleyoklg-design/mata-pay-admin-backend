@@ -16,7 +16,7 @@ describe('AccessChangeRequestsService', () => {
     },
     $transaction: jest.fn(),
   };
-  const audit = { record: jest.fn() };
+  const audit = { record: jest.fn(), recordWithinTransaction: jest.fn() };
   let service: AccessChangeRequestsService;
 
   const requester = {
@@ -31,6 +31,7 @@ describe('AccessChangeRequestsService', () => {
     jest.clearAllMocks();
     service = new AccessChangeRequestsService(prisma as any, audit as any);
     audit.record.mockResolvedValue({});
+    audit.recordWithinTransaction.mockResolvedValue({});
   });
 
   it('creates a role assignment request without granting the role immediately', async () => {
@@ -161,7 +162,8 @@ describe('AccessChangeRequestsService', () => {
         create: { adminAccountId: 'target-id', roleId: 'role-id' },
       }),
     );
-    expect(audit.record).toHaveBeenCalledWith(
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      tx,
       expect.objectContaining({
         action: 'ADMIN_ACCESS_CHANGE_APPROVED_AND_APPLIED',
         actorAccountId: 'approver-id',
