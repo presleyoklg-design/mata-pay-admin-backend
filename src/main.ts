@@ -4,6 +4,13 @@ import { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
+  if (process.env.MFA_REQUIRED === 'true') {
+    const encryptionKey = Buffer.from(process.env.MFA_ENCRYPTION_KEY ?? '', 'base64');
+    if (encryptionKey.length !== 32) {
+      throw new Error('MFA_REQUIRED=true exige MFA_ENCRYPTION_KEY contenant une clé base64 de 32 octets.');
+    }
+  }
+
   const app = await NestFactory.create(AppModule);
   const express = app.getHttpAdapter().getInstance();
   express.disable('x-powered-by');
