@@ -11,31 +11,6 @@ export class AdminAccountsService {
    * and case-authorization records are implemented and enforced.
    */
 
-  async listAccounts() {
-    return this.prisma.adminAccount.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      select: {
-        id: true,
-        professionalIdentifier: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-        roles: {
-          select: {
-            role: {
-              select: {
-                code: true,
-                name: true,
-                privilegeLevel: true,
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-
   async getOwnProfile(accountId: string) {
     const account = await this.prisma.adminAccount.findUnique({
       where: { id: accountId },
