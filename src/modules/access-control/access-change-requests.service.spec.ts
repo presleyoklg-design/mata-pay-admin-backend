@@ -1,0 +1,172 @@
+import { ForbiddenException } from '@nestjs/common';
+import { AccessChangeKind, AccessChangeRequestStatus } from '@prisma/client';
+import { AccessChangeRequestsService } from './access-change-requests.service';
+
+describe('AccessChangeRequestsService', () => {
+  const prisma = {
+    role: { findUnique: jest.fn() },
+    permission: { findUnique: jest.fn() },
+    adminAccount: { findUnique: jest.fn() },
+    accessChangeRequest: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+      findMany: jest.fn(),
+    },
+    $transaction: jest.fn(),
+  };
+  const audit = { record: jest.fn() };
+  let service: AccessChangeRequestsService;
+
+  const requester = {
+    accountId: 'requester-id',
+    status: 'ACTIVE' as const,
+    permissions: ['admin.roles.assign'],
+    roleCodes: ['ADM'],
+    sessionId: 'session-requester',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new AccessChangeRequestsService(prisma as any, audit as any);
+    audit.record.mockResolvedValue({});
+  });
+
+  it('creates a role assignment request without granting the role immediately', async () => {
+    prisma.role.findUnique.mockResolvedValue({ id: 'role-id', code: 'AG' });
+    prisma.adminAccount.findUnique.mockResolvedValue({
+      id: 'target-id',
+      status: 'ACTIVE',
+    });
+    prisma.accessChangeRequest.create.mockResolvedValue({
+      id: 'request-id',
+      status: AccessChangeRequestStatus.REQUESTED,
+    });
+
+    await expect(
+      service.create(
+        AccessChangeKind.ROLE_ASSIGN,
+        {
+          roleCode: 'AG',
+          targetAccountId: 'target-id',
+          reason: 'A documented operational need requires this role.',
+        },
+        requester,
+      ),
+    ).resolves.toMatchObject({ id: 'request-id' });
+
+    expect(prisma.accessChangeRequest.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: undefined,
+          requestedByAccountId: 'requester-id',
+          targetAccountId: 'target-id',
+          targetRoleId: 'role-id',
+        }),
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ADMIN_ACCESS_CHANGE_REQUESTED' }),
+    );
+  });
+
+  it('rejects a requester attempting to modify their own roles', async () => {
+    prisma.role.findUnique.mockResolvedValue({ id: 'role-id', code: 'AG' });
+
+    await expect(
+      service.create(
+        AccessChangeKind.ROLE_ASSIGN,
+        {
+          roleCode: 'AG',
+          targetAccountId: 'requester-id',
+          reason: 'A documented operational need requires this role.',
+        },
+        requester,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.accessChangeRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('prevents a requester from approving their own pending request', async () => {
+    prisma.accessChangeRequest.findUnique.mockResolvedValue({
+      id: 'request-id',
+      kind: AccessChangeKind.ROLE_ASSIGN,
+      status: AccessChangeRequestStatus.REQUESTED,
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      targetRoleId: 'role-id',
+      approvedByAccountId: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      targetRole: { id: 'role-id', code: 'AG' },
+      permission: null,
+    });
+
+    await expect(service.approve('request-id', requester)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('applies an approved role assignment atomically through the database transaction', async () => {
+    const request = {
+      id: 'request-id',
+      kind: AccessChangeKind.ROLE_ASSIGN,
+      status: AccessChangeRequestStatus.REQUESTED,
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      targetRoleId: 'role-id',
+      approvedByAccountId: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    prisma.accessChangeRequest.findUnique.mockResolvedValue({
+      ...request,
+      targetRole: { id: 'role-id', code: 'AG' },
+      permission: null,
+    });
+
+    const tx = {
+      accessChangeRequest: {
+        findUnique: jest.fn().mockResolvedValue(request),
+        update: jest.fn()
+          .mockResolvedValueOnce({ ...request, status: AccessChangeRequestStatus.APPROVED })
+          .mockResolvedValueOnce({ ...request, status: AccessChangeRequestStatus.APPLIED }),
+      },
+      adminAccount: {
+        findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }),
+      },
+      adminAccountRole: {
+        upsert: jest.fn().mockResolvedValue({}),
+      },
+      rolePermission: { upsert: jest.fn(), deleteMany: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) =>
+      callback(tx),
+    );
+
+    const approver = {
+      accountId: 'approver-id',
+      status: 'ACTIVE' as const,
+      permissions: ['admin.roles.assign'],
+      roleCodes: ['DG'],
+      sessionId: 'session-approver',
+    };
+
+    await expect(service.approve('request-id', approver)).resolves.toMatchObject({
+      status: AccessChangeRequestStatus.APPLIED,
+    });
+
+    expect(tx.adminAccountRole.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: { adminAccountId: 'target-id', roleId: 'role-id' },
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ADMIN_ACCESS_CHANGE_APPROVED_AND_APPLIED',
+        actorAccountId: 'approver-id',
+      }),
+    );
+  });
+});
