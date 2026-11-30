@@ -64,6 +64,9 @@ export class AccessChangeRequestsService {
     dto: CreateAccessChangeRequestDto,
     actor: AdminAuthenticatedPrincipal,
   ) {
+    if (actor.status !== 'ACTIVE') {
+      throw new ForbiddenException('Un compte actif est requis pour cette opération.');
+    }
     if (!actor.permissions.includes(REQUIRED_PERMISSION[kind])) {
       throw new ForbiddenException('Permission métier insuffisante pour cette demande.');
     }
@@ -153,6 +156,16 @@ export class AccessChangeRequestsService {
     const required = REQUIRED_PERMISSION[request.kind];
     if (!actor.permissions.includes(required)) {
       throw new ForbiddenException('Vous ne détenez pas la permission nécessaire pour approuver cette demande.');
+    }
+
+    if (request.kind === AccessChangeKind.PERMISSION_ASSIGN || request.kind === AccessChangeKind.PERMISSION_REVOKE) {
+      const isMemberOfTargetRole = await this.prisma.adminAccountRole.findFirst({
+        where: { adminAccountId: actor.accountId, roleId: request.targetRoleId },
+        select: { adminAccountId: true },
+      });
+      if (isMemberOfTargetRole) {
+        throw new ForbiddenException('Un membre du rôle concerné ne peut pas approuver sa propre modification de permissions.');
+      }
     }
 
     const now = new Date();
