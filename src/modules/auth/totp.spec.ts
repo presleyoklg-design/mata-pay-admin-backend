@@ -1,6 +1,7 @@
 import {
   decryptTotpSecret,
   encryptTotpSecret,
+  findVerifiedTotpStep,
   generateRecoveryCodes,
   generateTotpSecret,
   hashRecoveryCode,
@@ -32,6 +33,7 @@ describe('TOTP security primitives', () => {
     const timestamp = 59_000;
     // RFC 6238 SHA-1 test secret; six-digit truncation at 59 seconds is 287082.
     expect(verifyTotpCode(secret, '287082', timestamp)).toBe(true);
+    expect(findVerifiedTotpStep(secret, '287082', timestamp)).toBe(1n);
     expect(verifyTotpCode(secret, '12345', timestamp)).toBe(false);
   });
 
