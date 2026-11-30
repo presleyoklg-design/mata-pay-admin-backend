@@ -35,9 +35,15 @@ export class AccessChangeRequestsService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(status?: AccessChangeRequestStatus) {
+  async list(actorAccountId: string, status?: AccessChangeRequestStatus) {
     return this.prisma.accessChangeRequest.findMany({
-      where: status ? { status } : undefined,
+      where: {
+        ...(status ? { status } : {}),
+        OR: [
+          { requestedByAccountId: actorAccountId },
+          { targetAccountId: actorAccountId },
+        ],
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
       include: {
