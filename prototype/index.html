@@ -430,6 +430,12 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 @media(max-width:900px){.dg-center-grid{grid-template-columns:1fr}.dg-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:440px){.dg-exec-banner{align-items:flex-start;flex-direction:column}.dg-service-grid{grid-template-columns:1fr}}
 
+
+/* Poste de travail Super Administrateur */
+.sa-banner{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:18px 20px;border-radius:14px;background:linear-gradient(115deg,#183c35,#285f4e);color:#fff;margin-bottom:14px}.sa-banner h2{font-size:17px;color:#fff;margin:5px 0}.sa-banner p{font-size:10px;color:#d7e7df;margin:0}.sa-banner-tag{font-size:9px;font-weight:800;letter-spacing:1px;border:1px solid #ffffff55;padding:7px 10px;border-radius:20px;white-space:nowrap}
+.sa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}.sa-list{display:grid;gap:8px}.sa-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.sa-row:last-child{border-bottom:0}.sa-row-main{min-width:0;flex:1}.sa-row-main b,.sa-row-main small{display:block}.sa-row-main b{font-size:10px;color:#34465a}.sa-row-main small{font-size:9px;color:#8794a2;margin-top:3px}.sa-number{font-size:17px;font-weight:800;color:#26394c}.sa-callout{padding:12px 14px;background:#fcf8ed;border:1px solid #e9dfc7;border-radius:10px;color:#78633b;font-size:10px;line-height:1.6;margin:14px 0}.sa-mini-tag{font-size:8px;font-weight:800;border-radius:20px;padding:5px 8px;background:#f4f0e4;color:#8a6b2a;white-space:nowrap}
+@media(max-width:700px){.sa-grid{grid-template-columns:1fr}.sa-banner{align-items:flex-start;flex-direction:column}}
+
 </style>
 </head>
 <body>
@@ -444,6 +450,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
       <nav class="nav-list" id="main-nav">
         <button type="button" class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span>Vue générale</span></button>
         <button type="button" class="nav-item" data-page="dg-center"><span class="nav-icon">◆</span><span>Poste de travail DG</span></button>
+        <button type="button" class="nav-item" data-page="sa-center"><span class="nav-icon">⬡</span><span>Poste de travail SA</span></button>
         <div class="nav-section">GESTION OPÉRATIONNELLE</div>
         <button type="button" class="nav-item" data-page="admin-center"><span class="nav-icon">▣</span><span>Poste de travail ADM</span></button>
         <button type="button" class="nav-item" data-page="service-center"><span class="nav-icon">▣</span><span>Poste de travail RS</span></button>
@@ -1023,9 +1030,50 @@ function dgWorkspace(s){
  <div class="ref-demo-note">MODE DÉMONSTRATION — données locales fictives. Aucun dépôt, crédit, paiement, transfert ou changement de permission réel n’est exécuté.</div>`;
 }
 
-function renderPage(p,s){if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
 
-const titles={dashboard:"Vue générale","dg-center":"Poste de travail DG","admin-center":"Poste de travail ADM","service-center":"Poste de travail RS","agent-center":"Poste de travail Agent",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
+function saWorkspace(s){
+ const admins=(s.users||[]).filter(x=>/administrateur central|super administrateur|responsable sécurité|direction générale|contrôleur|auditeur/i.test(x.role||""));
+ const elevated=(s.users||[]).filter(x=>["P3","P4"].includes(x.privilege)&&x.status==="Actif");
+ const suspended=(s.users||[]).filter(x=>x.status==="Suspendu");
+ const pending=(s.userRequests||[]).filter(x=>x.status==="En attente");
+ const serviceRequests=(s.serviceRequests||[]).filter(x=>["Transmise à ADM","En attente","En examen"].includes(x.status));
+ let assignments=[],proposals=[];
+ try{assignments=JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]");if(!Array.isArray(assignments))assignments=[]}catch{}
+ try{proposals=JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]");if(!Array.isArray(proposals))proposals=[]}catch{}
+ const pendingAssignments=assignments.filter(x=>x.status==="En attente de validation");
+ const pendingProposals=proposals.filter(x=>["À étudier","En attente"].includes(x.status));
+ const recent=(s.accessEvents||[]).filter(x=>/accès exceptionnel|urgence|élévation|privilège|permission|réactivation|connexion/i.test((x.event||"")+" "+(x.reason||""))).slice(0,8);
+ const adminRows=admins.map(x=>'<tr><td><b>'+esc(x.name)+'</b><small class="sa-subline">'+esc(x.id)+'</small></td><td>'+esc(x.role)+'</td><td>'+esc(x.service||"—")+'</td><td>'+esc(x.privilege||"Non précisé")+'</td><td>'+pill(x.status)+'</td><td><button type="button" class="action-link" data-action="view-user" data-id="'+esc(x.id)+'">Fiche</button></td></tr>').join("");
+ const elevatedRows=elevated.map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.role)+'</td><td><span class="sa-mini-tag">'+esc(x.privilege)+'</span></td><td>'+esc(x.service||"—")+'</td><td><button type="button" class="action-link" data-action="view-user" data-id="'+esc(x.id)+'">Consulter</button></td></tr>').join("");
+ const requestRows=pending.map(x=>'<div class="sa-row"><span class="sa-row-main"><b>'+esc(x.name||x.id)+'</b><small>'+esc(x.id)+' · '+esc(x.role||"Profil")+' · '+esc(x.service||"Service non défini")+'</small></span><button class="btn btn-sm" type="button" data-page="users">Examiner</button></div>').join("");
+ const assignmentRows=pendingAssignments.slice(0,6).map(x=>'<div class="sa-row"><span class="sa-row-main"><b>'+esc(x.role||x.privilege||"Attribution de rôle")+'</b><small>'+esc(x.user||x.name||x.userId||"Compte concerné")+" · "+esc(x.created||"Date non précisée")+'</small></span><span class="sa-mini-tag">Validation requise</span></div>').join("");
+ const proposalRows=pendingProposals.slice(0,5).map(x=>'<div class="sa-row"><span class="sa-row-main"><b>'+esc(x.title||x.role||"Proposition de rôle")+'</b><small>'+esc(x.reason||x.description||"Motif non précisé")+'</small></span><span class="sa-mini-tag">À étudier</span></div>').join("");
+ const serviceRows=serviceRequests.slice(0,5).map(x=>'<div class="sa-row"><span class="sa-row-main"><b>'+esc(x.type||"Demande de réactivation")+' · '+esc(x.targetName||x.targetId||"Compte")+'</b><small>'+esc(x.id)+" · "+esc(x.service||"Service")+" · "+esc(x.status)+'</small></span><button class="btn btn-sm" type="button" data-page="users">Voir</button></div>').join("");
+ const eventRows=recent.map(x=>'<tr><td><b>'+esc(x.id||"—")+'</b></td><td>'+esc(x.event||"Événement")+'</td><td>'+esc(x.actor||"—")+'</td><td>'+esc(x.date||"—")+'</td><td>'+pill(x.severity||"Information")+'</td></tr>').join("");
+ return `${head("ADMINISTRATION GLOBALE","Poste de travail SA","Supervision des administrateurs, des privilèges et des accès exceptionnels.",'<button class="btn" type="button" data-action="refresh">↻ Actualiser</button><button class="btn btn-primary" type="button" data-page="permissions">Référentiel des droits</button>')}
+ <div class="sa-banner"><div><span class="sa-banner-tag">SUPER ADMINISTRATEUR</span><h2>Centre de gouvernance des accès</h2><p>Contrôle global, séparation des tâches, interventions exceptionnelles et traçabilité.</p></div><span class="sa-banner-tag">MODE DÉMONSTRATION</span></div>
+ <div class="metrics-grid">
+  <div class="metric-card"><div class="metric-top"><span class="metric-label">Administrateurs & responsables</span><span class="metric-icon">♙</span></div><div class="metric-value">${admins.length}</div><div class="metric-foot">Comptes de profils sensibles recensés</div></div>
+  <div class="metric-card"><div class="metric-top"><span class="metric-label">Privilèges élevés P3/P4 actifs</span><span class="metric-icon">⬡</span></div><div class="metric-value">${elevated.length}</div><div class="metric-foot">À recertifier selon le niveau attribué</div></div>
+  <div class="metric-card"><div class="metric-top"><span class="metric-label">Demandes de comptes</span><span class="metric-icon">⌛</span></div><div class="metric-value">${pending.length}</div><div class="metric-foot">En attente de décision</div></div>
+  <div class="metric-card"><div class="metric-top"><span class="metric-label">Comptes suspendus</span><span class="metric-icon">⊘</span></div><div class="metric-value">${suspended.length}</div><div class="metric-foot">Réactivation soumise à procédure</div></div>
+ </div>
+ <div class="sa-grid">
+  <section class="panel"><div class="panel-head"><div><div class="panel-title">Répertoire des profils sensibles</div><div class="panel-subtitle">Administrateurs, DG, SEC et contrôle interne</div></div><button class="action-link" type="button" data-page="users">Tous les comptes</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Nom</th><th>Profil</th><th>Service</th><th>Privilège</th><th>Statut</th><th>Fiche</th></tr></thead><tbody>${adminRows||'<tr><td colspan="6" class="empty-state">Aucun profil sensible recensé.</td></tr>'}</tbody></table></div></section>
+  <section class="panel"><div class="panel-head"><div><div class="panel-title">Privilèges élevés P3 / P4</div><div class="panel-subtitle">Suivi des comptes actifs à privilèges élevés</div></div><span class="sa-mini-tag">P3 : 180 j · P4 : 90 j</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Compte</th><th>Rôle</th><th>Niveau</th><th>Service</th><th>Fiche</th></tr></thead><tbody>${elevatedRows||'<tr><td colspan="5" class="empty-state">Aucun privilège P3/P4 actif identifié.</td></tr>'}</tbody></table></div><p class="helper">La recertification doit être documentée et vérifiée ; ce prototype ne calcule pas encore les échéances individuelles réelles.</p></section>
+ </div>
+ <div class="sa-grid">
+  <section class="panel"><div class="panel-head"><div><div class="panel-title">Demandes et validations en attente</div><div class="panel-subtitle">Création de comptes et attributions de rôles</div></div><span class="sa-mini-tag">${pending.length+pendingAssignments.length}</span></div><div class="sa-list">${requestRows||'<div class="empty-state">Aucune demande de compte en attente.</div>'}${assignmentRows||'<div class="empty-state">Aucune attribution de rôle en attente.</div>'}</div></section>
+  <section class="panel"><div class="panel-head"><div><div class="panel-title">Réactivations et propositions</div><div class="panel-subtitle">Demandes transmises et changements à étudier</div></div></div><div class="sa-list">${serviceRows||'<div class="empty-state">Aucune demande de réactivation en attente.</div>'}${proposalRows||'<div class="empty-state">Aucune proposition de rôle en attente.</div>'}</div></section>
+ </div>
+ <section class="panel"><div class="panel-head"><div><div class="panel-title">Journal des accès sensibles</div><div class="panel-subtitle">Événements correspondants aux accès, privilèges et réactivations enregistrés</div></div><button class="action-link" type="button" data-page="security">Journal de sécurité complet</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Référence</th><th>Événement</th><th>Acteur déclaré</th><th>Date / heure</th><th>Nature</th></tr></thead><tbody>${eventRows||'<tr><td colspan="5" class="empty-state">Aucun événement sensible identifié dans le journal démo.</td></tr>'}</tbody></table></div></section>
+ <div class="sa-callout"><b>Règles de gouvernance :</b> le SA ne doit pas s’auto-attribuer un privilège élevé ni contourner la séparation des tâches. Les accès exceptionnels suivent la procédure validée : justification, périmètre limité, durée définie, authentification forte, journalisation complète et revue indépendante après intervention. La réactivation suit le circuit propre au profil et au motif de suspension. CI conserve son indépendance et ne réactive pas les comptes.</div>
+ <div class="ref-demo-note">MODE DÉMONSTRATION — cette page consulte des données fictives stockées localement. Aucun droit serveur, compte réel, accès exceptionnel ou changement de privilège n’est accordé ici. Les contrôles effectifs nécessitent le backend.</div>`;
+}
+
+function renderPage(p,s){if(p==="sa-center")return saWorkspace(s);if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
+
+const titles={dashboard:"Vue générale","sa-center":"Poste de travail SA","dg-center":"Poste de travail DG","admin-center":"Poste de travail ADM","service-center":"Poste de travail RS","agent-center":"Poste de travail Agent",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
 let store=loadStore(),page="dashboard";const content=document.getElementById("page-content");
 function persist(){const ok=saveStore(store);badges();if(!ok)toast("Stockage local indisponible : les changements ne sont peut-être pas conservés.","error");return ok}
 function badges(){
@@ -1229,6 +1277,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!document.getEle
 
 const quickNavPages=[
  ["Vue générale","dashboard","Pilotage et supervision"],
+ ["Poste de travail SA","sa-center","Comptes sensibles, privilèges et accès exceptionnels"],
  ["Poste de travail DG","dg-center","Gouvernance, arbitrages et risques"],
  ["Poste de travail RS","service-center","Équipe, demandes et suivi du service"],
  ["Poste de travail Agent","agent-center","Tâches, tickets et remontées au responsable"],
