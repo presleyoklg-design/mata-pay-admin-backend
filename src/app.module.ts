@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AccessControlModule } from './modules/access-control/access-control.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminAccountsModule } from './modules/admin-accounts/admin-accounts.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AppController } from './app.controller';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
@@ -16,6 +17,7 @@ import { AdminPermissionGuard } from './modules/access-control/admin-permission.
     }),
     AccessControlModule,
     AuthModule,
+    AuditModule,
     AdminAccountsModule,
   ],
   controllers: [AppController],
