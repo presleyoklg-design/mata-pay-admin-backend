@@ -11,6 +11,7 @@ export interface AdminAuthenticatedPrincipal {
   readonly permissions: readonly string[];
   readonly roleCodes: readonly string[];
   readonly sessionId: string;
+  readonly mfaEnabledAt?: Date | null;
 }
 
 export interface AdminAuthenticatedRequest {
