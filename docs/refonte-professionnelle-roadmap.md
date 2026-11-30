@@ -156,3 +156,15 @@ Pour chaque lot : examiner les fichiers concernés, effectuer un changement limi
 - Les tests unitaires des primitives TOTP et des frontières du garde MFA sont ajoutés.
 
 À compléter : réinitialisation de MFA avec approbation indépendante, tests d'intégration complets du parcours de connexion MFA et essais réels avec une application d'authentification sur Android.
+
+
+### Cycle de vie des comptes — 30 novembre 2026
+
+- Modèle PostgreSQL des demandes de changement de statut.
+- Transitions contrôlées : activation d'un compte PENDING, suspension d'un compte ACTIVE, réactivation d'un compte SUSPENDED, désactivation d'un compte PENDING ou SUSPENDED.
+- Approbation indépendante : le demandeur et le compte cible ne peuvent pas approuver ou refuser.
+- Suspension et désactivation révoquent les sessions ouvertes.
+- Création, application, refus et annulation sont liés à leur événement d'audit dans une transaction sérialisable.
+- Les permissions de cycle de vie sont ajoutées au catalogue sans être accordées à un rôle.
+
+Blocages encore ouverts : bootstrap initial du premier SA, création/invitation de comptes depuis le portail, périmètres organisationnels, liste des approbations à l'intérieur de ces périmètres, réinitialisation contrôlée de MFA et connexion de l'interface aux API.
