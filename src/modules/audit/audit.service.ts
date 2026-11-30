@@ -1,4 +1,5 @@
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
   AuditActorType,
@@ -25,6 +26,37 @@ export class AuditService {
     @Inject(AUDIT_EVENT_STORE)
     private readonly store: AuditEventStore,
   ) {}
+
+  async recordWithinTransaction(
+    transaction: Prisma.TransactionClient,
+    input: RecordAuditInput,
+  ): Promise<AuditEvent> {
+    let previousEventHash: string | null;
+    try {
+      previousEventHash = await this.store.getHeadHash(transaction);
+    } catch {
+      throw new InternalServerErrorException('AUDIT_READ_HEAD_FAILED');
+    }
+
+    const event = createAuditEvent({
+      ...input,
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      previousEventHash,
+    });
+
+    let appended: boolean;
+    try {
+      appended = await this.store.appendIfHeadMatches(event, previousEventHash, transaction);
+    } catch {
+      throw new InternalServerErrorException('AUDIT_WRITE_FAILED');
+    }
+
+    if (!appended) {
+      throw new InternalServerErrorException('AUDIT_CHAIN_CONFLICT');
+    }
+    return event;
+  }
 
   /**
    * Records an event using trusted server-side context.
