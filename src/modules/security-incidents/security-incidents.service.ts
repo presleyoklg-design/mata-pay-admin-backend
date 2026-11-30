@@ -16,12 +16,14 @@ import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
 import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
+import { VerifyCorrectiveActionDto } from './verify-corrective-action.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 
 const ALLOWED_ACTION_TRANSITIONS: Record<CorrectiveActionStatus, readonly CorrectiveActionStatus[]> = {
   OPEN: ['IN_PROGRESS', 'BLOCKED', 'CANCELLED'],
-  IN_PROGRESS: ['BLOCKED', 'COMPLETED'],
+  IN_PROGRESS: ['BLOCKED', 'AWAITING_VERIFICATION'],
   BLOCKED: ['IN_PROGRESS', 'CANCELLED'],
+  AWAITING_VERIFICATION: [],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -252,16 +254,16 @@ export class SecurityIncidentsService {
         `Transition d’action interdite : ${current.status} vers ${dto.status}.`,
       );
     }
-    if (dto.status === CorrectiveActionStatus.COMPLETED && !dto.evidenceRef?.trim()) {
-      throw new BadRequestException('Une référence de preuve est obligatoire pour terminer l’action.');
+    if (dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION && !dto.evidenceRef?.trim()) {
+      throw new BadRequestException('Une référence de preuve est obligatoire pour soumettre l’action à vérification.');
     }
 
     const updated = await this.prisma.securityCorrectiveAction.update({
       where: { id: actionId },
       data: {
         status: dto.status,
-        ...(dto.status === CorrectiveActionStatus.COMPLETED
-          ? { completedAt: new Date(), evidenceRef: dto.evidenceRef!.trim() }
+        ...(dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION
+          ? { evidenceRef: dto.evidenceRef!.trim() }
           : dto.evidenceRef
             ? { evidenceRef: dto.evidenceRef.trim() }
             : {}),
@@ -276,6 +278,63 @@ export class SecurityIncidentsService {
       scope: 'SECURITY_INCIDENT',
       requestId: randomUUID(),
       reason: `Action corrective modifiée vers le statut ${dto.status}.`,
+      outcome: 'SUCCESS',
+    });
+
+    return updated;
+  }
+
+
+  async verifyCorrectiveAction(
+    incidentId: string,
+    actionId: string,
+    dto: VerifyCorrectiveActionDto,
+    reviewerAccountId: string,
+    roleCodes: readonly string[],
+  ) {
+    if (!roleCodes.includes('CI')) {
+      throw new ForbiddenException('La vérification indépendante est réservée au profil CI.');
+    }
+
+    const current = await this.prisma.securityCorrectiveAction.findUnique({
+      where: { id: actionId },
+    });
+    if (!current || current.incidentId !== incidentId) {
+      throw new NotFoundException('Action corrective introuvable.');
+    }
+    if (current.status !== CorrectiveActionStatus.AWAITING_VERIFICATION) {
+      throw new BadRequestException('Cette action ne nécessite pas actuellement de vérification.');
+    }
+    if (!current.evidenceRef) {
+      throw new BadRequestException('Aucune preuve n’est jointe à cette action.');
+    }
+
+    const now = new Date();
+    const updated = await this.prisma.securityCorrectiveAction.update({
+      where: { id: actionId },
+      data: {
+        status: dto.approved
+          ? CorrectiveActionStatus.COMPLETED
+          : CorrectiveActionStatus.IN_PROGRESS,
+        verificationNote: dto.note.trim(),
+        verifiedAt: now,
+        verifiedByAccountId: reviewerAccountId,
+        ...(dto.approved ? { completedAt: now } : { completedAt: null }),
+      },
+    });
+
+    await this.audit.record({
+      actorAccountId: reviewerAccountId,
+      actorType: 'HUMAN',
+      action: dto.approved
+        ? 'SECURITY_CORRECTIVE_ACTION_VERIFIED'
+        : 'SECURITY_CORRECTIVE_ACTION_REJECTED',
+      targetAccountId: incidentId,
+      scope: 'SECURITY_INCIDENT',
+      requestId: randomUUID(),
+      reason: dto.approved
+        ? 'Preuve d’action corrective vérifiée indépendamment par CI.'
+        : 'Preuve d’action corrective refusée par CI ; action renvoyée en cours.',
       outcome: 'SUCCESS',
     });
 
