@@ -90,8 +90,10 @@ Ces éléments constituent un socle d'authentification, mais ne suffisent pas à
 ### Santé technique
 
 - `GET /api/v1/health` est un endpoint public de contrôle.
-- Ses champs de readiness, database et authentication sont actuellement des valeurs déclaratives codées dans le contrôleur ; ils ne constituent pas encore un diagnostic dynamique de la connexion ou de l'état de sécurité.
-- Ne pas utiliser ce seul endpoint pour décider qu'un environnement est prêt pour la production.
+- Il exécute une requête PostgreSQL légère (`SELECT 1`) et indique `database: connected` ou `database: unavailable`.
+- `readiness` vaut `ready` uniquement si PostgreSQL répond ; `status: ok` indique seulement que le processus API répond.
+- `authentication: implemented` signale la présence du module d'authentification, pas une validation de sa sécurité ni de la 2FA.
+- Les erreurs techniques et secrets de connexion ne sont pas renvoyés au client. Ce contrôle ne certifie pas la préparation à la production financière.
 
 ### Permissions, audit et prototype
 
