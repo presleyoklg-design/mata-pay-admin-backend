@@ -444,6 +444,9 @@ export class AuthService {
     }
 
     const account = challenge.adminAccount as AccountWithGrants;
+    if (!account.totpSecretEncrypted) {
+      throw new UnauthorizedException('Configuration de double authentification invalide.');
+    }
     await this.enforceLoginRateLimit(account.professionalIdentifier, clientIp);
     const secret = decryptTotpSecret(account.totpSecretEncrypted);
     const validTotp = verifyTotpCode(secret, code);
