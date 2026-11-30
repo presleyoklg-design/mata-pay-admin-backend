@@ -28,6 +28,11 @@ model AdminAccount {
   id                     String              @id @default(uuid()) @db.Uuid
   professionalIdentifier String              @unique @map("professional_identifier")
   passwordHash           String              @map("password_hash")
+  totpSecretEncrypted     String?             @map("totp_secret_encrypted")
+  totpPendingSecretEncrypted String?          @map("totp_pending_secret_encrypted")
+  totpPendingExpiresAt    DateTime?           @map("totp_pending_expires_at")
+  totpEnabledAt           DateTime?           @map("totp_enabled_at")
+  totpRecoveryCodeHashes  String[]            @default([]) @map("totp_recovery_code_hashes")
   status                 AdminAccountStatus @default(PENDING)
   createdAt              DateTime            @default(now()) @map("created_at")
   updatedAt              DateTime            @updatedAt @map("updated_at")
@@ -37,6 +42,7 @@ model AdminAccount {
   accessChangeRequestsApproved AccessChangeRequest[] @relation("AccessChangeApprover")
   accessChangeRequestsRejected AccessChangeRequest[] @relation("AccessChangeRejecter")
   sessions               AdminSession[]
+  loginChallenges        AdminLoginChallenge[]
   reportedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentReporter")
   assignedSecurityIncidents SecurityIncident[] @relation("SecurityIncidentAssignee")
   ownedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionOwner")
@@ -193,6 +199,20 @@ model AdminSession {
 
   @@index([adminAccountId, expiresAt])
   @@map("admin_sessions")
+}
+
+
+model AdminLoginChallenge {
+  id             String       @id @default(uuid()) @db.Uuid
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  tokenHash      String       @unique @db.Char(64) @map("token_hash")
+  expiresAt      DateTime     @map("expires_at")
+  usedAt         DateTime?    @map("used_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+
+  @@index([adminAccountId, expiresAt])
+  @@map("admin_login_challenges")
 }
 
 enum SecurityIncidentSeverity {
