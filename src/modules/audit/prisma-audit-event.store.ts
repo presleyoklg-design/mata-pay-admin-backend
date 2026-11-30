@@ -8,8 +8,9 @@ import { AuditEventStore } from './audit-event.store';
 export class PrismaAuditEventStore implements AuditEventStore {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getHeadHash(): Promise<string | null> {
-    const head = await this.prisma.auditChainHead.findUnique({
+  async getHeadHash(transaction?: Prisma.TransactionClient): Promise<string | null> {
+    const client = transaction ?? this.prisma;
+    const head = await client.auditChainHead.findUnique({
       where: { id: 'global' },
       select: { eventHash: true },
     });
@@ -19,11 +20,10 @@ export class PrismaAuditEventStore implements AuditEventStore {
   async appendIfHeadMatches(
     event: AuditEvent,
     expectedPreviousHash: string | null,
+    transaction?: Prisma.TransactionClient,
   ): Promise<boolean> {
-    try {
-      return await this.prisma.$transaction(
-        async (transaction) => {
-          const currentHead = await transaction.auditChainHead.findUnique({
+    const append = async (client: Prisma.TransactionClient): Promise<boolean> => {
+          const currentHead = await client.auditChainHead.findUnique({
             where: { id: 'global' },
             select: { eventHash: true },
           });
@@ -32,7 +32,7 @@ export class PrismaAuditEventStore implements AuditEventStore {
             return false;
           }
 
-          await transaction.auditEvent.create({
+          await client.auditEvent.create({
             data: {
               eventId: event.eventId,
               occurredAt: new Date(event.occurredAt),
@@ -49,14 +49,19 @@ export class PrismaAuditEventStore implements AuditEventStore {
             },
           });
 
-          await transaction.auditChainHead.upsert({
+          await client.auditChainHead.upsert({
             where: { id: 'global' },
             create: { id: 'global', eventHash: event.eventHash },
             update: { eventHash: event.eventHash },
           });
 
           return true;
-        },
+    };
+
+    try {
+      if (transaction) return await append(transaction);
+      return await this.prisma.$transaction(
+        (tx) => append(tx),
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error: unknown) {
