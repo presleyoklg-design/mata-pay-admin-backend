@@ -62,6 +62,24 @@ jobs:
             }
           "
 
+      - name: Report production dependency vulnerabilities
+        shell: bash
+        run: |
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          node -e "
+            const audit = require('./npm-audit-production.json');
+            const meta = audit.metadata?.vulnerabilities ?? {};
+            console.log('Production dependency audit summary:', JSON.stringify(meta));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                range: item.range,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          "
+
       - name: Upload dependency diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,6 +87,7 @@ jobs:
           name: dependency-diagnostics
           path: |
             npm-audit.json
+            npm-audit-production.json
             package-lock.json
           if-no-files-found: warn
           retention-days: 7
