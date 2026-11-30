@@ -92,18 +92,29 @@ function totpAt(secret: string, timestamp: number): string {
   return String(binary % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, '0');
 }
 
+export function findVerifiedTotpStep(
+  secret: string,
+  code: string,
+  timestamp = Date.now(),
+): bigint | null {
+  if (!/^\\d{6}$/.test(code)) return null;
+  const supplied = Buffer.from(code);
+  for (const offset of [-1, 0, 1]) {
+    const stepTime = timestamp + offset * TOTP_STEP_MS;
+    const expected = Buffer.from(totpAt(secret, stepTime));
+    if (timingSafeEqual(supplied, expected)) {
+      return BigInt(Math.floor(stepTime / TOTP_STEP_MS));
+    }
+  }
+  return null;
+}
+
 export function verifyTotpCode(
   secret: string,
   code: string,
   timestamp = Date.now(),
 ): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
-  const supplied = Buffer.from(code);
-  for (const offset of [-1, 0, 1]) {
-    const expected = Buffer.from(totpAt(secret, timestamp + offset * TOTP_STEP_MS));
-    if (timingSafeEqual(supplied, expected)) return true;
-  }
-  return false;
+  return findVerifiedTotpStep(secret, code, timestamp) !== null;
 }
 
 export function hashRecoveryCode(code: string): string {
