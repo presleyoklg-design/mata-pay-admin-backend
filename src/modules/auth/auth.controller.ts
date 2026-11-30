@@ -64,6 +64,7 @@ export class AuthController {
     return this.authService.confirmMfaEnrollment(
       request.adminPrincipal!.accountId,
       body.code,
+      requestIp(request),
     );
   }
 
