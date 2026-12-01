@@ -22,7 +22,7 @@ describe('AccessChangeRequestsService', () => {
   const requester = {
     accountId: 'requester-id',
     status: 'ACTIVE' as const,
-    permissions: ['admin.roles.assign'],
+    permissions: ['admin.roles.assign', 'admin.access.requests.approve'],
     roleCodes: ['ADM'],
     sessionId: 'session-requester',
   };
@@ -111,6 +111,31 @@ describe('AccessChangeRequestsService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('does not let a role requester approve merely because they can request assignments', async () => {
+    const request = {
+      id: 'request-id',
+      kind: AccessChangeKind.ROLE_ASSIGN,
+      status: AccessChangeRequestStatus.REQUESTED,
+      requestedByAccountId: 'another-requester',
+      targetAccountId: 'target-id',
+      targetRoleId: 'role-id',
+      approvedByAccountId: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      targetRole: { id: 'role-id', code: 'AG' },
+      permission: null,
+    };
+    prisma.accessChangeRequest.findUnique.mockResolvedValue(request);
+    const requesterOnly = {
+      ...requester,
+      permissions: ['admin.roles.assign'],
+    };
+
+    await expect(service.approve('request-id', requesterOnly)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('applies an approved role assignment atomically through the database transaction', async () => {
     const request = {
       id: 'request-id',
@@ -150,7 +175,7 @@ describe('AccessChangeRequestsService', () => {
     const approver = {
       accountId: 'approver-id',
       status: 'ACTIVE' as const,
-      permissions: ['admin.roles.assign'],
+      permissions: ['admin.access.requests.approve'],
       roleCodes: ['DG'],
       sessionId: 'session-approver',
     };
