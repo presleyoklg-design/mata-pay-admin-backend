@@ -212,16 +212,29 @@ Tant qu'aucun fournisseur n'a été choisi et qu'aucun mécanisme de signature/H
 
 
 
-## 15. Vérification des adresses e-mail administrateur — fondation de données
+## 15. Vérification des adresses e-mail administrateur
 
-Décision validée : chaque administrateur renseigne sa propre adresse depuis son profil ; une adresse ne devient utilisable pour les alertes qu'après confirmation d'un code temporaire envoyé par le fournisseur transactionnel. Cette vérification ne confère aucun rôle ni permission supplémentaire.
+Décision validée : chaque administrateur renseigne sa propre adresse depuis son profil ; une adresse ne devient utilisable pour les alertes qu'après confirmation d'un code temporaire envoyé par Brevo. Cette vérification ne confère aucun rôle ni permission supplémentaire.
 
-Fondation ajoutée sur la branche `refonte-professionnelle` :
-- `AdminAccount.email` nullable et unique, avec `emailVerifiedAt` nullable ;
-- table `admin_email_verifications` pour conserver les défis temporaires, l'adresse visée, le hash du code, l'expiration, le nombre d'essais et la date de consommation ;
-- relation restrictive vers le compte administrateur ;
-- variables d'environnement documentées pour Brevo et le secret HMAC des codes.
+### Implémentation ajoutée sur `refonte-professionnelle`
 
-Migration ajoutée : `prisma/migrations/20261202010000_add_admin_email_verification/migration.sql`.
+- Champs `email`, `pendingEmail` et `emailVerifiedAt` sur `AdminAccount). Une nouvelle adresse reste en attente et ne remplace pas l'adresse vérifiée avant confirmation.
+- Table `admin_email_verifications` : code conservé sous forme de HMAC-SHA-256, expiration après 10 minutes, compteur d'essais, consommation à usage unique.
+- Limites : délai de renvoi d'une minute, cinq demandes sur 24 heures et cinq tentatives par code.
+- Adresse normalisée en minuscules, contrôle d'unicité sur les adresses vérifiées et en attente.
+- Événements d'audit transactionnels pour demande, échec d'envoi, refus de code et confirmation.
+- Adaptateur Brevo via l'API transactionnelle, sans SDK supplémentaire ; les secrets restent dans l'environnement d'exécution.
+- Routes authentifiées de demande et confirmation sur le profil personnel :
+  - `POST /api/v1/admin/accounts/me/email/request-verification`
+  - `POST /api/v1/admin/accounts/me/email/confirm`
+- Le profil personnel affiche l'adresse vérifiée, l'adresse en attente et son état de vérification.
 
-**État : fondation de données uniquement.** Les routes de demande/confirmation, l'envoi réel via Brevo, les limites anti-abus, la validation cryptographique des webhooks et les tests restent à construire. Aucune notification n'est activée par ces seuls changements. Ne pas appliquer la migration en production avant validation Prisma, revue SQL et sauvegarde de la base.
+Migration : `prisma/migrations/20261202010000_add_admin_email_verification/migration.sql`.
+
+### Limites et validation
+
+Les tests unitaires ont été ajoutés pour le profil, l'adaptateur Brevo et le parcours de vérification. **Ils n'ont pas été exécutés ici.** La validation Prisma, la génération du client, la compilation NestJS, les tests unitaires et l'intégration PostgreSQL restent à effectuer.
+
+L'acceptation HTTP de Brevo signifie seulement que le fournisseur a accepté la requête ; elle ne prouve pas la livraison du message. Le code reçu par l'administrateur est la preuve de contrôle de l'adresse. Le statut de livraison des alertes SLA reste séparé et désactivé jusqu'à intégration d'un webhook fournisseur authentifié.
+
+Ne pas appliquer la migration en production avant validation Prisma, revue SQL, sauvegarde et plan de retour arrière. Ne pas placer la clé Brevo ni le pepper dans GitHub ou dans le code source.
