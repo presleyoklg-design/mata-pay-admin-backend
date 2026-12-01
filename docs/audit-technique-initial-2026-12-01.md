@@ -197,3 +197,9 @@ Les tests unitaires de récupération et d'épuisement des tentatives ont été 
 La confirmation d'une livraison SLA exige désormais un identifiant de message fourni par le transporteur. Le service rejette une confirmation sans identifiant et applique une mise à jour conditionnelle sur l'état PROCESSING et le nombre de tentatives, afin qu'un résultat tardif ou concurrent ne puisse pas écraser un état déjà modifié. Les tests unitaires correspondants ont été ajoutés.
 
 Cette exigence améliore la traçabilité mais ne prouve pas, à elle seule, l'authenticité du fournisseur : le canal de retour devra être authentifié (signature/HMAC ou mécanisme équivalent documenté par le prestataire) avant toute mise en production. Les routes actuelles restent des routes internes protégées par session administrateur et permission critique ; elles ne constituent pas une API de webhook fournisseur.
+
+## 13. Accusé de réception SLA idempotent et concurrent-safe
+
+L'accusé de réception d'une livraison SLA utilise désormais une mise à jour conditionnelle (status = DELIVERED et acknowledged_at IS NULL) dans la transaction. Si une requête concurrente a déjà confirmé la réception, la seconde retourne l'état enregistré sans écrire un deuxième événement d'audit. Les tests unitaires correspondants ont été ajoutés.
+
+**Limite de validation :** ces tests ont été ajoutés au dépôt mais n'ont pas été exécutés dans cet environnement. Le comportement réel sous PostgreSQL et le traitement des conflits de sérialisation restent à vérifier par CI et tests d'intégration.
