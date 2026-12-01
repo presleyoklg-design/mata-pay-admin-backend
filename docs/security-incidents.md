@@ -21,7 +21,9 @@
 - Les permissions `admin.security.incidents.assign` et `admin.security.incidents.assign_reviewer` sont uniquement inscrites au catalogue : elles ne sont attribuées à aucun rôle. Les circuits restent bloqués jusqu'à validation de gouvernance et attribution explicite.
 - La lecture est filtrée par déclarant, responsable opérationnel ou réviseur CI désigné. Le réviseur ne reçoit pas pour autant de droits de gestion opérationnelle.
 - Les opérations de signalement, changement de statut et actions correctives utilisent la journalisation d'audit transactionnelle. Les tests d'intégration PostgreSQL restent nécessaires pour confirmer les rollbacks réels.
-- Les alertes SLA, les escalades automatiques et les preuves de clôture vérifiables restent à compléter. Les migrations et tests PostgreSQL devront être exécutés avant toute exploitation.
+- Le backend sait détecter les incidents S3/S4 dont la première réponse est en retard et créer des événements d'escalade internes dans une file persistante. La clé unique par incident rend la mise en file idempotente ; les destinataires sont les comptes SEC/DG actifs au moment du traitement. La file reste en attente : aucun courriel, SMS ou push n'est envoyé tant qu'un canal de notification et son mécanisme de livraison/accusé de réception ne sont pas intégrés.
+- Le traitement est déclenché par `POST /api/v1/admin/security/incidents/sla/process-overdue`, protégé par `admin.security.incidents.sla.process`, permission critique non attribuée. Un ordonnanceur externe devra appeler ce point de manière régulière après validation de gouvernance. La route examine au maximum 500 incidents par passage.
+- Les S1/S2 restent sans échéance tant que le calendrier ouvré (fuseau, horaires, jours fériés) n'est pas configuré. Les alertes SLA, les escalades automatiques planifiées et les preuves de clôture vérifiables ne sont donc pas encore un dispositif opérationnel complet. Les migrations et tests PostgreSQL devront être exécutés avant toute exploitation.
 - Le module ne constitue pas un dispositif de gestion d'incident prêt pour la production.
 
 ## Endpoints
