@@ -17,7 +17,6 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const MAX_DAILY_REQUESTS = 5;
-const MAX_DAILY_REQUESTS = 5;
 
 @Injectable()
 export class EmailVerificationService {
@@ -60,13 +59,6 @@ export class EmailVerificationService {
     }
 
     const now = new Date();
-    const dailyRequests = await this.prisma.adminEmailVerification.count({
-      where: { adminAccountId: accountId, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
-    });
-    if (dailyRequests >= MAX_DAILY_REQUESTS) {
-      throw new HttpException('Limite quotidienne de demandes atteinte.', HttpStatus.TOO_MANY_REQUESTS);
-    }
-
     const dailyRequests = await this.prisma.adminEmailVerification.count({
       where: { adminAccountId: accountId, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
     });
