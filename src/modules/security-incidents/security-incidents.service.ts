@@ -170,18 +170,18 @@ export class SecurityIncidentsService {
         },
         orderBy: [{ createdAt: 'asc' }],
         take: boundedLimit,
-        select: { id: true, eventId: true, recipientAccountId: true, attempts: true },
+        select: { id: true, eventId: true, recipientAccountId: true, attempts: true, status: true },
       });
       const claimed = [];
       for (const item of pending) {
         const changed = await tx.securityIncidentSlaDelivery.updateMany({
-          where: { id: item.id, status: item.status ?? 'PENDING', attempts: item.attempts },
+          where: { id: item.id, status: item.status, attempts: item.attempts },
           data: { status: 'PROCESSING', attempts: { increment: 1 }, lastAttemptAt: now },
         });
         if (changed.count === 1) claimed.push({ ...item, attempt: item.attempts + 1 });
       }
       await this.audit.recordWithinTransaction(tx, {
-        actorAccountId, actorType: 'SYSTEM', action: 'SECURITY_INCIDENT_SLA_DELIVERIES_CLAIMED',
+        actorAccountId, actorType: 'HUMAN', action: 'SECURITY_INCIDENT_SLA_DELIVERIES_CLAIMED',
         targetAccountId: claimed[0]?.eventId ?? 'SYSTEM', scope: 'SECURITY_INCIDENT',
         requestId: randomUUID(), reason: `${claimed.length} livraison(s) SLA prises en charge par le worker.`,
         outcome: 'SUCCESS',
@@ -216,7 +216,7 @@ export class SecurityIncidentsService {
         },
       });
       await this.audit.recordWithinTransaction(tx, {
-        actorAccountId, actorType: 'SYSTEM', action: failed ? 'SECURITY_INCIDENT_SLA_DELIVERY_FAILED' : 'SECURITY_INCIDENT_SLA_DELIVERY_CONFIRMED',
+        actorAccountId, actorType: 'HUMAN', action: failed ? 'SECURITY_INCIDENT_SLA_DELIVERY_FAILED' : 'SECURITY_INCIDENT_SLA_DELIVERY_CONFIRMED',
         targetAccountId: delivery.eventId, scope: 'SECURITY_INCIDENT',
         requestId: randomUUID(), reason: failed
           ? `Échec fournisseur ; tentative ${delivery.attempts}/5 ; statut ${terminal ? 'DEAD' : 'RETRY'}.`
