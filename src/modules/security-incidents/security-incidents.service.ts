@@ -181,91 +181,66 @@ export class SecurityIncidentsService {
     dto: CreateCorrectiveActionDto,
     actorAccountId: string,
   ) {
-    const incident = await this.getById(incidentId);
-    if (incident.status === SecurityIncidentStatus.CLOSED) {
-      throw new BadRequestException('Impossible d’ajouter une action à un incident clôturé.');
-    }
-
-    const owner = await this.prisma.adminAccount.findUnique({
-      where: { id: dto.ownerAccountId },
-      select: { id: true, status: true },
-    });
-    if (!owner || owner.status !== 'ACTIVE') {
-      throw new BadRequestException('Le responsable désigné doit être un administrateur actif.');
-    }
-
-    const action = await this.prisma.securityCorrectiveAction.create({
-      data: {
-        incidentId,
-        title: dto.title.trim(),
-        description: dto.description.trim(),
-        ownerAccountId: dto.ownerAccountId,
-        dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_CORRECTIVE_ACTION_CREATED',
-      targetAccountId: incidentId,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: 'Création d’une action corrective avec responsable désigné.',
-      outcome: 'SUCCESS',
-    });
-
-    return action;
+    return this.prisma.$transaction(async (tx) => {
+      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { status: true } });
+      if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (incident.status === SecurityIncidentStatus.CLOSED) {
+        throw new BadRequestException('Impossible d’ajouter une action à un incident clôturé.');
+      }
+      const owner = await tx.adminAccount.findUnique({
+        where: { id: dto.ownerAccountId }, select: { id: true, status: true },
+      });
+      if (!owner || owner.status !== 'ACTIVE') {
+        throw new BadRequestException('Le responsable désigné doit être un administrateur actif.');
+      }
+      const action = await tx.securityCorrectiveAction.create({
+        data: {
+          incidentId, title: dto.title.trim(), description: dto.description.trim(),
+          ownerAccountId: dto.ownerAccountId, dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId, actorType: 'HUMAN', action: 'SECURITY_CORRECTIVE_ACTION_CREATED',
+        targetAccountId: incidentId, scope: 'SECURITY_INCIDENT', requestId: randomUUID(),
+        reason: 'Création d’une action corrective avec responsable désigné.', outcome: 'SUCCESS',
+      });
+      return action;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-
   async updateCorrectiveAction(
     incidentId: string,
     actionId: string,
     dto: UpdateCorrectiveActionDto,
     actorAccountId: string,
   ) {
-    const current = await this.prisma.securityCorrectiveAction.findUnique({
-      where: { id: actionId },
-    });
-    if (!current || current.incidentId !== incidentId) {
-      throw new NotFoundException('Action corrective introuvable.');
-    }
-    if (!ALLOWED_ACTION_TRANSITIONS[current.status].includes(dto.status)) {
-      throw new BadRequestException(
-        `Transition d’action interdite : ${current.status} vers ${dto.status}.`,
-      );
-    }
-    if (dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION && !dto.evidenceRef?.trim()) {
-      throw new BadRequestException('Une référence de preuve est obligatoire pour soumettre l’action à vérification.');
-    }
-
-    const updated = await this.prisma.securityCorrectiveAction.update({
-      where: { id: actionId },
-      data: {
-        status: dto.status,
-        ...(dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION
-          ? { evidenceRef: dto.evidenceRef!.trim() }
-          : dto.evidenceRef
-            ? { evidenceRef: dto.evidenceRef.trim() }
-            : {}),
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_CORRECTIVE_ACTION_UPDATED',
-      targetAccountId: incidentId,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: `Action corrective modifiée vers le statut ${dto.status}.`,
-      outcome: 'SUCCESS',
-    });
-
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
+      if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
+      if (!ALLOWED_ACTION_TRANSITIONS[current.status].includes(dto.status)) {
+        throw new BadRequestException(`Transition d’action interdite : ${current.status} vers ${dto.status}.`);
+      }
+      if (dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION && !dto.evidenceRef?.trim()) {
+        throw new BadRequestException('Une référence de preuve est obligatoire pour soumettre l’action à vérification.');
+      }
+      const changed = await tx.securityCorrectiveAction.updateMany({
+        where: { id: actionId, incidentId, status: current.status },
+        data: {
+          status: dto.status,
+          ...(dto.status === CorrectiveActionStatus.AWAITING_VERIFICATION
+            ? { evidenceRef: dto.evidenceRef!.trim() }
+            : dto.evidenceRef ? { evidenceRef: dto.evidenceRef.trim() } : {}),
+        },
+      });
+      if (changed.count !== 1) throw new BadRequestException('L’action a été modifiée simultanément. Rechargez-la avant de réessayer.');
+      const updated = await tx.securityCorrectiveAction.findUniqueOrThrow({ where: { id: actionId } });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId, actorType: 'HUMAN', action: 'SECURITY_CORRECTIVE_ACTION_UPDATED',
+        targetAccountId: incidentId, scope: 'SECURITY_INCIDENT', requestId: randomUUID(),
+        reason: `Action corrective modifiée vers le statut ${dto.status}.`, outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-
-
   async verifyCorrectiveAction(
     incidentId: string,
     actionId: string,
@@ -273,100 +248,67 @@ export class SecurityIncidentsService {
     reviewerAccountId: string,
     roleCodes: readonly string[],
   ) {
-    if (!roleCodes.includes('CI')) {
-      throw new ForbiddenException('La vérification indépendante est réservée au profil CI.');
-    }
-
-    const current = await this.prisma.securityCorrectiveAction.findUnique({
-      where: { id: actionId },
-    });
-    if (!current || current.incidentId !== incidentId) {
-      throw new NotFoundException('Action corrective introuvable.');
-    }
-    if (current.status !== CorrectiveActionStatus.AWAITING_VERIFICATION) {
-      throw new BadRequestException('Cette action ne nécessite pas actuellement de vérification.');
-    }
-    if (!current.evidenceRef) {
-      throw new BadRequestException('Aucune preuve n’est jointe à cette action.');
-    }
-
-    const now = new Date();
-    const updated = await this.prisma.securityCorrectiveAction.update({
-      where: { id: actionId },
-      data: {
-        status: dto.approved
-          ? CorrectiveActionStatus.COMPLETED
-          : CorrectiveActionStatus.IN_PROGRESS,
-        verificationNote: dto.note.trim(),
-        verifiedAt: now,
-        verifiedByAccountId: reviewerAccountId,
-        ...(dto.approved ? { completedAt: now } : { completedAt: null }),
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId: reviewerAccountId,
-      actorType: 'HUMAN',
-      action: dto.approved
-        ? 'SECURITY_CORRECTIVE_ACTION_VERIFIED'
-        : 'SECURITY_CORRECTIVE_ACTION_REJECTED',
-      targetAccountId: incidentId,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: dto.approved
-        ? 'Preuve d’action corrective vérifiée indépendamment par CI.'
-        : 'Preuve d’action corrective refusée par CI ; action renvoyée en cours.',
-      outcome: 'SUCCESS',
-    });
-
-    return updated;
+    if (!roleCodes.includes('CI')) throw new ForbiddenException('La vérification indépendante est réservée au profil CI.');
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
+      if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
+      if (current.status !== CorrectiveActionStatus.AWAITING_VERIFICATION) {
+        throw new BadRequestException('Cette action ne nécessite pas actuellement de vérification.');
+      }
+      if (!current.evidenceRef) throw new BadRequestException('Aucune preuve n’est jointe à cette action.');
+      const now = new Date();
+      const nextStatus = dto.approved ? CorrectiveActionStatus.COMPLETED : CorrectiveActionStatus.IN_PROGRESS;
+      const changed = await tx.securityCorrectiveAction.updateMany({
+        where: { id: actionId, incidentId, status: CorrectiveActionStatus.AWAITING_VERIFICATION },
+        data: {
+          status: nextStatus, verificationNote: dto.note.trim(), verifiedAt: now,
+          verifiedByAccountId: reviewerAccountId, ...(dto.approved ? { completedAt: now } : { completedAt: null }),
+        },
+      });
+      if (changed.count !== 1) throw new BadRequestException('Cette action a déjà été vérifiée ou modifiée. Rechargez-la.');
+      const updated = await tx.securityCorrectiveAction.findUniqueOrThrow({ where: { id: actionId } });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: reviewerAccountId, actorType: 'HUMAN',
+        action: dto.approved ? 'SECURITY_CORRECTIVE_ACTION_VERIFIED' : 'SECURITY_CORRECTIVE_ACTION_REJECTED',
+        targetAccountId: incidentId, scope: 'SECURITY_INCIDENT', requestId: randomUUID(),
+        reason: dto.approved
+          ? 'Preuve d’action corrective vérifiée indépendamment par CI.'
+          : 'Preuve d’action corrective refusée par CI ; action renvoyée en cours.',
+        outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-
   async createPostIncidentReview(
     id: string,
     dto: CreateSecurityIncidentReviewDto,
     reviewerAccountId: string,
     roleCodes: readonly string[],
   ) {
-    if (!roleCodes.includes('CI')) {
-      throw new ForbiddenException('La revue indépendante est réservée au profil CI.');
-    }
-
-    const incident = await this.getById(id);
-    if (
-      incident.severity !== SecurityIncidentSeverity.S3 &&
-      incident.severity !== SecurityIncidentSeverity.S4
-    ) {
-      throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
-    }
-    if (incident.status !== SecurityIncidentStatus.RESOLVED) {
-      throw new BadRequestException('La revue intervient après la résolution de l’incident.');
-    }
-    if (incident.postIncidentReview) {
-      throw new BadRequestException('Une revue post-incident existe déjà.');
-    }
-
-    const review = await this.prisma.securityIncidentReview.create({
-      data: {
-        incidentId: id,
-        reviewerAccountId,
-        findings: dto.findings.trim(),
-        rootCause: dto.rootCause.trim(),
-        lessonsLearned: dto.lessonsLearned.trim(),
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId: reviewerAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED',
-      targetAccountId: id,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: 'Revue post-incident indépendante réalisée par le profil CI.',
-      outcome: 'SUCCESS',
-    });
-
-    return review;
+    if (!roleCodes.includes('CI')) throw new ForbiddenException('La revue indépendante est réservée au profil CI.');
+    return this.prisma.$transaction(async (tx) => {
+      const incident = await tx.securityIncident.findUnique({ where: { id }, include: { postIncidentReview: true } });
+      if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (incident.severity !== SecurityIncidentSeverity.S3 && incident.severity !== SecurityIncidentSeverity.S4) {
+        throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
+      }
+      if (incident.status !== SecurityIncidentStatus.RESOLVED) {
+        throw new BadRequestException('La revue intervient après la résolution de l’incident.');
+      }
+      if (incident.postIncidentReview) throw new BadRequestException('Une revue post-incident existe déjà.');
+      const review = await tx.securityIncidentReview.create({
+        data: {
+          incidentId: id, reviewerAccountId, findings: dto.findings.trim(),
+          rootCause: dto.rootCause.trim(), lessonsLearned: dto.lessonsLearned.trim(),
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: reviewerAccountId, actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED', targetAccountId: id,
+        scope: 'SECURITY_INCIDENT', requestId: randomUUID(),
+        reason: 'Revue post-incident indépendante réalisée par le profil CI.', outcome: 'SUCCESS',
+      });
+      return review;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }
