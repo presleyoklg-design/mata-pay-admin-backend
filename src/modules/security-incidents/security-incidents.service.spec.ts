@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SecurityIncidentSeverity, SecurityIncidentStatus } from '@prisma/client';
 import { SecurityIncidentsService } from './security-incidents.service';
 
@@ -94,6 +94,29 @@ describe('SecurityIncidentsService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('prevents changing the status of an incident outside the caller assignment', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      reporterAccountId: 'another-admin',
+      assignedToAccountId: 'sec-admin',
+      status: SecurityIncidentStatus.REPORTED,
+      severity: SecurityIncidentSeverity.S2,
+      firstRespondedAt: null,
+      postIncidentReview: null,
+    });
+
+    await expect(
+      service.updateStatus(
+        'incident-id',
+        { status: SecurityIncidentStatus.QUALIFYING },
+        'unrelated-admin',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
   });
 
   it('requires a post-incident review before closing S3 incidents', async () => {
