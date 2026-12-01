@@ -340,6 +340,18 @@ export class AccessChangeRequestsService {
     if (actor.accountId === request.requestedByAccountId || actor.accountId === request.targetAccountId) {
       throw new ForbiddenException('Le demandeur et le compte cible ne peuvent pas décider de cette demande.');
     }
+    if (
+      request.kind === AccessChangeKind.PERMISSION_ASSIGN ||
+      request.kind === AccessChangeKind.PERMISSION_REVOKE
+    ) {
+      const isMemberOfTargetRole = await this.prisma.adminAccountRole.findFirst({
+        where: { adminAccountId: actor.accountId, roleId: request.targetRoleId },
+        select: { adminAccountId: true },
+      });
+      if (isMemberOfTargetRole) {
+        throw new ForbiddenException('Un membre du rôle concerné ne peut pas décider de la modification de ses permissions.');
+      }
+    }
     if (request.status !== AccessChangeRequestStatus.REQUESTED) {
       throw new ConflictException('Seules les demandes en attente peuvent être refusées.');
     }
