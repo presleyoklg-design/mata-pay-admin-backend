@@ -1,11 +1,12 @@
-import { IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 export class RecordSlaDeliveryResultDto {
   @IsIn(['DELIVERED', 'FAILED'])
   outcome!: 'DELIVERED' | 'FAILED';
 
-  @IsOptional()
+  @ValidateIf((dto: RecordSlaDeliveryResultDto) => dto.outcome === 'DELIVERED')
   @IsString()
+  @IsNotEmpty()
   @MaxLength(200)
   providerMessageId?: string;
 
