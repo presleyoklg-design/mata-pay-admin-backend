@@ -7,6 +7,7 @@ describe('AccessChangeRequestsService', () => {
     role: { findUnique: jest.fn() },
     permission: { findUnique: jest.fn() },
     adminAccount: { findUnique: jest.fn() },
+    adminAccountRole: { findFirst: jest.fn() },
     accessChangeRequest: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -33,6 +34,66 @@ describe('AccessChangeRequestsService', () => {
     audit.record.mockResolvedValue({});
     audit.recordWithinTransaction.mockResolvedValue({});
     prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
+  });
+
+  it('shows the review queue only to principals with the independent approval permission', async () => {
+    prisma.accessChangeRequest.findMany.mockResolvedValue([]);
+    await service.list({
+      ...requester,
+      permissions: ['admin.access.requests.read', 'admin.access.requests.approve'],
+    });
+
+    expect(prisma.accessChangeRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {},
+      }),
+    );
+  });
+
+  it('limits ordinary request listing to requests involving the current account', async () => {
+    prisma.accessChangeRequest.findMany.mockResolvedValue([]);
+    await service.list({
+      ...requester,
+      permissions: ['admin.access.requests.read'],
+    });
+
+    expect(prisma.accessChangeRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { requestedByAccountId: 'requester-id' },
+            { targetAccountId: 'requester-id' },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('prevents a member of a role from rejecting changes to that role permissions', async () => {
+    prisma.accessChangeRequest.findUnique.mockResolvedValue({
+      id: 'request-id',
+      kind: AccessChangeKind.PERMISSION_ASSIGN,
+      status: AccessChangeRequestStatus.REQUESTED,
+      requestedByAccountId: 'requester-other',
+      targetAccountId: null,
+      targetRoleId: 'role-id',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    prisma.adminAccountRole.findFirst.mockResolvedValue({
+      adminAccountId: 'reviewer-id',
+    });
+    const reviewer = {
+      accountId: 'reviewer-id',
+      status: 'ACTIVE' as const,
+      permissions: ['admin.access.requests.approve'],
+      roleCodes: ['ADM'],
+      sessionId: 'session-reviewer',
+    };
+
+    await expect(
+      service.reject('request-id', 'Decision reason', reviewer),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('creates a role assignment request without granting the role immediately', async () => {
