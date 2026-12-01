@@ -18,6 +18,14 @@ describe('SecurityIncidentsService', () => {
     },
     securityIncidentSlaEvent: {
       createMany: jest.fn(),
+      findMany: jest.fn(),
+    },
+    securityIncidentSlaDelivery: {
+      createMany: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+      update: jest.fn(),
     },
     securityCorrectiveAction: {
       create: jest.fn(),
@@ -60,6 +68,11 @@ describe('SecurityIncidentsService', () => {
     ]);
     prisma.adminAccount.findMany.mockResolvedValue([{ id: 'sec-id' }, { id: 'dg-id' }]);
     prisma.securityIncidentSlaEvent.createMany.mockResolvedValue({ count: 2 });
+    prisma.securityIncidentSlaEvent.findMany.mockResolvedValue([
+      { id: 'event-s3', recipientAccountIds: ['sec-id', 'dg-id'] },
+      { id: 'event-s4', recipientAccountIds: ['sec-id', 'dg-id'] },
+    ]);
+    prisma.securityIncidentSlaDelivery.createMany.mockResolvedValue({ count: 4 });
 
     await expect(service.queueOverdueSlaEvents('operator-id')).resolves.toMatchObject({
       examined: 2,
@@ -85,6 +98,11 @@ describe('SecurityIncidentsService', () => {
           }),
         ]),
       }),
+    );
+    expect(prisma.securityIncidentSlaDelivery.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skipDuplicates: true, data: expect.arrayContaining([
+        expect.objectContaining({ eventId: 'event-s3', recipientAccountId: 'sec-id', status: 'PENDING' }),
+      ]) }),
     );
     expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
       prisma,
