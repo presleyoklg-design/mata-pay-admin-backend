@@ -4,7 +4,8 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
-  TooManyRequestsException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -15,6 +16,7 @@ import { BrevoEmailService } from './brevo-email.service';
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const MAX_DAILY_REQUESTS = 5;
 
 @Injectable()
 export class EmailVerificationService {
@@ -39,7 +41,7 @@ export class EmailVerificationService {
     const email = rawEmail.trim().toLowerCase();
     const account = await this.prisma.adminAccount.findUnique({
       where: { id: accountId },
-      select: { id: true, status: true, email: true, emailVerifiedAt: true },
+      select: { id: true, status: true, email: true, pendingEmail: true, emailVerifiedAt: true },
     });
     if (!account) throw new NotFoundException('Compte administrateur introuvable.');
     if (account.status !== 'ACTIVE') {
@@ -47,7 +49,7 @@ export class EmailVerificationService {
     }
 
     const collision = await this.prisma.adminAccount.findFirst({
-      where: { email, id: { not: accountId } },
+      where: { id: { not: accountId }, OR: [{ email }, { pendingEmail: email }] },
       select: { id: true },
     });
     if (collision) throw new ConflictException('Cette adresse e-mail est déjà associée à un compte.');
@@ -57,11 +59,18 @@ export class EmailVerificationService {
     }
 
     const now = new Date();
+    const dailyRequests = await this.prisma.adminEmailVerification.count({
+      where: { adminAccountId: accountId, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+    });
+    if (dailyRequests >= MAX_DAILY_REQUESTS) {
+      throw new HttpException('Limite quotidienne de demandes atteinte.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     const recent = await this.prisma.adminEmailVerification.findFirst({
       where: { adminAccountId: accountId, createdAt: { gt: new Date(now.getTime() - RESEND_COOLDOWN_MS) } },
       select: { id: true },
     });
-    if (recent) throw new TooManyRequestsException('Veuillez attendre avant de demander un nouveau code.');
+    if (recent) throw new HttpException('Veuillez attendre avant de demander un nouveau code.', HttpStatus.TOO_MANY_REQUESTS);
 
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
@@ -71,7 +80,7 @@ export class EmailVerificationService {
     await this.prisma.$transaction(async (tx) => {
       await tx.adminAccount.update({
         where: { id: accountId },
-        data: { email, emailVerifiedAt: null },
+        data: { pendingEmail: email },
       });
       await tx.adminEmailVerification.updateMany({
         where: { adminAccountId: accountId, consumedAt: null },
@@ -175,9 +184,9 @@ export class EmailVerificationService {
 
       const account = await tx.adminAccount.findUnique({
         where: { id: accountId },
-        select: { id: true, email: true },
+        select: { id: true, pendingEmail: true },
       });
-      if (!account || account.email !== challenge.email) {
+      if (!account || account.pendingEmail !== challenge.email) {
         await tx.adminEmailVerification.updateMany({
           where: { id: challenge.id, consumedAt: null },
           data: { consumedAt: now },
@@ -191,7 +200,7 @@ export class EmailVerificationService {
       });
       await tx.adminAccount.update({
         where: { id: accountId },
-        data: { emailVerifiedAt: now },
+        data: { email: challenge.email, pendingEmail: null, emailVerifiedAt: now },
       });
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId: accountId,
