@@ -236,6 +236,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: true,
   },
   {
+    code: 'admin.security.incidents.assign_reviewer',
+    description: 'Désigner un réviseur CI indépendant pour un incident de sécurité.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
     code: 'admin.security.incidents.assign',
     description: 'Affecter ou réaffecter un incident à un administrateur actif.',
     risk: 'CRITICAL',
