@@ -203,3 +203,10 @@ Cette exigence améliore la traçabilité mais ne prouve pas, à elle seule, l'a
 L'accusé de réception d'une livraison SLA utilise désormais une mise à jour conditionnelle (status = DELIVERED et acknowledged_at IS NULL) dans la transaction. Si une requête concurrente a déjà confirmé la réception, la seconde retourne l'état enregistré sans écrire un deuxième événement d'audit. Les tests unitaires correspondants ont été ajoutés.
 
 **Limite de validation :** ces tests ont été ajoutés au dépôt mais n'ont pas été exécutés dans cet environnement. Le comportement réel sous PostgreSQL et le traitement des conflits de sérialisation restent à vérifier par CI et tests d'intégration.
+
+## 14. Confirmation de livraison fournisseur désactivée par défaut
+
+Tant qu'aucun fournisseur n'a été choisi et qu'aucun mécanisme de signature/HMAC n'a été intégré et validé, l'API refuse désormais tout résultat `DELIVERED`, même si un identifiant de message est fourni. Un identifiant seul peut être inventé et ne prouve pas l'acceptation ni la livraison d'une notification. Les résultats `FAILED` restent enregistrables afin de conserver la traçabilité des tentatives et des reprises.
+
+**Conséquence fonctionnelle :** les notifications peuvent être mises en file et réessayées, mais aucune ne peut être marquée comme livrée via cette route tant que l'intégration fournisseur authentifiée n'existe pas. Aucun SMS, e-mail ou push réel n'est actuellement envoyé.
+
