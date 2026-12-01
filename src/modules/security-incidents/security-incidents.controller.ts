@@ -28,6 +28,12 @@ export class SecurityIncidentsController {
 
   // Every authenticated, active admin profile may report an incident.
   // Deliberately no extra permission is required for this route.
+  @Post('sla/process-overdue')
+  @RequireAdminPermissions('admin.security.incidents.sla.process')
+  processOverdueSla(@Req() request: AdminAuthenticatedRequest) {
+    return this.incidents.queueOverdueSlaEvents(request.adminPrincipal!.accountId);
+  }
+
   @Post()
   report(
     @Body() dto: CreateSecurityIncidentDto,
