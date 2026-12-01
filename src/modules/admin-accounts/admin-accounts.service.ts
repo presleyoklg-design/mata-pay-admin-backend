@@ -17,6 +17,8 @@ export class AdminAccountsService {
       select: {
         id: true,
         professionalIdentifier: true,
+        email: true,
+        emailVerifiedAt: true,
         status: true,
         createdAt: true,
         updatedAt: true,
@@ -40,6 +42,9 @@ export class AdminAccountsService {
     return {
       id: account.id,
       professionalIdentifier: account.professionalIdentifier,
+      email: account.email,
+      emailVerified: account.emailVerifiedAt !== null,
+      emailVerifiedAt: account.emailVerifiedAt,
       status: account.status,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
