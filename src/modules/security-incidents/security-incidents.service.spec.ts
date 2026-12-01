@@ -472,6 +472,7 @@ describe('SecurityIncidentsService', () => {
       postIncidentReview: null,
       correctiveActions: [],
     });
+    prisma.adminAccount.findUnique.mockResolvedValue({ status: 'ACTIVE' });
     prisma.securityIncidentReview.create.mockResolvedValue({
       id: 'review-id',
       incidentId: 'incident-id',
@@ -570,6 +571,7 @@ describe('SecurityIncidentsService', () => {
       evidenceRef: 'evidence-2026-001',
     });
     prisma.securityIncident.findUnique.mockResolvedValue({ reviewerAccountId: 'ci-admin-id' });
+    prisma.adminAccount.findUnique.mockResolvedValue({ status: 'ACTIVE' });
 
     await expect(service.verifyCorrectiveAction(
       'incident-id',
@@ -591,6 +593,7 @@ describe('SecurityIncidentsService', () => {
       evidenceRef: 'evidence-2026-001',
     });
     prisma.securityIncident.findUnique.mockResolvedValue({ reviewerAccountId: 'ci-admin-id' });
+    prisma.adminAccount.findUnique.mockResolvedValue({ status: 'ACTIVE' });
     prisma.securityCorrectiveAction.updateMany.mockResolvedValue({ count: 1 });
     prisma.securityCorrectiveAction.findUniqueOrThrow.mockResolvedValue({
       id: 'action-id', status: 'COMPLETED', verifiedByAccountId: 'ci-admin-id',
