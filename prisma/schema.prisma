@@ -53,6 +53,7 @@ model AdminAccount {
   verifiedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionVerifier")
   reviewedSecurityIncidents SecurityIncidentReview[] @relation("SecurityIncidentReviewer")
   assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
+  receivedSlaEvents SecurityIncidentSlaEvent[]
 
   @@map("admin_accounts")
 }
@@ -301,6 +302,7 @@ model SecurityIncident {
   assignee            AdminAccount?             @relation("SecurityIncidentAssignee", fields: [assignedToAccountId], references: [id], onDelete: Restrict)
   reviewer            AdminAccount?             @relation("SecurityIncidentReviewAssignee", fields: [reviewerAccountId], references: [id], onDelete: Restrict)
   postIncidentReview  SecurityIncidentReview?
+  slaEvents           SecurityIncidentSlaEvent[]
 
   @@index([status, severity, createdAt])
   @@index([assignedToAccountId, status])
@@ -340,6 +342,24 @@ model SecurityCorrectiveAction {
   @@index([incidentId, status])
   @@index([ownerAccountId, status, dueAt])
   @@map("security_corrective_actions")
+}
+
+model SecurityIncidentSlaEvent {
+  id                  String           @id @default(uuid()) @db.Uuid
+  incidentId          String           @db.Uuid @map("incident_id")
+  eventKey            String           @unique @map("event_key")
+  eventType           String           @map("event_type")
+  recipientAccountIds String[]         @default([]) @map("recipient_account_ids")
+  status              String           @default("PENDING")
+  attempts            Int              @default(0)
+  detectedAt          DateTime         @default(now()) @map("detected_at")
+  dispatchedAt        DateTime?        @map("dispatched_at")
+  lastError           String?          @map("last_error")
+  incident            SecurityIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([status, detectedAt])
+  @@index([incidentId, detectedAt])
+  @@map("security_incident_sla_events")
 }
 
 model SecurityIncidentReview {
