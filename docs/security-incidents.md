@@ -5,9 +5,9 @@
 - Tout administrateur authentifié et actif peut signaler un incident, sans approbation préalable.
 - Chaque signalement reçoit une référence unique et est horodaté.
 - Les niveaux S1 à S4 et les statuts validés sont stockés en base.
-- La liste est limitée à 100 éléments et peut être filtrée par statut. Par défaut, un administrateur ne consulte que les incidents qu'il a signalés ou qui lui sont attribués. Une permission distincte `admin.security.incidents.read_all` est requise pour une consultation transversale ; elle n'est attribuée à aucun profil.
+- La liste est limitée à 100 éléments et peut être filtrée par statut. Par défaut, un administrateur ne consulte que les incidents qu'il a signalés, qui lui sont attribués pour traitement ou pour lesquels il est le réviseur CI désigné. Une permission distincte `admin.security.incidents.read_all` est requise pour une consultation transversale ; elle n'est attribuée à aucun profil.
 - Les incidents peuvent être affectés ou réaffectés via une route dédiée, protégée par `admin.security.incidents.assign`. Le responsable doit être actif et différent du déclarant ; les incidents clôturés ne sont pas réaffectables.
-- Le réviseur indépendant est désigné séparément via `admin.security.incidents.assign_reviewer`. Seuls SEC ou DG disposant de cette permission peuvent désigner un compte actif portant le rôle CI. Le réviseur doit être distinct du déclarant, du responsable opérationnel et de tous les responsables d'actions correctives. Les affectations et leurs événements d'audit sont transactionnels.
+- Le réviseur indépendant est désigné séparément via `admin.security.incidents.assign_reviewer`. Seuls SEC ou DG disposant de cette permission peuvent désigner un compte actif portant le rôle CI. Le réviseur doit être distinct du déclarant, du responsable opérationnel et de tous les responsables d'actions correctives. Sa désignation ne peut plus être modifiée après réalisation de la revue post-incident. Les affectations et leurs événements d'audit sont transactionnels.
 - Un résumé est obligatoire pour passer un incident à « Résolu ».
 - Les actions correctives peuvent être créées avec un responsable actif, une échéance facultative et un suivi de statut. Une preuve est obligatoire pour les soumettre à vérification ; seul le profil CI peut les valider indépendamment et les marquer terminées.
 - Une revue post-incident est exigée avant la clôture des incidents S3 et S4. Elle est créée après résolution et réservée au profil CI, avec permission dédiée.
@@ -21,13 +21,13 @@
 - Les permissions `admin.security.incidents.assign` et `admin.security.incidents.assign_reviewer` sont uniquement inscrites au catalogue : elles ne sont attribuées à aucun rôle. Les circuits restent bloqués jusqu'à validation de gouvernance et attribution explicite.
 - La lecture est filtrée par déclarant, responsable opérationnel ou réviseur CI désigné. Le réviseur ne reçoit pas pour autant de droits de gestion opérationnelle.
 - Les opérations de signalement, changement de statut et actions correctives utilisent la journalisation d'audit transactionnelle. Les tests d'intégration PostgreSQL restent nécessaires pour confirmer les rollbacks réels.
-- Les alertes SLA, les escalades automatiques, les preuves de clôture vérifiables et la validation indépendante de la réalisation des actions correctives restent à compléter.
+- Les alertes SLA, les escalades automatiques et les preuves de clôture vérifiables restent à compléter. Les migrations et tests PostgreSQL devront être exécutés avant toute exploitation.
 - Le module ne constitue pas un dispositif de gestion d'incident prêt pour la production.
 
 ## Endpoints
 
 - `POST /api/v1/admin/security/incidents` — signalement par tout administrateur authentifié.
-- `GET /api/v1/admin/security/incidents` — consultation avec permission `admin.security.incidents.read`, limitée aux incidents signalés par le compte ou qui lui sont attribués ; `admin.security.incidents.read_all` est une permission transversale distincte, non attribuée.
+- `GET /api/v1/admin/security/incidents` — consultation avec permission `admin.security.incidents.read`, limitée aux incidents signalés par le compte, attribués pour traitement ou désignés pour revue CI ; `admin.security.incidents.read_all` est une permission transversale distincte, non attribuée.
 - `GET /api/v1/admin/security/incidents/:id` — détail avec la même permission.
 - `PATCH /api/v1/admin/security/incidents/:id/assignment` — affectation/réaffectation avec permission critique `admin.security.incidents.assign` (non attribuée à ce stade).
 - `PATCH /api/v1/admin/security/incidents/:id/review-assignment` — désignation du réviseur indépendant avec `admin.security.incidents.assign_reviewer` (non attribuée ; acteur SEC ou DG).
