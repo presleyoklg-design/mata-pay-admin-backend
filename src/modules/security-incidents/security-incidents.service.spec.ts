@@ -394,6 +394,7 @@ describe('SecurityIncidentsService', () => {
           OR: [
             { reporterAccountId: 'admin-id' },
             { assignedToAccountId: 'admin-id' },
+            { reviewerAccountId: 'admin-id' },
           ],
         },
       }),
@@ -442,6 +443,9 @@ describe('SecurityIncidentsService', () => {
   it('allows only the CI role to create an independent S3/S4 review', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: 'sec-id',
+      reviewerAccountId: 'ci-admin-id',
       status: SecurityIncidentStatus.RESOLVED,
       severity: SecurityIncidentSeverity.S3,
       postIncidentReview: null,
