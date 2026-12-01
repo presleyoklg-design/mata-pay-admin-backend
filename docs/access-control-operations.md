@@ -39,6 +39,7 @@
 - `admin.access.requests.read`
 - `admin.access.requests.approve`
 - `admin.access.requests.cancel`
+- `admin.security.incidents.read_all` (permission transversale critique, non attribuée)
 
 Les permissions restent refusées par défaut. Le catalogue décrit les capacités disponibles, mais ne confère aucun droit aux huit profils.
 
