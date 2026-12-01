@@ -5,11 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  CorrectiveActionStatus,
-  SecurityIncidentSeverity,
-  SecurityIncidentStatus,
-} from '@prisma/client';
+import { Prisma, SecurityIncidentSeverity, SecurityIncidentStatus, CorrectiveActionStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
@@ -63,42 +59,35 @@ export class SecurityIncidentsService {
 
   async report(dto: CreateSecurityIncidentDto, reporterAccountId: string) {
     const now = new Date();
-    const incident = await this.prisma.securityIncident.create({
-      data: {
-        reference: `MP-SEC-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`,
-        reporterAccountId,
-        severity: dto.severity,
-        category: dto.category.trim(),
-        summary: dto.summary.trim(),
-        description: dto.description.trim(),
-        firstResponseDueAt: firstResponseDeadline(dto.severity, now),
-      },
-      select: {
-        id: true,
-        reference: true,
-        severity: true,
-        status: true,
-        category: true,
-        summary: true,
-        firstResponseDueAt: true,
-        createdAt: true,
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId: reporterAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_INCIDENT_REPORTED',
-      targetAccountId: incident.id,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: 'Signalement d’un incident de sécurité.',
-      outcome: 'SUCCESS',
-    });
-
-    return incident;
+    return this.prisma.$transaction(async (tx) => {
+      const incident = await tx.securityIncident.create({
+        data: {
+          reference: `MP-SEC-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`,
+          reporterAccountId,
+          severity: dto.severity,
+          category: dto.category.trim(),
+          summary: dto.summary.trim(),
+          description: dto.description.trim(),
+          firstResponseDueAt: firstResponseDeadline(dto.severity, now),
+        },
+        select: {
+          id: true, reference: true, severity: true, status: true,
+          category: true, summary: true, firstResponseDueAt: true, createdAt: true,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: reporterAccountId,
+        actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_REPORTED',
+        targetAccountId: incident.id,
+        scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(),
+        reason: 'Signalement d’un incident de sécurité.',
+        outcome: 'SUCCESS',
+      });
+      return incident;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-
   async list(status?: SecurityIncidentStatus) {
     return this.prisma.securityIncident.findMany({
       where: status ? { status } : undefined,
@@ -140,61 +129,53 @@ export class SecurityIncidentsService {
     dto: UpdateSecurityIncidentStatusDto,
     actorAccountId: string,
   ) {
-    const current = await this.getById(id);
-    if (!ALLOWED_TRANSITIONS[current.status].includes(dto.status)) {
-      throw new BadRequestException(
-        `Transition interdite : ${current.status} vers ${dto.status}.`,
-      );
-    }
-
-    if (dto.status === SecurityIncidentStatus.RESOLVED && !dto.resolutionSummary?.trim()) {
-      throw new BadRequestException('Un résumé de résolution est obligatoire.');
-    }
-
-    if (
-      dto.status === SecurityIncidentStatus.CLOSED &&
-      (current.severity === SecurityIncidentSeverity.S3 ||
-        current.severity === SecurityIncidentSeverity.S4) &&
-      !current.postIncidentReview
-    ) {
-      throw new BadRequestException(
-        'Une revue post-incident est obligatoire avant la clôture des incidents S3 et S4.',
-      );
-    }
-
-    const now = new Date();
-    const updated = await this.prisma.securityIncident.update({
-      where: { id },
-      data: {
-        status: dto.status,
-        ...(current.firstRespondedAt === null && dto.status !== SecurityIncidentStatus.REPORTED
-          ? { firstRespondedAt: now }
-          : {}),
-        ...(dto.status === SecurityIncidentStatus.RESOLVED
-          ? { resolvedAt: now, resolutionSummary: dto.resolutionSummary!.trim() }
-          : {}),
-        ...(dto.status === SecurityIncidentStatus.CLOSED ? { closedAt: now } : {}),
-        ...(dto.status === SecurityIncidentStatus.REOPENED
-          ? { resolvedAt: null, closedAt: null, resolutionSummary: null }
-          : {}),
-      },
-    });
-
-    await this.audit.record({
-      actorAccountId,
-      actorType: 'HUMAN',
-      action: 'SECURITY_INCIDENT_STATUS_CHANGED',
-      targetAccountId: id,
-      scope: 'SECURITY_INCIDENT',
-      requestId: randomUUID(),
-      reason: `Statut modifié de ${current.status} vers ${dto.status}.`,
-      outcome: 'SUCCESS',
-    });
-
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.securityIncident.findUnique({
+        where: { id },
+        include: { postIncidentReview: true },
+      });
+      if (!current) throw new NotFoundException('Incident introuvable.');
+      if (!ALLOWED_TRANSITIONS[current.status].includes(dto.status)) {
+        throw new BadRequestException(`Transition interdite : ${current.status} vers ${dto.status}.`);
+      }
+      if (dto.status === SecurityIncidentStatus.RESOLVED && !dto.resolutionSummary?.trim()) {
+        throw new BadRequestException('Un résumé de résolution est obligatoire.');
+      }
+      if (
+        dto.status === SecurityIncidentStatus.CLOSED &&
+        (current.severity === SecurityIncidentSeverity.S3 || current.severity === SecurityIncidentSeverity.S4) &&
+        !current.postIncidentReview
+      ) {
+        throw new BadRequestException('Une revue post-incident est obligatoire avant la clôture des incidents S3 et S4.');
+      }
+      const now = new Date();
+      const changed = await tx.securityIncident.updateMany({
+        where: { id, status: current.status },
+        data: {
+          status: dto.status,
+          ...(current.firstRespondedAt === null && dto.status !== SecurityIncidentStatus.REPORTED ? { firstRespondedAt: now } : {}),
+          ...(dto.status === SecurityIncidentStatus.RESOLVED ? { resolvedAt: now, resolutionSummary: dto.resolutionSummary!.trim() } : {}),
+          ...(dto.status === SecurityIncidentStatus.CLOSED ? { closedAt: now } : {}),
+          ...(dto.status === SecurityIncidentStatus.REOPENED ? { resolvedAt: null, closedAt: null, resolutionSummary: null } : {}),
+        },
+      });
+      if (changed.count !== 1) {
+        throw new BadRequestException('L’incident a été modifié simultanément. Rechargez-le avant de réessayer.');
+      }
+      const updated = await tx.securityIncident.findUniqueOrThrow({ where: { id } });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId,
+        actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_STATUS_CHANGED',
+        targetAccountId: id,
+        scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(),
+        reason: `Statut modifié de ${current.status} vers ${dto.status}.`,
+        outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
-
-
   async createCorrectiveAction(
     incidentId: string,
     dto: CreateCorrectiveActionDto,
