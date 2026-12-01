@@ -783,4 +783,52 @@ describe('SecurityIncidentsService', () => {
     );
   });
 
+
+  it('records a recipient acknowledgement once with a conditional update', async () => {
+    prisma.securityIncidentSlaDelivery.findUnique
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', recipientAccountId: 'sec-id',
+        status: 'DELIVERED', acknowledgedAt: null,
+      })
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', recipientAccountId: 'sec-id',
+        status: 'DELIVERED', acknowledgedAt: new Date(),
+      });
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.acknowledgeSlaDelivery('delivery-id', 'sec-id'))
+      .resolves.toMatchObject({ status: 'DELIVERED', acknowledgedAt: expect.any(Date) });
+
+    expect(prisma.securityIncidentSlaDelivery.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'delivery-id', recipientAccountId: 'sec-id',
+          status: 'DELIVERED', acknowledgedAt: null,
+        },
+      }),
+    );
+    expect(audit.recordWithinTransaction).toHaveBeenCalledTimes(1);
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma, expect.objectContaining({ action: 'SECURITY_INCIDENT_SLA_DELIVERY_ACKNOWLEDGED' }),
+    );
+  });
+
+  it('does not create a duplicate audit event for a concurrent acknowledgement', async () => {
+    prisma.securityIncidentSlaDelivery.findUnique
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', recipientAccountId: 'sec-id',
+        status: 'DELIVERED', acknowledgedAt: null,
+      })
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', recipientAccountId: 'sec-id',
+        status: 'DELIVERED', acknowledgedAt: new Date(),
+      });
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.acknowledgeSlaDelivery('delivery-id', 'sec-id'))
+      .resolves.toMatchObject({ acknowledgedAt: expect.any(Date) });
+
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
 });
