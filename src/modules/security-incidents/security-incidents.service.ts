@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Prisma, SecurityIncidentSeverity, SecurityIncidentStatus, CorrectiveActionStatus } from '@prisma/client';
+import {
+  CorrectiveActionStatus,
+  Prisma,
+  SecurityIncidentSeverity,
+  SecurityIncidentStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
@@ -88,6 +93,7 @@ export class SecurityIncidentsService {
       return incident;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
   async list(status?: SecurityIncidentStatus) {
     return this.prisma.securityIncident.findMany({
       where: status ? { status } : undefined,
@@ -123,6 +129,7 @@ export class SecurityIncidentsService {
     if (!incident) throw new NotFoundException('Incident introuvable.');
     return incident;
   }
+
 
   async updateStatus(
     id: string,
@@ -176,6 +183,7 @@ export class SecurityIncidentsService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
   async createCorrectiveAction(
     incidentId: string,
     dto: CreateCorrectiveActionDto,
@@ -207,6 +215,7 @@ export class SecurityIncidentsService {
       return action;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
   async updateCorrectiveAction(
     incidentId: string,
     actionId: string,
@@ -241,6 +250,7 @@ export class SecurityIncidentsService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
   async verifyCorrectiveAction(
     incidentId: string,
     actionId: string,
@@ -279,6 +289,7 @@ export class SecurityIncidentsService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
   async createPostIncidentReview(
     id: string,
     dto: CreateSecurityIncidentReviewDto,
