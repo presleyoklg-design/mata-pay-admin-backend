@@ -28,6 +28,7 @@ model AdminAccount {
   id                     String              @id @default(uuid()) @db.Uuid
   professionalIdentifier String              @unique @map("professional_identifier")
   email                  String?             @unique
+  pendingEmail           String?             @unique @map("pending_email")
   emailVerifiedAt        DateTime?            @map("email_verified_at")
   passwordHash           String              @map("password_hash")
   totpSecretEncrypted     String?             @map("totp_secret_encrypted")
