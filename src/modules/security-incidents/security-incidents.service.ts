@@ -432,9 +432,15 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
       if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
-      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { reviewerAccountId: true } });
+      const [incident, reviewer] = await Promise.all([
+        tx.securityIncident.findUnique({ where: { id: incidentId }, select: { reviewerAccountId: true } }),
+        tx.adminAccount.findUnique({ where: { id: reviewerAccountId }, select: { status: true } }),
+      ]);
       if (!incident || incident.reviewerAccountId !== reviewerAccountId) {
         throw new ForbiddenException('Seul le réviseur CI désigné pour cet incident peut vérifier les actions.');
+      }
+      if (!reviewer || reviewer.status !== 'ACTIVE') {
+        throw new ForbiddenException('Le compte du réviseur CI doit être actif au moment de la vérification.');
       }
       if (current.ownerAccountId === reviewerAccountId) {
         throw new ForbiddenException('Le responsable de l’action corrective ne peut pas vérifier sa propre action.');
@@ -479,6 +485,12 @@ export class SecurityIncidentsService {
       if (!incident) throw new NotFoundException('Incident introuvable.');
       if (incident.reviewerAccountId !== reviewerAccountId) {
         throw new ForbiddenException('Seul le réviseur CI désigné pour cet incident peut réaliser la revue.');
+      }
+      const reviewer = await tx.adminAccount.findUnique({
+        where: { id: reviewerAccountId }, select: { status: true },
+      });
+      if (!reviewer || reviewer.status !== 'ACTIVE') {
+        throw new ForbiddenException('Le compte du réviseur CI doit être actif au moment de la revue.');
       }
       if (incident.reporterAccountId === reviewerAccountId || incident.assignedToAccountId === reviewerAccountId) {
         throw new ForbiddenException('Le réviseur ne peut pas être le déclarant ou le responsable opérationnel.');
