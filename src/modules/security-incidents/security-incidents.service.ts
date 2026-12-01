@@ -248,6 +248,7 @@ export class SecurityIncidentsService {
             reviewerAccountId: true,
             status: true,
             correctiveActions: { select: { ownerAccountId: true } },
+            postIncidentReview: { select: { id: true } },
           },
         }),
         tx.adminAccount.findUnique({ where: { id: actorAccountId }, select: { status: true } }),
@@ -268,8 +269,8 @@ export class SecurityIncidentsService {
       ) {
         throw new BadRequestException('Le réviseur doit être indépendant du déclarant, du responsable de traitement et des responsables d’actions correctives.');
       }
-      if (incident.status === SecurityIncidentStatus.CLOSED) {
-        throw new BadRequestException('Un incident clôturé ne peut pas recevoir de nouveau réviseur.');
+      if (incident.status === SecurityIncidentStatus.CLOSED || incident.postIncidentReview) {
+        throw new BadRequestException('Le réviseur ne peut pas être modifié après clôture ou réalisation de la revue post-incident.');
       }
       const changed = await tx.securityIncident.updateMany({
         where: { id, reviewerAccountId: incident.reviewerAccountId },
