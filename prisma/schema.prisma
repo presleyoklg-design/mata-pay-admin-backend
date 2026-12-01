@@ -27,6 +27,8 @@ enum PrivilegeLevel {
 model AdminAccount {
   id                     String              @id @default(uuid()) @db.Uuid
   professionalIdentifier String              @unique @map("professional_identifier")
+  email                  String?             @unique
+  emailVerifiedAt        DateTime?            @map("email_verified_at")
   passwordHash           String              @map("password_hash")
   totpSecretEncrypted     String?             @map("totp_secret_encrypted")
   totpPendingSecretEncrypted String?          @map("totp_pending_secret_encrypted")
@@ -54,6 +56,7 @@ model AdminAccount {
   reviewedSecurityIncidents SecurityIncidentReview[] @relation("SecurityIncidentReviewer")
   assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
   receivedSlaDeliveries SecurityIncidentSlaDelivery[]
+  emailVerifications AdminEmailVerification[]
 
   @@map("admin_accounts")
 }
@@ -82,6 +85,22 @@ model Permission {
   accessChangeRequests AccessChangeRequest[]
 
   @@map("permissions")
+}
+
+model AdminEmailVerification {
+  id             String       @id @default(uuid()) @db.Uuid
+  adminAccountId String       @db.Uuid @map("admin_account_id")
+  email          String
+  codeHash       String       @db.Char(64) @map("code_hash")
+  expiresAt      DateTime     @map("expires_at")
+  attempts       Int          @default(0)
+  consumedAt     DateTime?    @map("consumed_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  adminAccount   AdminAccount @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+
+  @@index([adminAccountId, consumedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("admin_email_verifications")
 }
 
 model AdminAccountRole {
