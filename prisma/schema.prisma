@@ -53,6 +53,7 @@ model AdminAccount {
   verifiedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionVerifier")
   reviewedSecurityIncidents SecurityIncidentReview[] @relation("SecurityIncidentReviewer")
   assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
+  receivedSlaDeliveries SecurityIncidentSlaDelivery[]
 
   @@map("admin_accounts")
 }
@@ -355,10 +356,34 @@ model SecurityIncidentSlaEvent {
   dispatchedAt        DateTime?        @map("dispatched_at")
   lastError           String?          @map("last_error")
   incident            SecurityIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  deliveries          SecurityIncidentSlaDelivery[]
 
   @@index([status, detectedAt])
   @@index([incidentId, detectedAt])
   @@map("security_incident_sla_events")
+}
+
+model SecurityIncidentSlaDelivery {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  eventId            String                  @db.Uuid @map("event_id")
+  recipientAccountId String                  @db.Uuid @map("recipient_account_id")
+  status             String                  @default("PENDING")
+  attempts           Int                     @default(0)
+  nextAttemptAt      DateTime?               @map("next_attempt_at")
+  lastAttemptAt      DateTime?               @map("last_attempt_at")
+  deliveredAt        DateTime?               @map("delivered_at")
+  acknowledgedAt     DateTime?               @map("acknowledged_at")
+  providerMessageId  String?                 @map("provider_message_id")
+  lastError          String?                 @map("last_error")
+  createdAt          DateTime                @default(now()) @map("created_at")
+  updatedAt          DateTime                @updatedAt @map("updated_at")
+  event              SecurityIncidentSlaEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  recipient          AdminAccount            @relation(fields: [recipientAccountId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, recipientAccountId])
+  @@index([status, nextAttemptAt])
+  @@index([recipientAccountId, status])
+  @@map("security_incident_sla_deliveries")
 }
 
 model SecurityIncidentReview {
