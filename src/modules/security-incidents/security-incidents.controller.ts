@@ -13,6 +13,7 @@ import { SecurityIncidentStatus } from '@prisma/client';
 import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
+import { AssignSecurityIncidentDto } from './assign-security-incident.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
@@ -49,6 +50,22 @@ export class SecurityIncidentsController {
   getById(@Param('id') id: string, @Req() request: AdminAuthenticatedRequest) {
     const principal = request.adminPrincipal!;
     return this.incidents.getById(id, principal.accountId, principal.permissions);
+  }
+
+  @Patch(':id/assignment')
+  @RequireAdminPermissions('admin.security.incidents.assign')
+  assign(
+    @Param('id') id: string,
+    @Body() dto: AssignSecurityIncidentDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.assign(
+      id,
+      dto.assignedToAccountId,
+      principal.accountId,
+      principal.permissions,
+    );
   }
 
   @Patch(':id/status')
