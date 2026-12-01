@@ -15,6 +15,8 @@ describe('AdminAccountsService', () => {
     prisma.adminAccount.findUnique.mockResolvedValue({
       id: 'account-1',
       professionalIdentifier: 'ADM-001',
+      email: 'admin@example.com',
+      emailVerifiedAt: new Date('2026-11-03T10:00:00.000Z'),
       status: 'ACTIVE',
       createdAt: new Date('2026-11-01T10:00:00.000Z'),
       updatedAt: new Date('2026-11-02T10:00:00.000Z'),
@@ -28,12 +30,16 @@ describe('AdminAccountsService', () => {
       select: {
         id: true,
         professionalIdentifier: true,
+        email: true,
+        emailVerifiedAt: true,
         status: true,
         createdAt: true,
         updatedAt: true,
         roles: { select: { role: { select: { code: true, name: true } } } },
       },
     });
+    expect(result.email).toBe('admin@example.com');
+    expect(result.emailVerified).toBe(true);
     expect(result.roles).toEqual([
       { code: 'ADM', name: 'Administrateur central' },
     ]);
