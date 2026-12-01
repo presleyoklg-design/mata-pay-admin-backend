@@ -36,14 +36,19 @@ export class SecurityIncidentsController {
 
   @Get()
   @RequireAdminPermissions('admin.security.incidents.read')
-  list(@Query('status', new ParseEnumPipe(SecurityIncidentStatus, { optional: true })) status?: SecurityIncidentStatus) {
-    return this.incidents.list(status);
+  list(
+    @Query('status', new ParseEnumPipe(SecurityIncidentStatus, { optional: true })) status: SecurityIncidentStatus | undefined,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.list(status, principal.accountId, principal.permissions);
   }
 
   @Get(':id')
   @RequireAdminPermissions('admin.security.incidents.read')
-  getById(@Param('id') id: string) {
-    return this.incidents.getById(id);
+  getById(@Param('id') id: string, @Req() request: AdminAuthenticatedRequest) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.getById(id, principal.accountId, principal.permissions);
   }
 
   @Patch(':id/status')
