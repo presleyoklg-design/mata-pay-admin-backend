@@ -244,6 +244,22 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: true,
   },
   {
+    code: 'admin.security.incidents.sla.dispatch',
+    description: 'Prendre en charge les livraisons SLA et enregistrer les résultats confirmés du fournisseur.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.security.incidents.sla.acknowledge',
+    description: 'Accuser réception d’une notification SLA livrée à son destinataire.',
+    risk: 'ELEVATED',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.security.incidents.assign_reviewer',
     description: 'Désigner un réviseur CI indépendant pour un incident de sécurité.',
     risk: 'CRITICAL',
