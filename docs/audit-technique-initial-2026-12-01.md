@@ -171,3 +171,13 @@ La revue a confirmé que les routes de lecture des incidents autorisaient une co
 Cette correction protège la lecture, mais ne constitue pas encore un système complet de périmètres organisationnels. Les opérations de gestion (changement de statut et actions correctives) doivent encore vérifier l'affectation et la mission autorisée, et un workflow d'affectation sécurisé doit être conçu avant d'ouvrir largement les permissions de gestion. La permission transversale de lecture ne doit pas être attribuée avant décision de gouvernance.
 
 Les tests unitaires n'ont pas été exécutés ici. Les tests d'intégration PostgreSQL et la validation CI restent nécessaires.
+
+
+## 10. Contrôle des mutations d'incidents par affectation (2026-12-01)
+
+Les contrôles ont été étendus au-delà de la lecture :
+- Les changements de statut et les opérations sur les actions correctives exigent désormais que l'acteur soit le déclarant ou le responsable assigné à l'incident.
+- La vérification CI et la revue post-incident exigent que le CI soit assigné au dossier, en plus du contrôle du rôle CI et des permissions de route.
+- Un test unitaire négatif vérifie qu'un compte non concerné ne peut pas modifier le statut d'un incident.
+
+Limite opérationnelle : le modèle contient le champ de responsable assigné, mais le workflow sécurisé d'affectation (désignation, changement, audit et contrôle d'indépendance) n'est pas encore exposé. Ne pas attribuer largement les permissions de gestion tant que ce workflow n'est pas livré. Les tests unitaires n'ont pas été exécutés ; validation CI et tests PostgreSQL restent en attente.
