@@ -14,6 +14,7 @@ import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { AssignSecurityIncidentDto } from './assign-security-incident.dto';
+import { AssignSecurityIncidentReviewDto } from './assign-security-incident-review.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
@@ -64,6 +65,23 @@ export class SecurityIncidentsController {
       id,
       dto.assignedToAccountId,
       principal.accountId,
+      principal.permissions,
+    );
+  }
+
+  @Patch(':id/review-assignment')
+  @RequireAdminPermissions('admin.security.incidents.assign_reviewer')
+  assignReviewer(
+    @Param('id') id: string,
+    @Body() dto: AssignSecurityIncidentReviewDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    const principal = request.adminPrincipal!;
+    return this.incidents.assignReviewer(
+      id,
+      dto,
+      principal.accountId,
+      principal.roleCodes,
       principal.permissions,
     );
   }
