@@ -52,6 +52,7 @@ model AdminAccount {
   ownedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionOwner")
   verifiedCorrectiveActions SecurityCorrectiveAction[] @relation("CorrectiveActionVerifier")
   reviewedSecurityIncidents SecurityIncidentReview[] @relation("SecurityIncidentReviewer")
+  assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
 
   @@map("admin_accounts")
 }
@@ -282,6 +283,7 @@ model SecurityIncident {
   reference           String                    @unique
   reporterAccountId   String                    @db.Uuid @map("reporter_account_id")
   assignedToAccountId String?                   @db.Uuid @map("assigned_to_account_id")
+  reviewerAccountId   String?                   @db.Uuid @map("reviewer_account_id")
   severity            SecurityIncidentSeverity
   status              SecurityIncidentStatus    @default(REPORTED)
   category            String
@@ -297,10 +299,12 @@ model SecurityIncident {
   correctiveActions   SecurityCorrectiveAction[]
   reporter            AdminAccount              @relation("SecurityIncidentReporter", fields: [reporterAccountId], references: [id], onDelete: Restrict)
   assignee            AdminAccount?             @relation("SecurityIncidentAssignee", fields: [assignedToAccountId], references: [id], onDelete: Restrict)
+  reviewer            AdminAccount?             @relation("SecurityIncidentReviewAssignee", fields: [reviewerAccountId], references: [id], onDelete: Restrict)
   postIncidentReview  SecurityIncidentReview?
 
   @@index([status, severity, createdAt])
   @@index([assignedToAccountId, status])
+  @@index([reviewerAccountId, status])
   @@index([firstResponseDueAt, firstRespondedAt])
   @@map("security_incidents")
 }
