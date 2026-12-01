@@ -120,6 +120,24 @@ export class SecurityIncidentsService {
         })),
         skipDuplicates: true,
       });
+      const eventKeys = overdue.map((incident) => `FIRST_RESPONSE_OVERDUE:${incident.id}`);
+      const queuedEvents = await tx.securityIncidentSlaEvent.findMany({
+        where: { eventKey: { in: eventKeys } },
+        select: { id: true, recipientAccountIds: true },
+      });
+      const deliveries = queuedEvents.flatMap((event) =>
+        event.recipientAccountIds.map((recipientAccountId) => ({
+          eventId: event.id,
+          recipientAccountId,
+          status: 'PENDING',
+        })),
+      );
+      if (deliveries.length > 0) {
+        await tx.securityIncidentSlaDelivery.createMany({
+          data: deliveries,
+          skipDuplicates: true,
+        });
+      }
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId,
         actorType: 'HUMAN',
