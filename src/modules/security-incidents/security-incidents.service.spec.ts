@@ -195,6 +195,26 @@ describe('SecurityIncidentsService', () => {
     );
   });
 
+  it('freezes reviewer assignment after the post-incident review is completed', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: 'sec-id',
+      reviewerAccountId: 'old-ci-id',
+      status: SecurityIncidentStatus.RESOLVED,
+      correctiveActions: [],
+      postIncidentReview: { id: 'review-id' },
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ id: 'new-ci-id', status: 'ACTIVE', roles: [{ role: { code: 'CI' } }] });
+
+    await expect(service.assignReviewer(
+      'incident-id', { reviewerAccountId: 'new-ci-id' }, 'dg-id', ['DG'],
+      ['admin.security.incidents.assign_reviewer'],
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+  });
+
   it('rejects a reviewer who does not hold the active CI role', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       reporterAccountId: 'reporter-id', assignedToAccountId: 'sec-id',
