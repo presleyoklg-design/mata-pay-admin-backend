@@ -688,4 +688,44 @@ describe('SecurityIncidentsService', () => {
     );
   });
 
+  it('reclaims an expired worker lease and increments the attempt count', async () => {
+    const expiredAt = new Date(Date.now() - 11 * 60_000);
+    prisma.securityIncidentSlaDelivery.findMany.mockResolvedValue([{
+      id: 'delivery-id', eventId: 'event-id', recipientAccountId: 'sec-id',
+      attempts: 1, status: 'PROCESSING', processingStartedAt: expiredAt,
+    }]);
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.claimSlaDeliveries('worker-id')).resolves.toMatchObject({
+      claimed: 1,
+      deliveries: [expect.objectContaining({ id: 'delivery-id', attempt: 2 })],
+    });
+    expect(prisma.securityIncidentSlaDelivery.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'delivery-id', status: 'PROCESSING', attempts: 1, processingStartedAt: expiredAt,
+        }),
+        data: expect.objectContaining({ status: 'PROCESSING', attempts: { increment: 1 } }),
+      }),
+    );
+  });
+
+  it('marks an expired delivery DEAD when its five attempts are exhausted', async () => {
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 1 });
+    prisma.securityIncidentSlaDelivery.findMany.mockResolvedValue([]);
+
+    await expect(service.claimSlaDeliveries('worker-id')).resolves.toMatchObject({
+      claimed: 0, deliveries: [],
+    });
+    expect(prisma.securityIncidentSlaDelivery.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'PROCESSING', attempts: { gte: 5 } }),
+        data: expect.objectContaining({ status: 'DEAD', processingStartedAt: null }),
+      }),
+    );
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma, expect.objectContaining({ action: 'SECURITY_INCIDENT_SLA_DELIVERIES_ABANDONED' }),
+    );
+  });
+
 });
