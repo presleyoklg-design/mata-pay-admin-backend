@@ -165,6 +165,62 @@ export class SecurityIncidentsService {
   }
 
 
+  async assign(
+    id: string,
+    assignedToAccountId: string,
+    actorAccountId: string,
+    permissions: readonly string[],
+  ) {
+    if (!permissions.includes('admin.security.incidents.assign')) {
+      throw new ForbiddenException('La permission distincte d’affectation des incidents est requise.');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const [incident, actor, assignee] = await Promise.all([
+        tx.securityIncident.findUnique({
+          where: { id },
+          select: { reporterAccountId: true, assignedToAccountId: true, status: true },
+        }),
+        tx.adminAccount.findUnique({ where: { id: actorAccountId }, select: { status: true } }),
+        tx.adminAccount.findUnique({ where: { id: assignedToAccountId }, select: { status: true } }),
+      ]);
+      if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (!actor || actor.status !== 'ACTIVE') {
+        throw new ForbiddenException('Seul un administrateur actif peut affecter un incident.');
+      }
+      if (!assignee || assignee.status !== 'ACTIVE') {
+        throw new BadRequestException('Le responsable désigné doit être un administrateur actif.');
+      }
+      if (assignedToAccountId === incident.reporterAccountId) {
+        throw new BadRequestException('Le déclarant ne peut pas être désigné comme responsable du même incident.');
+      }
+      if (incident.status === SecurityIncidentStatus.CLOSED) {
+        throw new BadRequestException('Un incident clôturé ne peut pas être réaffecté.');
+      }
+      const changed = await tx.securityIncident.updateMany({
+        where: { id, assignedToAccountId: incident.assignedToAccountId },
+        data: { assignedToAccountId },
+      });
+      if (changed.count !== 1) {
+        throw new BadRequestException('L’affectation a été modifiée simultanément. Rechargez le dossier.');
+      }
+      const updated = await tx.securityIncident.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, reference: true, assignedToAccountId: true, status: true, updatedAt: true },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId,
+        actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_ASSIGNED',
+        targetAccountId: id,
+        scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(),
+        reason: 'Affectation ou réaffectation du dossier à un administrateur actif.',
+        outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   async updateStatus(
     id: string,
     dto: UpdateSecurityIncidentStatusDto,
