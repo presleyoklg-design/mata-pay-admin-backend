@@ -360,6 +360,9 @@ export class SecurityIncidentsService {
       const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
       if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
       await this.assertIncidentAssignment(tx, incidentId, reviewerAccountId);
+      if (current.ownerAccountId === reviewerAccountId) {
+        throw new ForbiddenException('Le responsable de l’action corrective ne peut pas vérifier sa propre action.');
+      }
       if (current.status !== CorrectiveActionStatus.AWAITING_VERIFICATION) {
         throw new BadRequestException('Cette action ne nécessite pas actuellement de vérification.');
       }
