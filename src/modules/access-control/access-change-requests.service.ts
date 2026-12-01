@@ -19,6 +19,7 @@ import { CreateAccessChangeRequestDto } from './create-access-change-request.dto
 import { AssignmentWorkflow } from './assignment-workflow';
 
 const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const APPROVAL_PERMISSION = 'admin.access.requests.approve';
 
 const REQUIRED_PERMISSION: Record<AccessChangeKind, string> = {
   ROLE_ASSIGN: 'admin.roles.assign',
@@ -36,14 +37,19 @@ export class AccessChangeRequestsService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(actorAccountId: string, status?: AccessChangeRequestStatus) {
+  async list(actor: AdminAuthenticatedPrincipal, status?: AccessChangeRequestStatus) {
+    const canReviewQueue = actor.permissions.includes(APPROVAL_PERMISSION);
     return this.prisma.accessChangeRequest.findMany({
       where: {
         ...(status ? { status } : {}),
-        OR: [
-          { requestedByAccountId: actorAccountId },
-          { targetAccountId: actorAccountId },
-        ],
+        ...(!canReviewQueue
+          ? {
+              OR: [
+                { requestedByAccountId: actor.accountId },
+                { targetAccountId: actor.accountId },
+              ],
+            }
+          : {}),
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -163,9 +169,8 @@ export class AccessChangeRequestsService {
     });
     if (!request) throw new NotFoundException('Demande de modification introuvable.');
 
-    const required = REQUIRED_PERMISSION[request.kind];
-    if (!actor.permissions.includes(required)) {
-      throw new ForbiddenException('Vous ne détenez pas la permission nécessaire pour approuver cette demande.');
+    if (actor.status !== 'ACTIVE' || !actor.permissions.includes(APPROVAL_PERMISSION)) {
+      throw new ForbiddenException('Un compte actif disposant de la permission indépendante d’approbation est requis.');
     }
 
     if (request.kind === AccessChangeKind.PERMISSION_ASSIGN || request.kind === AccessChangeKind.PERMISSION_REVOKE) {
@@ -329,8 +334,8 @@ export class AccessChangeRequestsService {
   async reject(id: string, reason: string, actor: AdminAuthenticatedPrincipal) {
     const request = await this.prisma.accessChangeRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException('Demande de modification introuvable.');
-    if (!actor.permissions.includes(REQUIRED_PERMISSION[request.kind])) {
-      throw new ForbiddenException('Permission métier insuffisante pour refuser cette demande.');
+    if (actor.status !== 'ACTIVE' || !actor.permissions.includes(APPROVAL_PERMISSION)) {
+      throw new ForbiddenException('Un compte actif disposant de la permission indépendante de décision est requis.');
     }
     if (actor.accountId === request.requestedByAccountId || actor.accountId === request.targetAccountId) {
       throw new ForbiddenException('Le demandeur et le compte cible ne peuvent pas décider de cette demande.');
