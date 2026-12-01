@@ -20,6 +20,7 @@ import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
 import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
 import { VerifyCorrectiveActionDto } from './verify-corrective-action.dto';
 import { UpdateSecurityIncidentStatusDto } from './update-security-incident-status.dto';
+import { RecordSlaDeliveryResultDto } from './record-sla-delivery-result.dto';
 
 const ALLOWED_ACTION_TRANSITIONS: Record<CorrectiveActionStatus, readonly CorrectiveActionStatus[]> = {
   OPEN: ['IN_PROGRESS', 'BLOCKED', 'CANCELLED'],
@@ -154,6 +155,100 @@ export class SecurityIncidentsService {
         recipients: recipientAccountIds.length,
         status: recipientAccountIds.length ? 'PENDING_DISPATCH' : 'PENDING_NO_ACTIVE_SEC_DG_RECIPIENT',
       };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+
+  async claimSlaDeliveries(actorAccountId: string, limit = 50) {
+    const now = new Date();
+    const boundedLimit = Math.max(1, Math.min(limit, 100));
+    return this.prisma.$transaction(async (tx) => {
+      const pending = await tx.securityIncidentSlaDelivery.findMany({
+        where: {
+          status: { in: ['PENDING', 'RETRY'] },
+          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+        },
+        orderBy: [{ createdAt: 'asc' }],
+        take: boundedLimit,
+        select: { id: true, eventId: true, recipientAccountId: true, attempts: true },
+      });
+      const claimed = [];
+      for (const item of pending) {
+        const changed = await tx.securityIncidentSlaDelivery.updateMany({
+          where: { id: item.id, status: item.status ?? 'PENDING', attempts: item.attempts },
+          data: { status: 'PROCESSING', attempts: { increment: 1 }, lastAttemptAt: now },
+        });
+        if (changed.count === 1) claimed.push({ ...item, attempt: item.attempts + 1 });
+      }
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId, actorType: 'SYSTEM', action: 'SECURITY_INCIDENT_SLA_DELIVERIES_CLAIMED',
+        targetAccountId: claimed[0]?.eventId ?? 'SYSTEM', scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(), reason: `${claimed.length} livraison(s) SLA prises en charge par le worker.`,
+        outcome: 'SUCCESS',
+      });
+      return { claimed: claimed.length, deliveries: claimed };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async recordSlaDeliveryResult(
+    deliveryId: string,
+    dto: RecordSlaDeliveryResultDto,
+    actorAccountId: string,
+  ) {
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      const delivery = await tx.securityIncidentSlaDelivery.findUnique({ where: { id: deliveryId } });
+      if (!delivery) throw new NotFoundException('Livraison SLA introuvable.');
+      if (delivery.status !== 'PROCESSING') {
+        throw new BadRequestException('Cette livraison ne se trouve pas dans un état permettant un résultat fournisseur.');
+      }
+      const failed = dto.outcome === 'FAILED';
+      const terminal = failed && delivery.attempts >= 5;
+      const delayMinutes = Math.min(60, 2 ** Math.max(0, delivery.attempts - 1));
+      const updated = await tx.securityIncidentSlaDelivery.update({
+        where: { id: deliveryId },
+        data: {
+          status: failed ? (terminal ? 'DEAD' : 'RETRY') : 'DELIVERED',
+          deliveredAt: failed ? null : now,
+          providerMessageId: dto.providerMessageId ?? null,
+          lastError: failed ? dto.error!.trim().slice(0, 500) : null,
+          nextAttemptAt: failed && !terminal ? new Date(now.getTime() + delayMinutes * 60_000) : null,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId, actorType: 'SYSTEM', action: failed ? 'SECURITY_INCIDENT_SLA_DELIVERY_FAILED' : 'SECURITY_INCIDENT_SLA_DELIVERY_CONFIRMED',
+        targetAccountId: delivery.eventId, scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(), reason: failed
+          ? `Échec fournisseur ; tentative ${delivery.attempts}/5 ; statut ${terminal ? 'DEAD' : 'RETRY'}.`
+          : 'Le fournisseur a confirmé la livraison.',
+        outcome: failed ? 'FAILURE' : 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async acknowledgeSlaDelivery(deliveryId: string, recipientAccountId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const delivery = await tx.securityIncidentSlaDelivery.findUnique({ where: { id: deliveryId } });
+      if (!delivery) throw new NotFoundException('Livraison SLA introuvable.');
+      if (delivery.recipientAccountId !== recipientAccountId) {
+        throw new ForbiddenException('Seul le destinataire de cette notification peut accuser réception.');
+      }
+      if (delivery.status !== 'DELIVERED') {
+        throw new BadRequestException('Seule une notification livrée peut être accusée réception.');
+      }
+      if (delivery.acknowledgedAt) return delivery;
+      const updated = await tx.securityIncidentSlaDelivery.update({
+        where: { id: deliveryId }, data: { acknowledgedAt: new Date() },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: recipientAccountId, actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_SLA_DELIVERY_ACKNOWLEDGED',
+        targetAccountId: delivery.eventId, scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(), reason: 'Accusé de réception confirmé par le destinataire.',
+        outcome: 'SUCCESS',
+      });
+      return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
