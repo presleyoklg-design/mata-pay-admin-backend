@@ -16,6 +16,8 @@
 
 - Les délais S1 (2 jours ouvrés) et S2 (8 heures ouvrées) ne sont pas convertis en échéances calendaires tant que le calendrier institutionnel, les horaires de service et les jours fériés ne sont pas définis. Le backend ne fabrique donc pas de date d'échéance trompeuse. S3 est fixé à une heure et S4 est immédiat.
 - Les routes de consultation et de gestion exigent des permissions serveur. Aucun droit n'est attribué automatiquement aux profils.
+- Les changements de statut et les actions correctives vérifient également que l'acteur est le déclarant ou le responsable assigné à l'incident. La vérification CI et la revue post-incident exigent aussi que le CI soit assigné au dossier, en plus du contrôle de rôle et de permission.
+- Le modèle prévoit un responsable assigné, mais l'endpoint dédié d'affectation sécurisée reste à construire. En attendant, aucune permission de gestion ne doit être attribuée largement.
 - La lecture est filtrée par déclarant ou responsable assigné. En revanche, le périmètre des opérations de gestion (changement de statut et actions correctives) doit encore être aligné sur l'affectation et les missions autorisées ; la seule permission de gestion ne doit pas être accordée avant cette évolution.
 - Les opérations de signalement, changement de statut et actions correctives utilisent la journalisation d'audit transactionnelle. Les tests d'intégration PostgreSQL restent nécessaires pour confirmer les rollbacks réels.
 - Les alertes SLA, les escalades automatiques, les preuves de clôture vérifiables et la validation indépendante de la réalisation des actions correctives restent à compléter.
@@ -26,7 +28,7 @@
 - `POST /api/v1/admin/security/incidents` — signalement par tout administrateur authentifié.
 - `GET /api/v1/admin/security/incidents` — consultation avec permission `admin.security.incidents.read`, limitée aux incidents signalés par le compte ou qui lui sont attribués ; `admin.security.incidents.read_all` est une permission transversale distincte, non attribuée.
 - `GET /api/v1/admin/security/incidents/:id` — détail avec la même permission.
-- `PATCH /api/v1/admin/security/incidents/:id/status` — évolution avec permission `admin.security.incidents.manage`.
+- `PATCH /api/v1/admin/security/incidents/:id/status` — évolution avec permission `admin.security.incidents.manage` et contrôle déclarant/responsable assigné.
 - `POST /api/v1/admin/security/incidents/:id/actions` et `PATCH /api/v1/admin/security/incidents/:id/actions/:actionId` — gestion des actions correctives avec permission `admin.security.incidents.manage`.
 - `POST /api/v1/admin/security/incidents/:id/actions/:actionId/verify` — vérification indépendante par CI avec permission `admin.security.incidents.verify_actions`.
 - `POST /api/v1/admin/security/incidents/:id/review` — revue post-incident après résolution, réservée au rôle CI et à la permission `admin.security.incidents.review`.
