@@ -190,3 +190,10 @@ Le traitement des livraisons SLA dispose désormais d'un lease de traitement de 
 La durée de dix minutes est un paramètre technique provisoire, à ajuster après mesure des délais réels du transporteur. Le traitement reste une file interne : aucun fournisseur SMS/e-mail/push, ordonnanceur ni worker permanent n'est encore raccordé. L'escalade séquentielle SEC puis DG reste non activée : le délai d'accusé de réception et les règles d'escalade doivent être validés par la gouvernance avant de notifier le DG après le SEC.
 
 Les tests unitaires de récupération et d'épuisement des tentatives ont été ajoutés, mais n'ont pas été exécutés ici. La migration PostgreSQL, le build NestJS et la CI restent à vérifier dans GitHub Actions.
+
+
+## 12. Contrôle de confirmation fournisseur (2026-12-02)
+
+La confirmation d'une livraison SLA exige désormais un identifiant de message fourni par le transporteur. Le service rejette une confirmation sans identifiant et applique une mise à jour conditionnelle sur l'état PROCESSING et le nombre de tentatives, afin qu'un résultat tardif ou concurrent ne puisse pas écraser un état déjà modifié. Les tests unitaires correspondants ont été ajoutés.
+
+Cette exigence améliore la traçabilité mais ne prouve pas, à elle seule, l'authenticité du fournisseur : le canal de retour devra être authentifié (signature/HMAC ou mécanisme équivalent documenté par le prestataire) avant toute mise en production. Les routes actuelles restent des routes internes protégées par session administrateur et permission critique ; elles ne constituent pas une API de webhook fournisseur.
