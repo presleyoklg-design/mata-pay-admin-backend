@@ -251,6 +251,9 @@ export class SecurityIncidentsService {
         throw new BadRequestException('Cette livraison ne se trouve pas dans un état permettant un résultat fournisseur.');
       }
       const failed = dto.outcome === 'FAILED';
+      if (!failed) {
+        throw new BadRequestException('La confirmation DELIVERED est désactivée tant qu’un fournisseur réel et son mécanisme de vérification cryptographique ne sont pas configurés. Un identifiant de message seul ne constitue pas une preuve de livraison.');
+      }
       const terminal = failed && delivery.attempts >= 5;
       const delayMinutes = Math.min(60, 2 ** Math.max(0, delivery.attempts - 1));
       if (!failed && !dto.providerMessageId?.trim()) {
