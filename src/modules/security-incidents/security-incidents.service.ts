@@ -161,29 +161,77 @@ export class SecurityIncidentsService {
 
   async claimSlaDeliveries(actorAccountId: string, limit = 50) {
     const now = new Date();
+    // A worker lease expires after ten minutes; expired work can be safely reclaimed.
+    const leaseExpiredAt = new Date(now.getTime() - 10 * 60_000);
     const boundedLimit = Math.max(1, Math.min(limit, 100));
     return this.prisma.$transaction(async (tx) => {
+      const exhausted = await tx.securityIncidentSlaDelivery.updateMany({
+        where: {
+          status: 'PROCESSING',
+          attempts: { gte: 5 },
+          processingStartedAt: { lte: leaseExpiredAt },
+        },
+        data: {
+          status: 'DEAD',
+          processingStartedAt: null,
+          nextAttemptAt: null,
+          lastError: 'Lease du worker expiré après la cinquième tentative.',
+        },
+      });
+      if (exhausted.count > 0) {
+        await this.audit.recordWithinTransaction(tx, {
+          actorAccountId, actorType: 'HUMAN',
+          action: 'SECURITY_INCIDENT_SLA_DELIVERIES_ABANDONED',
+          targetAccountId: 'SYSTEM', scope: 'SECURITY_INCIDENT',
+          requestId: randomUUID(),
+          reason: `${exhausted.count} livraison(s) passées en DEAD après expiration du lease et épuisement des tentatives.`,
+          outcome: 'FAILED',
+        });
+      }
       const pending = await tx.securityIncidentSlaDelivery.findMany({
         where: {
-          status: { in: ['PENDING', 'RETRY'] },
-          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+          OR: [
+            {
+              status: { in: ['PENDING', 'RETRY'] },
+              AND: [{ OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] }],
+            },
+            {
+              status: 'PROCESSING',
+              attempts: { lt: 5 },
+              processingStartedAt: { lte: leaseExpiredAt },
+            },
+          ],
         },
         orderBy: [{ createdAt: 'asc' }],
         take: boundedLimit,
-        select: { id: true, eventId: true, recipientAccountId: true, attempts: true, status: true },
+        select: {
+          id: true, eventId: true, recipientAccountId: true, attempts: true,
+          status: true, processingStartedAt: true,
+        },
       });
       const claimed = [];
       for (const item of pending) {
         const changed = await tx.securityIncidentSlaDelivery.updateMany({
-          where: { id: item.id, status: item.status, attempts: item.attempts },
-          data: { status: 'PROCESSING', attempts: { increment: 1 }, lastAttemptAt: now },
+          where: {
+            id: item.id,
+            status: item.status,
+            attempts: item.attempts,
+            processingStartedAt: item.processingStartedAt,
+          },
+          data: {
+            status: 'PROCESSING',
+            attempts: { increment: 1 },
+            lastAttemptAt: now,
+            processingStartedAt: now,
+          },
         });
         if (changed.count === 1) claimed.push({ ...item, attempt: item.attempts + 1 });
       }
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId, actorType: 'HUMAN', action: 'SECURITY_INCIDENT_SLA_DELIVERIES_CLAIMED',
         targetAccountId: claimed[0]?.eventId ?? 'SYSTEM', scope: 'SECURITY_INCIDENT',
-        requestId: randomUUID(), reason: `${claimed.length} livraison(s) SLA prises en charge par le worker.`,
+        requestId: randomUUID(),
+        reason: `${claimed.length} livraison(s) SLA prises en charge ou récupérées après expiration du lease.`,
         outcome: 'SUCCESS',
       });
       return { claimed: claimed.length, deliveries: claimed };
@@ -210,6 +258,7 @@ export class SecurityIncidentsService {
         data: {
           status: failed ? (terminal ? 'DEAD' : 'RETRY') : 'DELIVERED',
           deliveredAt: failed ? null : now,
+          processingStartedAt: null,
           providerMessageId: dto.providerMessageId ?? null,
           lastError: failed ? dto.error!.trim().slice(0, 500) : null,
           nextAttemptAt: failed && !terminal ? new Date(now.getTime() + delayMinutes * 60_000) : null,
