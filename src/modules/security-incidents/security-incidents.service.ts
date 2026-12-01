@@ -123,6 +123,7 @@ export class SecurityIncidentsService {
         ...(!canReadAll ? { OR: [
           { reporterAccountId: actorAccountId },
           { assignedToAccountId: actorAccountId },
+          { reviewerAccountId: actorAccountId },
         ] } : {}),
       },
       orderBy: [{ createdAt: 'desc' }],
@@ -136,6 +137,7 @@ export class SecurityIncidentsService {
         summary: true,
         reporterAccountId: true,
         assignedToAccountId: true,
+        reviewerAccountId: true,
         firstResponseDueAt: true,
         firstRespondedAt: true,
         resolvedAt: true,
