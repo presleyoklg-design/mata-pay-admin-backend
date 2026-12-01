@@ -1,0 +1,87 @@
+# MATA-PAY ADMIN — audit technique initial
+
+**Date :** 1 décembre 2026  
+**Branche examinée :** `refonte-professionnelle`  
+**Périmètre :** backend NestJS, Prisma/PostgreSQL, authentification, contrôle d'accès, audit, incidents de sécurité, CI et prototype HTML.  
+**Statut :** audit statique du code source GitHub. Les tests n'ont pas été exécutés dans un environnement local et aucune base de données de production n'a été contactée.
+
+## Synthèse
+
+Le dépôt contient déjà un socle technique significatif : sessions persistées, vérification serveur des comptes actifs, mots de passe dérivés avec scrypt, TOTP, codes de récupération à usage unique, permissions évaluées côté serveur, demandes de changement de droits, cycle de vie des comptes, journal d'audit chaîné et gestion des incidents.
+
+Le projet n'est toutefois **pas prêt pour une utilisation réelle**. Les points bloquants ci-dessous doivent être corrigés et validés avant toute mise en service.
+
+## Constats prioritaires
+
+### P0 — Cohérence entre mutations métier et audit des incidents
+
+Dans `src/modules/security-incidents/security-incidents.service.ts`, plusieurs opérations écrivent d'abord la donnée métier puis appellent `audit.record()` séparément : signalement, changement de statut, création/modification/vérification d'action corrective et création de revue post-incident.
+
+**Risque :** si l'écriture d'audit échoue après l'écriture métier, l'opération peut rester enregistrée sans événement d'audit correspondant. Certaines transitions sont également vérifiées avant l'écriture, sans verrouillage transactionnel empêchant deux décisions concurrentes.
+
+**Correction requise :** réaliser chaque mutation et son événement d'audit dans une même transaction PostgreSQL, avec relecture/contrôle d'état dans la transaction et traitement explicite des conflits concurrents.
+
+### P0 — Initialisation du premier administrateur privilégié
+
+Le provisionnement documenté crée un compte `PENDING`, sans rôle ni permission. Le cycle de vie exige une permission d'approbation portée par un compte actif. La procédure indépendante permettant d'activer le premier compte Super Administrateur n'est pas encore formalisée.
+
+**Risque :** blocage du démarrage administratif ou tentation de contourner les contrôles.
+
+**Correction requise :** concevoir une procédure de bootstrap initiale hors route publique, à exécution contrôlée, avec preuve d'approbation, audit, secrets protégés et protection contre la réexécution. Ne pas attribuer automatiquement le rôle SA.
+
+### P0 — Matrice des permissions non approuvée
+
+`docs/access-control-permission-matrix.md` indique explicitement que la matrice est une proposition non activée. Le seed synchronise les rôles et le catalogue de permissions, mais ne crée volontairement aucune attribution dans `role_permissions`.
+
+**Risque :** les parcours protégés restent indisponibles tant que les droits ne sont pas arbitrés ; activer une matrice non approuvée créerait des privilèges injustifiés.
+
+**Correction requise :** finaliser la matrice de gouvernance et les périmètres organisationnels, faire valider chaque attribution, puis appliquer les droits via un workflow audité. Aucun privilège ne doit être inventé par le code.
+
+### P1 — Contrôles CI insuffisamment bloquants
+
+Dans `.github/workflows/ci.yml`, les commandes `npm audit` sont lancées avec `|| true` : les vulnérabilités sont rapportées mais ne font pas échouer le workflow. L'installation utilise `npm install` plutôt que `npm ci`. Le workflow exécute validation Prisma, migrations, seed, compilation et tests unitaires, mais ne lance pas le script de tests e2e.
+
+**Correction requise :** installation reproductible avec `npm ci`, politique explicite de seuils de vulnérabilité, et tests d'intégration/e2e sur PostgreSQL. Les exceptions temporaires doivent être documentées et limitées dans le temps.
+
+### P1 — SLA S1/S2 non calculés
+
+Le service des incidents laisse `firstResponseDueAt` à `null` pour S1 et S2, en attendant la définition du calendrier ouvré et des jours fériés.
+
+**Correction requise :** définir le calendrier opérationnel applicable, le fuseau horaire, les jours ouvrés et les jours fériés, puis calculer et tester les délais convenus. Ne pas convertir arbitrairement des heures ouvrées en heures calendaires.
+
+### P1 — Périmètres d'accès aux incidents à formaliser
+
+Les routes de liste et de consultation des incidents reposent sur des permissions globales. Le modèle doit encore démontrer l'application des périmètres organisationnels et des besoins d'accès par mission pour les profils concernés.
+
+**Correction requise :** définir les portées par service/mission, appliquer les filtres côté serveur et tester les refus d'accès inter-périmètres. Le contrôle CI doit rester indépendant et en lecture seule pour les fonctions de vérification.
+
+### P1 — Frontière interface/API et déploiement
+
+Le prototype HTML est explicitement une démonstration locale et n'est pas relié aux endpoints backend. Les données locales, les acteurs simulés et les journaux du navigateur ne constituent pas une source de vérité. Le déploiement de démonstration ne doit pas être présenté comme la publication du backend.
+
+**Correction requise :** définir l'origine API, HTTPS, CORS à liste blanche, gestion sûre des sessions côté interface, contrats d'API, états d'erreur et tests sur navigateur mobile. Remplacer les données locales progressivement, module par module.
+
+## Points déjà présents à conserver
+
+- Garde global d'authentification avec refus par défaut.
+- Vérification des sessions en base et du statut actif du compte.
+- Hash des mots de passe avec scrypt et des jetons de session avant stockage.
+- TOTP avec secret chiffré, prévention de réutilisation du pas TOTP et codes de récupération à usage unique.
+- Permissions chargées côté serveur, sans confiance accordée aux données du navigateur.
+- Séparation demandeur / approbateur / cible dans les workflows administratifs.
+- Écritures transactionnelles et audit atomique déjà employés dans plusieurs workflows d'accès et de cycle de vie.
+- Mode financier du prototype explicitement limité à la simulation.
+
+## Ordre de correction proposé
+
+1. Rendre atomiques les mutations du module incidents et leurs événements d'audit.
+2. Formaliser et tester le bootstrap contrôlé du premier administrateur.
+3. Finaliser la matrice de permissions et les périmètres avant toute attribution.
+4. Renforcer CI, tests PostgreSQL, tests e2e et politique de dépendances.
+5. Finaliser les SLA et les accès au centre de sécurité.
+6. Définir le contrat API et raccorder progressivement le prototype.
+7. Effectuer une recette fonctionnelle, mobile, sécurité et exploitation avant toute mise en service.
+
+## Limites de cet audit
+
+Cet audit est statique et fondé sur les fichiers consultés dans la branche indiquée. Il ne prouve ni le résultat des tests CI récents, ni la sécurité d'un environnement déployé, ni le bon fonctionnement de l'interface sur appareil. Aucun secret, compte réel ou mouvement financier n'a été utilisé.
