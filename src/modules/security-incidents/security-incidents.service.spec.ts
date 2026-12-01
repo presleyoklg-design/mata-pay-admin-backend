@@ -16,6 +16,9 @@ describe('SecurityIncidentsService', () => {
     securityIncidentReview: {
       create: jest.fn(),
     },
+    securityIncidentSlaEvent: {
+      createMany: jest.fn(),
+    },
     securityCorrectiveAction: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -25,6 +28,7 @@ describe('SecurityIncidentsService', () => {
     },
     adminAccount: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     $transaction: jest.fn(),
   };
@@ -37,6 +41,55 @@ describe('SecurityIncidentsService', () => {
     audit.record.mockResolvedValue({});
     audit.recordWithinTransaction.mockResolvedValue({});
     prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
+  });
+
+  it('queues overdue S3/S4 SLA events once for active SEC/DG recipients', async () => {
+    prisma.securityIncident.findMany.mockResolvedValue([
+      {
+        id: 'incident-s3',
+        reference: 'MP-SEC-S3',
+        severity: SecurityIncidentSeverity.S3,
+        firstResponseDueAt: new Date(Date.now() - 60_000),
+      },
+      {
+        id: 'incident-s4',
+        reference: 'MP-SEC-S4',
+        severity: SecurityIncidentSeverity.S4,
+        firstResponseDueAt: new Date(Date.now() - 60_000),
+      },
+    ]);
+    prisma.adminAccount.findMany.mockResolvedValue([{ id: 'sec-id' }, { id: 'dg-id' }]);
+    prisma.securityIncidentSlaEvent.createMany.mockResolvedValue({ count: 2 });
+
+    await expect(service.queueOverdueSlaEvents('operator-id')).resolves.toMatchObject({
+      examined: 2,
+      queued: 2,
+      recipients: 2,
+      status: 'PENDING_DISPATCH',
+    });
+
+    expect(prisma.securityIncidentSlaEvent.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skipDuplicates: true,
+        data: expect.arrayContaining([
+          expect.objectContaining({
+            incidentId: 'incident-s3',
+            eventKey: 'FIRST_RESPONSE_OVERDUE:incident-s3',
+            eventType: 'S3_ONE_HOUR_RESPONSE_OVERDUE',
+            recipientAccountIds: ['sec-id', 'dg-id'],
+          }),
+          expect.objectContaining({
+            incidentId: 'incident-s4',
+            eventKey: 'FIRST_RESPONSE_OVERDUE:incident-s4',
+            eventType: 'S4_IMMEDIATE_RESPONSE_OVERDUE',
+          }),
+        ]),
+      }),
+    );
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_SLA_EVENTS_QUEUED' }),
+    );
   });
 
   it('allows an authenticated administrator to report an incident', async () => {
