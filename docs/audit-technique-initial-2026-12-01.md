@@ -115,3 +115,20 @@ Les transitions de statut utilisent également des mises à jour conditionnelles
 2. Corriger et tester le processus de premier provisionnement du Super Admin.
 3. Finaliser la matrice des permissions et les périmètres d’accès aux incidents.
 4. Renforcer la CI et exécuter les tests d’intégration sur PostgreSQL.
+
+
+### Tests unitaires ajoutés
+
+Le fichier `src/modules/security-incidents/security-incidents.service.spec.ts` couvre maintenant :
+- l'utilisation du client de transaction commun pour la création et l'audit ;
+- le refus de succès si l'enregistrement d'audit échoue ;
+- la mise à jour conditionnelle d'un statut ;
+- le refus d'une transition lorsque l'état a été modifié concurremment.
+
+Ces tests sont des tests unitaires avec doubles/mocks Prisma. Ils ne remplacent pas encore les tests d'intégration PostgreSQL capables de vérifier réellement le rollback de la transaction.
+
+### Premier Super Admin — décision de sécurité
+
+Le script actuel `scripts/provision-admin.ts` crée uniquement un compte `PENDING`, sans rôle ni permission. Le cycle de vie exige une permission d'approbation détenue par un compte actif. La matrice de permissions demeure explicitement non validée et aucun droit n'est attribué par le seed.
+
+Il serait dangereux de résoudre ce blocage en attribuant automatiquement des privilèges étendus au premier compte. La procédure de premier démarrage doit donc rester bloquée jusqu'à validation formelle d'un jeu minimal de permissions de bootstrap, de sa séparation entre opérateur et approbateur, et de son événement d'audit. Aucun privilège SA n'a été ajouté automatiquement.
