@@ -94,9 +94,16 @@ export class SecurityIncidentsService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  async list(status?: SecurityIncidentStatus) {
+  async list(status: SecurityIncidentStatus | undefined, actorAccountId: string, permissions: readonly string[]) {
+    const canReadAll = permissions.includes('admin.security.incidents.read_all');
     return this.prisma.securityIncident.findMany({
-      where: status ? { status } : undefined,
+      where: {
+        ...(status ? { status } : {}),
+        ...(!canReadAll ? { OR: [
+          { reporterAccountId: actorAccountId },
+          { assignedToAccountId: actorAccountId },
+        ] } : {}),
+      },
       orderBy: [{ createdAt: 'desc' }],
       take: 100,
       select: {
@@ -118,9 +125,16 @@ export class SecurityIncidentsService {
     });
   }
 
-  async getById(id: string) {
-    const incident = await this.prisma.securityIncident.findUnique({
-      where: { id },
+  async getById(id: string, actorAccountId: string, permissions: readonly string[]) {
+    const canReadAll = permissions.includes('admin.security.incidents.read_all');
+    const incident = await this.prisma.securityIncident.findFirst({
+      where: {
+        id,
+        ...(!canReadAll ? { OR: [
+          { reporterAccountId: actorAccountId },
+          { assignedToAccountId: actorAccountId },
+        ] } : {}),
+      },
       include: {
         correctiveActions: { orderBy: { createdAt: 'asc' } },
         postIncidentReview: true,
