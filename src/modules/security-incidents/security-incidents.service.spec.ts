@@ -9,6 +9,8 @@ describe('SecurityIncidentsService', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
     },
     securityIncidentReview: {
       create: jest.fn(),
@@ -17,18 +19,23 @@ describe('SecurityIncidentsService', () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
     },
     adminAccount: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
-  const audit = { record: jest.fn() };
+  const audit = { record: jest.fn(), recordWithinTransaction: jest.fn() };
   let service: SecurityIncidentsService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     service = new SecurityIncidentsService(prisma as any, audit as any);
     audit.record.mockResolvedValue({});
+    audit.recordWithinTransaction.mockResolvedValue({});
+    prisma.$transaction.mockImplementation((callback: (tx: any) => unknown) => callback(prisma));
   });
 
   it('allows an authenticated administrator to report an incident', async () => {
@@ -63,7 +70,8 @@ describe('SecurityIncidentsService', () => {
         }),
       }),
     );
-    expect(audit.record).toHaveBeenCalledWith(
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({ action: 'SECURITY_INCIDENT_REPORTED' }),
     );
   });
@@ -84,7 +92,7 @@ describe('SecurityIncidentsService', () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    expect(prisma.securityIncident.update).not.toHaveBeenCalled();
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
   });
 
   it('requires a post-incident review before closing S3 incidents', async () => {
@@ -136,7 +144,8 @@ describe('SecurityIncidentsService', () => {
       ),
     ).resolves.toMatchObject({ id: 'review-id' });
 
-    expect(audit.record).toHaveBeenCalledWith(
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({
         action: 'SECURITY_INCIDENT_POST_REVIEW_CREATED',
         actorAccountId: 'ci-admin-id',
@@ -163,9 +172,7 @@ describe('SecurityIncidentsService', () => {
 
   it('requires evidence before submitting a corrective action for verification', async () => {
     prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
-      id: 'action-id',
-      incidentId: 'incident-id',
-      status: 'IN_PROGRESS',
+      id: 'action-id', incidentId: 'incident-id', status: 'IN_PROGRESS',
     });
 
     await expect(
@@ -177,7 +184,7 @@ describe('SecurityIncidentsService', () => {
       ),
     ).rejects.toThrow('Une référence de preuve est obligatoire');
 
-    expect(prisma.securityCorrectiveAction.update).not.toHaveBeenCalled();
+    expect(prisma.securityCorrectiveAction.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not assign corrective work to an inactive administrator', async () => {
@@ -215,10 +222,9 @@ describe('SecurityIncidentsService', () => {
       status: 'AWAITING_VERIFICATION',
       evidenceRef: 'evidence-2026-001',
     });
-    prisma.securityCorrectiveAction.update.mockResolvedValue({
-      id: 'action-id',
-      status: 'COMPLETED',
-      verifiedByAccountId: 'ci-admin-id',
+    prisma.securityCorrectiveAction.updateMany.mockResolvedValue({ count: 1 });
+    prisma.securityCorrectiveAction.findUniqueOrThrow.mockResolvedValue({
+      id: 'action-id', status: 'COMPLETED', verifiedByAccountId: 'ci-admin-id',
     });
 
     await expect(
@@ -231,8 +237,9 @@ describe('SecurityIncidentsService', () => {
       ),
     ).resolves.toMatchObject({ status: 'COMPLETED' });
 
-    expect(prisma.securityCorrectiveAction.update).toHaveBeenCalledWith(
+    expect(prisma.securityCorrectiveAction.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: expect.objectContaining({ status: 'AWAITING_VERIFICATION' }),
         data: expect.objectContaining({ status: 'COMPLETED', verifiedByAccountId: 'ci-admin-id' }),
       }),
     );
