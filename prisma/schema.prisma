@@ -371,6 +371,7 @@ model SecurityIncidentSlaDelivery {
   attempts           Int                     @default(0)
   nextAttemptAt      DateTime?               @map("next_attempt_at")
   lastAttemptAt      DateTime?               @map("last_attempt_at")
+  processingStartedAt DateTime?              @map("processing_started_at")
   deliveredAt        DateTime?               @map("delivered_at")
   acknowledgedAt     DateTime?               @map("acknowledged_at")
   providerMessageId  String?                 @map("provider_message_id")
