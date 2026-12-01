@@ -152,3 +152,22 @@ Une revue ciblée du service d'habilitations a révélé un défaut d'autorisati
 Les tests n'ont pas été exécutés dans cet environnement. GitHub ne retourne aucun statut de vérification ni exécution de workflow pour le dernier commit consulté ; cela ne signifie pas que les tests ont réussi. Les tests actuels simulent la transaction Prisma : des tests d'intégration PostgreSQL restent nécessaires pour démontrer les rollbacks et les comportements concurrents.
 
 La permission `admin.access.requests.approve` donne actuellement accès à une file globale car les périmètres organisationnels ne sont pas encore modélisés. Elle ne doit être attribuée à aucun rôle avant validation formelle de la gouvernance et définition des périmètres.
+
+
+## 9. Périmètre de lecture des incidents de sécurité (2026-12-01)
+
+La revue a confirmé que les routes de lecture des incidents autorisaient une consultation globale dès lors que la permission générique `admin.security.incidents.read` était présente. Le modèle de données ne contient pas encore de périmètres organisationnels.
+
+### Correction appliquée
+
+- La liste et la consultation par identifiant filtrent désormais les incidents sur le compte déclarant ou le compte responsable assigné.
+- Une permission distincte `admin.security.incidents.read_all` a été ajoutée au catalogue technique. Elle est transversale, critique, soumise à approbation et n'est attribuée à aucun rôle.
+- Le contrôleur transmet au service le principal authentifié issu de la session serveur.
+- Des tests unitaires couvrent le filtrage par déclarant/assigné, la permission transversale distincte et l'absence de divulgation par identifiant hors périmètre.
+- La documentation du module a été mise à jour.
+
+### Limite restante importante
+
+Cette correction protège la lecture, mais ne constitue pas encore un système complet de périmètres organisationnels. Les opérations de gestion (changement de statut et actions correctives) doivent encore vérifier l'affectation et la mission autorisée, et un workflow d'affectation sécurisé doit être conçu avant d'ouvrir largement les permissions de gestion. La permission transversale de lecture ne doit pas être attribuée avant décision de gouvernance.
+
+Les tests unitaires n'ont pas été exécutés ici. Les tests d'intégration PostgreSQL et la validation CI restent nécessaires.
