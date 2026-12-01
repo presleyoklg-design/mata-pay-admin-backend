@@ -28,7 +28,7 @@ export class AccessChangeRequestsController {
     status: AccessChangeRequestStatus | undefined,
     @Req() request: AdminAuthenticatedRequest,
   ) {
-    return this.requests.list(request.adminPrincipal!.accountId, status);
+    return this.requests.list(request.adminPrincipal!, status);
   }
 
   @Post('roles/assign')
