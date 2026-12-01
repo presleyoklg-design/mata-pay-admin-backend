@@ -112,6 +112,98 @@ describe('SecurityIncidentsService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('records an incident and its audit event through the same transaction client', async () => {
+    const incident = {
+      id: 'incident-id',
+      reference: 'MP-SEC-20261201-ABC123',
+      severity: SecurityIncidentSeverity.S2,
+      status: SecurityIncidentStatus.REPORTED,
+      category: 'ACCESS',
+      summary: 'Access issue',
+      firstResponseDueAt: null,
+      createdAt: new Date(),
+    };
+    prisma.securityIncident.create.mockResolvedValue(incident);
+
+    await expect(service.report({
+      severity: SecurityIncidentSeverity.S2,
+      category: 'ACCESS',
+      summary: 'Access issue',
+      description: 'A documented access issue.',
+    }, 'reporter-id')).resolves.toEqual(incident);
+
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: 'Serializable' }),
+    );
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_REPORTED' }),
+    );
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('does not return a successful report when audit recording fails', async () => {
+    prisma.securityIncident.create.mockResolvedValue({ id: 'incident-id' });
+    audit.recordWithinTransaction.mockRejectedValue(new Error('audit unavailable'));
+
+    await expect(service.report({
+      severity: SecurityIncidentSeverity.S2,
+      category: 'ACCESS',
+      summary: 'Access issue',
+      description: 'A documented access issue.',
+    }, 'reporter-id')).rejects.toThrow('audit unavailable');
+  });
+
+  it('uses a conditional status update and audits it in the same transaction', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.REPORTED,
+      severity: SecurityIncidentSeverity.S2,
+      firstRespondedAt: null,
+      postIncidentReview: null,
+    });
+    prisma.securityIncident.updateMany.mockResolvedValue({ count: 1 });
+    prisma.securityIncident.findUniqueOrThrow.mockResolvedValue({
+      id: 'incident-id', status: SecurityIncidentStatus.QUALIFYING,
+    });
+
+    await expect(service.updateStatus(
+      'incident-id',
+      { status: SecurityIncidentStatus.QUALIFYING },
+      'admin-id',
+    )).resolves.toMatchObject({ status: SecurityIncidentStatus.QUALIFYING });
+
+    expect(prisma.securityIncident.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'incident-id', status: SecurityIncidentStatus.REPORTED },
+      }),
+    );
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_STATUS_CHANGED' }),
+    );
+  });
+
+  it('rejects a concurrent status change instead of overwriting it', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      id: 'incident-id',
+      status: SecurityIncidentStatus.REPORTED,
+      severity: SecurityIncidentSeverity.S2,
+      firstRespondedAt: null,
+      postIncidentReview: null,
+    });
+    prisma.securityIncident.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.updateStatus(
+      'incident-id',
+      { status: SecurityIncidentStatus.QUALIFYING },
+      'admin-id',
+    )).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
   it('returns not found for an unknown incident', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue(null);
     await expect(service.getById('missing')).rejects.toBeInstanceOf(
