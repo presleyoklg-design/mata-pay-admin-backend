@@ -132,3 +132,23 @@ Ces tests sont des tests unitaires avec doubles/mocks Prisma. Ils ne remplacent 
 Le script actuel `scripts/provision-admin.ts` crée uniquement un compte `PENDING`, sans rôle ni permission. Le cycle de vie exige une permission d'approbation détenue par un compte actif. La matrice de permissions demeure explicitement non validée et aucun droit n'est attribué par le seed.
 
 Il serait dangereux de résoudre ce blocage en attribuant automatiquement des privilèges étendus au premier compte. La procédure de premier démarrage doit donc rester bloquée jusqu'à validation formelle d'un jeu minimal de permissions de bootstrap, de sa séparation entre opérateur et approbateur, et de son événement d'audit. Aucun privilège SA n'a été ajouté automatiquement.
+
+
+## 8. Contrôle complémentaire — circuit d'approbation des habilitations (2026-12-01)
+
+Une revue ciblée du service d'habilitations a révélé un défaut d'autorisation : le service réutilisait la permission de dépôt d'une demande (`admin.roles.assign`, `admin.roles.revoke`, `admin.permissions.assign` ou `admin.permissions.revoke`) pour autoriser également sa décision. Le contrôleur exigeait déjà `admin.access.requests.approve`, mais la règle métier du service n'était pas alignée sur cette séparation.
+
+### Corrections apportées sur `refonte-professionnelle`
+
+- Le service exige maintenant un compte actif et la permission indépendante `admin.access.requests.approve` pour approuver ou refuser une demande.
+- Un membre du rôle concerné ne peut ni approuver ni refuser une modification des permissions de ce rôle.
+- La file globale des demandes est réservée aux comptes possédant la permission d'approbation ; les autres ne voient que les demandes les concernant comme demandeur ou compte cible.
+- Le contrôleur transmet désormais le principal authentifié complet au service de liste.
+- Les tests unitaires couvrent la séparation demandeur/décideur, la visibilité de la file et l'indépendance du contrôle sur les permissions.
+- La documentation opérationnelle a été alignée sur ces règles.
+
+### Vérification et limites
+
+Les tests n'ont pas été exécutés dans cet environnement. GitHub ne retourne aucun statut de vérification ni exécution de workflow pour le dernier commit consulté ; cela ne signifie pas que les tests ont réussi. Les tests actuels simulent la transaction Prisma : des tests d'intégration PostgreSQL restent nécessaires pour démontrer les rollbacks et les comportements concurrents.
+
+La permission `admin.access.requests.approve` donne actuellement accès à une file globale car les périmètres organisationnels ne sont pas encore modélisés. Elle ne doit être attribuée à aucun rôle avant validation formelle de la gouvernance et définition des périmètres.
