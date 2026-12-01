@@ -465,6 +465,27 @@ describe('SecurityIncidentsService', () => {
     expect(prisma.securityCorrectiveAction.create).not.toHaveBeenCalled();
   });
 
+  it('prevents a corrective action owner from verifying their own work', async () => {
+    prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
+      id: 'action-id',
+      incidentId: 'incident-id',
+      ownerAccountId: 'ci-admin-id',
+      status: 'AWAITING_VERIFICATION',
+      evidenceRef: 'evidence-2026-001',
+    });
+
+    await expect(service.verifyCorrectiveAction(
+      'incident-id',
+      'action-id',
+      { approved: true, note: 'Evidence checked.' },
+      'ci-admin-id',
+      ['CI'],
+    )).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.securityCorrectiveAction.updateMany).not.toHaveBeenCalled();
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
   it('requires CI verification before marking a corrective action completed', async () => {
     prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
       id: 'action-id',
