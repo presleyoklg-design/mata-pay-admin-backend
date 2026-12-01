@@ -29,6 +29,7 @@
 ## Endpoints
 
 - `POST /api/v1/admin/security/incidents` — signalement par tout administrateur authentifié.
+- `POST /api/v1/admin/security/incidents/sla/process-overdue` — détection et mise en file des événements de dépassement S3/S4, avec permission critique `admin.security.incidents.sla.process` (non attribuée ; aucun envoi externe).
 - `GET /api/v1/admin/security/incidents` — consultation avec permission `admin.security.incidents.read`, limitée aux incidents signalés par le compte, attribués pour traitement ou désignés pour revue CI ; `admin.security.incidents.read_all` est une permission transversale distincte, non attribuée.
 - `GET /api/v1/admin/security/incidents/:id` — détail avec la même permission.
 - `PATCH /api/v1/admin/security/incidents/:id/assignment` — affectation/réaffectation avec permission critique `admin.security.incidents.assign` (non attribuée à ce stade).
