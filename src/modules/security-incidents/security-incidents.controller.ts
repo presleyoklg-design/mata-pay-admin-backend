@@ -20,6 +20,7 @@ import { CreateSecurityIncidentReviewDto } from './create-security-incident-revi
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
 import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
 import { VerifyCorrectiveActionDto } from './verify-corrective-action.dto';
+import { RecordSlaDeliveryResultDto } from './record-sla-delivery-result.dto';
 import { SecurityIncidentsService } from './security-incidents.service';
 
 @Controller('admin/security/incidents')
@@ -32,6 +33,36 @@ export class SecurityIncidentsController {
   @RequireAdminPermissions('admin.security.incidents.sla.process')
   processOverdueSla(@Req() request: AdminAuthenticatedRequest) {
     return this.incidents.queueOverdueSlaEvents(request.adminPrincipal!.accountId);
+  }
+
+
+  @Post('sla/deliveries/claim')
+  @RequireAdminPermissions('admin.security.incidents.sla.dispatch')
+  claimSlaDeliveries(@Req() request: AdminAuthenticatedRequest) {
+    return this.incidents.claimSlaDeliveries(request.adminPrincipal!.accountId);
+  }
+
+  @Post('sla/deliveries/:deliveryId/result')
+  @RequireAdminPermissions('admin.security.incidents.sla.dispatch')
+  recordSlaDeliveryResult(
+    @Param('deliveryId') deliveryId: string,
+    @Body() dto: RecordSlaDeliveryResultDto,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.recordSlaDeliveryResult(
+      deliveryId, dto, request.adminPrincipal!.accountId,
+    );
+  }
+
+  @Post('sla/deliveries/:deliveryId/acknowledge')
+  @RequireAdminPermissions('admin.security.incidents.sla.acknowledge')
+  acknowledgeSlaDelivery(
+    @Param('deliveryId') deliveryId: string,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.incidents.acknowledgeSlaDelivery(
+      deliveryId, request.adminPrincipal!.accountId,
+    );
   }
 
   @Post()
