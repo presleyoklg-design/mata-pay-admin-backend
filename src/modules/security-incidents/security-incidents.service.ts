@@ -83,6 +83,62 @@ export class SecurityIncidentsService {
     }
   }
 
+  async queueOverdueSlaEvents(actorAccountId: string) {
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      const overdue = await tx.securityIncident.findMany({
+        where: {
+          firstResponseDueAt: { not: null, lte: now },
+          firstRespondedAt: null,
+          status: { notIn: [SecurityIncidentStatus.RESOLVED, SecurityIncidentStatus.CLOSED] },
+          severity: { in: [SecurityIncidentSeverity.S3, SecurityIncidentSeverity.S4] },
+        },
+        select: { id: true, reference: true, severity: true, firstResponseDueAt: true },
+        take: 500,
+        orderBy: { firstResponseDueAt: 'asc' },
+      });
+      if (overdue.length === 0) {
+        return { examined: 0, queued: 0, recipients: 0, status: 'NO_OVERDUE_INCIDENTS' };
+      }
+      const recipients = await tx.adminAccount.findMany({
+        where: {
+          status: 'ACTIVE',
+          roles: { some: { role: { code: { in: ['SEC', 'DG'] } } } },
+        },
+        select: { id: true },
+      });
+      const recipientAccountIds = recipients.map((account) => account.id);
+      const created = await tx.securityIncidentSlaEvent.createMany({
+        data: overdue.map((incident) => ({
+          incidentId: incident.id,
+          eventKey: `FIRST_RESPONSE_OVERDUE:${incident.id}`,
+          eventType: incident.severity === SecurityIncidentSeverity.S4
+            ? 'S4_IMMEDIATE_RESPONSE_OVERDUE'
+            : 'S3_ONE_HOUR_RESPONSE_OVERDUE',
+          recipientAccountIds,
+          status: 'PENDING',
+        })),
+        skipDuplicates: true,
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId,
+        actorType: 'HUMAN',
+        action: 'SECURITY_INCIDENT_SLA_EVENTS_QUEUED',
+        targetAccountId: overdue[0].id,
+        scope: 'SECURITY_INCIDENT',
+        requestId: randomUUID(),
+        reason: `${created.count} événement(s) d'escalade SLA mis en file ; ${recipientAccountIds.length} destinataire(s) SEC/DG actif(s).`,
+        outcome: 'SUCCESS',
+      });
+      return {
+        examined: overdue.length,
+        queued: created.count,
+        recipients: recipientAccountIds.length,
+        status: recipientAccountIds.length ? 'PENDING_DISPATCH' : 'PENDING_NO_ACTIVE_SEC_DG_RECIPIENT',
+      };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   async report(dto: CreateSecurityIncidentDto, reporterAccountId: string) {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
