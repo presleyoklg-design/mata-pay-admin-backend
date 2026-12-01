@@ -47,7 +47,7 @@ Les permissions restent refusées par défaut. Le catalogue décrit les capacit�
 - La création de nouveaux comptes administrateurs et la gestion complète des statuts (suspension/réactivation avec approbations) restent à développer.
 - Les périmètres organisationnels ne sont pas encore modélisés ; les demandes sont limitées à des changements globaux de rôles/permissions. La permission de revue donne donc accès à la file globale, et son attribution doit rester bloquée tant que la gouvernance n'a pas validé les personnes habilitées.
 - L'expiration est contrôlée lors des décisions ; un worker planifié doit encore traiter et journaliser les demandes expirées automatiquement.
-- La journalisation métier n'est pas encore atomique avec la transaction de changement d'habilitation ; une évolution de l'audit/outbox est nécessaire.
+- Les opérations de demande, décision, application et annulation utilisent désormais la journalisation d'audit dans la transaction Prisma. Il reste à confirmer le rollback réel sur PostgreSQL par des tests d'intégration ; les tests unitaires actuels simulent le callback transactionnel.
 - Le système n'est pas prêt pour une exploitation financière réelle.
 
 Toutes les opérations financières de MATA-PAY restent en mode simulation.
