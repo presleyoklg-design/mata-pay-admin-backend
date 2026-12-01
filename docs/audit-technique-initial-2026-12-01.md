@@ -210,3 +210,18 @@ Tant qu'aucun fournisseur n'a été choisi et qu'aucun mécanisme de signature/H
 
 **Conséquence fonctionnelle :** les notifications peuvent être mises en file et réessayées, mais aucune ne peut être marquée comme livrée via cette route tant que l'intégration fournisseur authentifiée n'existe pas. Aucun SMS, e-mail ou push réel n'est actuellement envoyé.
 
+
+
+## 15. Vérification des adresses e-mail administrateur — fondation de données
+
+Décision validée : chaque administrateur renseigne sa propre adresse depuis son profil ; une adresse ne devient utilisable pour les alertes qu'après confirmation d'un code temporaire envoyé par le fournisseur transactionnel. Cette vérification ne confère aucun rôle ni permission supplémentaire.
+
+Fondation ajoutée sur la branche `refonte-professionnelle` :
+- `AdminAccount.email` nullable et unique, avec `emailVerifiedAt` nullable ;
+- table `admin_email_verifications` pour conserver les défis temporaires, l'adresse visée, le hash du code, l'expiration, le nombre d'essais et la date de consommation ;
+- relation restrictive vers le compte administrateur ;
+- variables d'environnement documentées pour Brevo et le secret HMAC des codes.
+
+Migration ajoutée : `prisma/migrations/20261202010000_add_admin_email_verification/migration.sql`.
+
+**État : fondation de données uniquement.** Les routes de demande/confirmation, l'envoi réel via Brevo, les limites anti-abus, la validation cryptographique des webhooks et les tests restent à construire. Aucune notification n'est activée par ces seuls changements. Ne pas appliquer la migration en production avant validation Prisma, revue SQL et sauvegarde de la base.
