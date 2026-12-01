@@ -221,7 +221,7 @@ export class SecurityIncidentsService {
         requestId: randomUUID(), reason: failed
           ? `Échec fournisseur ; tentative ${delivery.attempts}/5 ; statut ${terminal ? 'DEAD' : 'RETRY'}.`
           : 'Le fournisseur a confirmé la livraison.',
-        outcome: failed ? 'FAILURE' : 'SUCCESS',
+        outcome: failed ? 'FAILED' : 'SUCCESS',
       });
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
