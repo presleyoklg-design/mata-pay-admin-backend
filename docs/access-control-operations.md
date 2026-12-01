@@ -23,7 +23,9 @@
 - Le compte connecté et ses permissions proviennent exclusivement de la session vérifiée côté serveur.
 - Le demandeur ne peut pas approuver sa propre demande.
 - Le compte qui reçoit un rôle ne peut pas approuver cette attribution.
-- Un membre du rôle ciblé ne peut pas approuver une modification des permissions de ce rôle.
+- L'approbation et le refus exigent la permission distincte `admin.access.requests.approve` ; les permissions `admin.roles.*` et `admin.permissions.*` servent à déposer les demandes et ne suffisent jamais à les décider.
+- Un membre du rôle ciblé ne peut ni approuver ni refuser une modification des permissions de ce rôle.
+- La file globale des demandes est visible uniquement aux comptes disposant de `admin.access.requests.approve` ; les autres comptes ne voient que les demandes qu'ils ont déposées ou qui les ciblent.
 - Une demande expire après sept jours ; une demande expirée ne peut pas être appliquée.
 - L'application du changement et la mise à jour de la demande sont réalisées dans une transaction PostgreSQL.
 - Les changements de rôles et de permissions sont journalisés.
@@ -43,7 +45,7 @@ Les permissions restent refusées par défaut. Le catalogue décrit les capacit�
 ## Limites restantes
 - Aucun circuit de provisionnement initial du premier SA n'est exposé par API.
 - La création de nouveaux comptes administrateurs et la gestion complète des statuts (suspension/réactivation avec approbations) restent à développer.
-- Les périmètres organisationnels ne sont pas encore modélisés ; les demandes sont limitées à des changements globaux de rôles/permissions.
+- Les périmètres organisationnels ne sont pas encore modélisés ; les demandes sont limitées à des changements globaux de rôles/permissions. La permission de revue donne donc accès à la file globale, et son attribution doit rester bloquée tant que la gouvernance n'a pas validé les personnes habilitées.
 - L'expiration est contrôlée lors des décisions ; un worker planifié doit encore traiter et journaliser les demandes expirées automatiquement.
 - La journalisation métier n'est pas encore atomique avec la transaction de changement d'habilitation ; une évolution de l'audit/outbox est nécessaire.
 - Le système n'est pas prêt pour une exploitation financière réelle.
