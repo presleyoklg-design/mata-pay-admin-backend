@@ -181,3 +181,12 @@ Les contrôles ont été étendus au-delà de la lecture :
 - Un test unitaire négatif vérifie qu'un compte non concerné ne peut pas modifier le statut d'un incident.
 
 Limite opérationnelle : le modèle contient le champ de responsable assigné, mais le workflow sécurisé d'affectation (désignation, changement, audit et contrôle d'indépendance) n'est pas encore exposé. Ne pas attribuer largement les permissions de gestion tant que ce workflow n'est pas livré. Les tests unitaires n'ont pas été exécutés ; validation CI et tests PostgreSQL restent en attente.
+
+
+## 11. Fiabilisation du worker de notifications SLA (2026-12-01)
+
+Le traitement des livraisons SLA dispose désormais d'un lease de traitement de dix minutes (processingStartedAt). Une livraison restée en état PROCESSING après l'arrêt d'un worker redevient récupérable à l'expiration du lease, avec une tentative supplémentaire et une mise à jour conditionnelle pour limiter les doubles prises en charge. Après cinq tentatives, une livraison dont le lease expire passe en DEAD et l'opération est auditée. Le résultat du fournisseur libère également le lease.
+
+La durée de dix minutes est un paramètre technique provisoire, à ajuster après mesure des délais réels du transporteur. Le traitement reste une file interne : aucun fournisseur SMS/e-mail/push, ordonnanceur ni worker permanent n'est encore raccordé. L'escalade séquentielle SEC puis DG reste non activée : le délai d'accusé de réception et les règles d'escalade doivent être validés par la gouvernance avant de notifier le DG après le SEC.
+
+Les tests unitaires de récupération et d'épuisement des tentatives ont été ajoutés, mais n'ont pas été exécutés ici. La migration PostgreSQL, le build NestJS et la CI restent à vérifier dans GitHub Actions.
