@@ -1,10 +1,14 @@
 -- Add administrator email identity and short-lived verification challenges.
 ALTER TABLE "admin_accounts"
   ADD COLUMN "email" TEXT,
+  ADD COLUMN "pending_email" TEXT,
   ADD COLUMN "email_verified_at" TIMESTAMP(3);
 
 CREATE UNIQUE INDEX "admin_accounts_email_key"
   ON "admin_accounts"("email");
+
+CREATE UNIQUE INDEX "admin_accounts_pending_email_key"
+  ON "admin_accounts"("pending_email");
 
 CREATE TABLE "admin_email_verifications" (
   "id" UUID NOT NULL,
