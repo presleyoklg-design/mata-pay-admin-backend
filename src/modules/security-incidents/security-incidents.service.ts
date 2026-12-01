@@ -295,9 +295,24 @@ export class SecurityIncidentsService {
         throw new BadRequestException('Seule une notification livrée peut être accusée réception.');
       }
       if (delivery.acknowledgedAt) return delivery;
-      const updated = await tx.securityIncidentSlaDelivery.update({
-        where: { id: deliveryId }, data: { acknowledgedAt: new Date() },
+
+      // Conditional write guarantees that concurrent acknowledgements create one audit event only.
+      const changed = await tx.securityIncidentSlaDelivery.updateMany({
+        where: {
+          id: deliveryId,
+          recipientAccountId,
+          status: 'DELIVERED',
+          acknowledgedAt: null,
+        },
+        data: { acknowledgedAt: new Date() },
       });
+      const updated = await tx.securityIncidentSlaDelivery.findUnique({ where: { id: deliveryId } });
+      if (!updated) throw new NotFoundException('Livraison SLA introuvable après accusé de réception.');
+      if (changed.count === 0) {
+        if (updated.acknowledgedAt) return updated;
+        throw new BadRequestException('L’accusé de réception n’a pas pu être enregistré ; rechargez la notification.');
+      }
+
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId: recipientAccountId, actorType: 'HUMAN',
         action: 'SECURITY_INCIDENT_SLA_DELIVERY_ACKNOWLEDGED',
