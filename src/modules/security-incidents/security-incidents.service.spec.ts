@@ -161,6 +161,74 @@ describe('SecurityIncidentsService', () => {
     expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
   });
 
+  it('designates an active CI reviewer independently and audits the assignment', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: 'sec-id',
+      reviewerAccountId: null,
+      status: SecurityIncidentStatus.RESOLVED,
+      correctiveActions: [{ ownerAccountId: 'owner-id' }],
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({
+        id: 'ci-id', status: 'ACTIVE', roles: [{ role: { code: 'CI' } }],
+      });
+    prisma.securityIncident.updateMany.mockResolvedValue({ count: 1 });
+    prisma.securityIncident.findUniqueOrThrow.mockResolvedValue({
+      id: 'incident-id', reference: 'MP-SEC-20261201-ABC123',
+      reviewerAccountId: 'ci-id', updatedAt: new Date(),
+    });
+
+    await expect(service.assignReviewer(
+      'incident-id', { reviewerAccountId: 'ci-id' }, 'dg-id', ['DG'],
+      ['admin.security.incidents.assign_reviewer'],
+    )).resolves.toMatchObject({ reviewerAccountId: 'ci-id' });
+
+    expect(prisma.securityIncident.updateMany).toHaveBeenCalledWith({
+      where: { id: 'incident-id', reviewerAccountId: null },
+      data: { reviewerAccountId: 'ci-id' },
+    });
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_REVIEWER_ASSIGNED' }),
+    );
+  });
+
+  it('rejects a reviewer who does not hold the active CI role', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id', assignedToAccountId: 'sec-id',
+      reviewerAccountId: null, status: SecurityIncidentStatus.RESOLVED,
+      correctiveActions: [],
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ id: 'not-ci', status: 'ACTIVE', roles: [{ role: { code: 'SEC' } }] });
+
+    await expect(service.assignReviewer(
+      'incident-id', { reviewerAccountId: 'not-ci' }, 'dg-id', ['DG'],
+      ['admin.security.incidents.assign_reviewer'],
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a CI reviewer who is also the incident reporter', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'ci-id', assignedToAccountId: 'sec-id',
+      reviewerAccountId: null, status: SecurityIncidentStatus.RESOLVED,
+      correctiveActions: [],
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ id: 'ci-id', status: 'ACTIVE', roles: [{ role: { code: 'CI' } }] });
+
+    await expect(service.assignReviewer(
+      'incident-id', { reviewerAccountId: 'ci-id' }, 'dg-id', ['DG'],
+      ['admin.security.incidents.assign_reviewer'],
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid status transition', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
@@ -206,6 +274,9 @@ describe('SecurityIncidentsService', () => {
   it('requires a post-incident review before closing S3 incidents', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: 'sec-id',
+      reviewerAccountId: 'ci-admin-id',
       status: SecurityIncidentStatus.RESOLVED,
       severity: SecurityIncidentSeverity.S3,
       postIncidentReview: null,
@@ -473,6 +544,7 @@ describe('SecurityIncidentsService', () => {
       status: 'AWAITING_VERIFICATION',
       evidenceRef: 'evidence-2026-001',
     });
+    prisma.securityIncident.findUnique.mockResolvedValue({ reviewerAccountId: 'ci-admin-id' });
 
     await expect(service.verifyCorrectiveAction(
       'incident-id',
@@ -493,6 +565,7 @@ describe('SecurityIncidentsService', () => {
       status: 'AWAITING_VERIFICATION',
       evidenceRef: 'evidence-2026-001',
     });
+    prisma.securityIncident.findUnique.mockResolvedValue({ reviewerAccountId: 'ci-admin-id' });
     prisma.securityCorrectiveAction.updateMany.mockResolvedValue({ count: 1 });
     prisma.securityCorrectiveAction.findUniqueOrThrow.mockResolvedValue({
       id: 'action-id', status: 'COMPLETED', verifiedByAccountId: 'ci-admin-id',
