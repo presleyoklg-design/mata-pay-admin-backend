@@ -8,6 +8,7 @@ describe('SecurityIncidentsService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
@@ -204,9 +205,59 @@ describe('SecurityIncidentsService', () => {
     expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
   });
 
+  it('limits incident listing to incidents reported by or assigned to the current administrator', async () => {
+    prisma.securityIncident.findMany.mockResolvedValue([]);
+
+    await service.list(undefined, 'admin-id', ['admin.security.incidents.read']);
+
+    expect(prisma.securityIncident.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { reporterAccountId: 'admin-id' },
+            { assignedToAccountId: 'admin-id' },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('allows global incident listing only with the separate read_all permission', async () => {
+    prisma.securityIncident.findMany.mockResolvedValue([]);
+
+    await service.list(undefined, 'auditor-id', [
+      'admin.security.incidents.read',
+      'admin.security.incidents.read_all',
+    ]);
+
+    expect(prisma.securityIncident.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: {} }),
+    );
+  });
+
+  it('does not disclose an incident outside the caller scope by identifier', async () => {
+    prisma.securityIncident.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.getById('other-incident', 'admin-id', ['admin.security.incidents.read']),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prisma.securityIncident.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'other-incident',
+          OR: [
+            { reporterAccountId: 'admin-id' },
+            { assignedToAccountId: 'admin-id' },
+          ],
+        },
+      }),
+    );
+  });
+
   it('returns not found for an unknown incident', async () => {
-    prisma.securityIncident.findUnique.mockResolvedValue(null);
-    await expect(service.getById('missing')).rejects.toBeInstanceOf(
+    prisma.securityIncident.findFirst.mockResolvedValue(null);
+    await expect(service.getById('missing', 'admin-id', ['admin.security.incidents.read'])).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
