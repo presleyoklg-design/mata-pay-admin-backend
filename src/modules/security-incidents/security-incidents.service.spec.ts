@@ -428,6 +428,7 @@ describe('SecurityIncidentsService', () => {
           OR: [
             { reporterAccountId: 'admin-id' },
             { assignedToAccountId: 'admin-id' },
+            { reviewerAccountId: 'admin-id' },
           ],
         },
       }),
