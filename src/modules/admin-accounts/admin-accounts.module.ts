@@ -5,11 +5,13 @@ import { AdminAccountLifecycleController } from './admin-account-lifecycle.contr
 import { AdminAccountLifecycleService } from './admin-account-lifecycle.service';
 import { AdminAccountsController } from './admin-accounts.controller';
 import { AdminAccountsService } from './admin-accounts.service';
+import { BrevoEmailService } from './brevo-email.service';
+import { EmailVerificationService } from './email-verification.service';
 
 @Module({
   imports: [PrismaModule, AuditModule],
   controllers: [AdminAccountsController, AdminAccountLifecycleController],
-  providers: [AdminAccountsService, AdminAccountLifecycleService],
-  exports: [AdminAccountsService, AdminAccountLifecycleService],
+  providers: [AdminAccountsService, AdminAccountLifecycleService, BrevoEmailService, EmailVerificationService],
+  exports: [AdminAccountsService, AdminAccountLifecycleService, EmailVerificationService],
 })
 export class AdminAccountsModule {}
