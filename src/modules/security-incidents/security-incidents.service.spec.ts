@@ -110,6 +110,61 @@ describe('SecurityIncidentsService', () => {
     );
   });
 
+  it('requires a provider message identifier before confirming delivery', async () => {
+    prisma.securityIncidentSlaDelivery.findUnique.mockResolvedValue({
+      id: 'delivery-id', eventId: 'event-id', attempts: 1, status: 'PROCESSING',
+    });
+    await expect(service.recordSlaDeliveryResult(
+      'delivery-id',
+      { outcome: 'DELIVERED' } as any,
+      'worker-id',
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncidentSlaDelivery.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('uses a conditional update when recording a provider result', async () => {
+    prisma.securityIncidentSlaDelivery.findUnique
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', attempts: 2, status: 'PROCESSING',
+      })
+      .mockResolvedValueOnce({
+        id: 'delivery-id', eventId: 'event-id', attempts: 2, status: 'DELIVERED',
+        providerMessageId: 'provider-msg-123',
+      });
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.recordSlaDeliveryResult(
+      'delivery-id',
+      { outcome: 'DELIVERED', providerMessageId: 'provider-msg-123' },
+      'worker-id',
+    )).resolves.toMatchObject({ status: 'DELIVERED' });
+
+    expect(prisma.securityIncidentSlaDelivery.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'delivery-id', status: 'PROCESSING', attempts: 2 },
+        data: expect.objectContaining({
+          status: 'DELIVERED',
+          providerMessageId: 'provider-msg-123',
+          processingStartedAt: null,
+        }),
+      }),
+    );
+  });
+
+  it('rejects a stale provider result after another worker changed the delivery', async () => {
+    prisma.securityIncidentSlaDelivery.findUnique.mockResolvedValue({
+      id: 'delivery-id', eventId: 'event-id', attempts: 2, status: 'PROCESSING',
+    });
+    prisma.securityIncidentSlaDelivery.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.recordSlaDeliveryResult(
+      'delivery-id',
+      { outcome: 'DELIVERED', providerMessageId: 'provider-msg-123' },
+      'worker-id',
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
   it('allows an authenticated administrator to report an incident', async () => {
     prisma.securityIncident.create.mockResolvedValue({
       id: 'incident-id',
