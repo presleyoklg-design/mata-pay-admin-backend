@@ -62,6 +62,26 @@ export class SecurityIncidentsService {
     private readonly audit: AuditService,
   ) {}
 
+  private async assertIncidentAssignment(
+    tx: Prisma.TransactionClient,
+    incidentId: string,
+    actorAccountId: string,
+  ): Promise<void> {
+    const incident = await tx.securityIncident.findUnique({
+      where: { id: incidentId },
+      select: { reporterAccountId: true, assignedToAccountId: true },
+    });
+    if (!incident) throw new NotFoundException('Incident introuvable.');
+    if (
+      incident.reporterAccountId !== actorAccountId &&
+      incident.assignedToAccountId !== actorAccountId
+    ) {
+      throw new ForbiddenException(
+        'Cet incident ne fait pas partie des signalements ou dossiers qui vous sont attribués.',
+      );
+    }
+  }
+
   async report(dto: CreateSecurityIncidentDto, reporterAccountId: string) {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -156,6 +176,9 @@ export class SecurityIncidentsService {
         include: { postIncidentReview: true },
       });
       if (!current) throw new NotFoundException('Incident introuvable.');
+      if (current.reporterAccountId !== actorAccountId && current.assignedToAccountId !== actorAccountId) {
+        throw new ForbiddenException('Cet incident ne vous est pas attribué.');
+      }
       if (!ALLOWED_TRANSITIONS[current.status].includes(dto.status)) {
         throw new BadRequestException(`Transition interdite : ${current.status} vers ${dto.status}.`);
       }
@@ -204,8 +227,11 @@ export class SecurityIncidentsService {
     actorAccountId: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { status: true } });
+      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { status: true, reporterAccountId: true, assignedToAccountId: true } });
       if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (incident.reporterAccountId !== actorAccountId && incident.assignedToAccountId !== actorAccountId) {
+        throw new ForbiddenException('Cet incident ne vous est pas attribué.');
+      }
       if (incident.status === SecurityIncidentStatus.CLOSED) {
         throw new BadRequestException('Impossible d’ajouter une action à un incident clôturé.');
       }
@@ -239,6 +265,7 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
       if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
+      await this.assertIncidentAssignment(tx, incidentId, actorAccountId);
       if (!ALLOWED_ACTION_TRANSITIONS[current.status].includes(dto.status)) {
         throw new BadRequestException(`Transition d’action interdite : ${current.status} vers ${dto.status}.`);
       }
@@ -276,6 +303,7 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
       if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
+      await this.assertIncidentAssignment(tx, incidentId, reviewerAccountId);
       if (current.status !== CorrectiveActionStatus.AWAITING_VERIFICATION) {
         throw new BadRequestException('Cette action ne nécessite pas actuellement de vérification.');
       }
@@ -314,6 +342,9 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const incident = await tx.securityIncident.findUnique({ where: { id }, include: { postIncidentReview: true } });
       if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (incident.reporterAccountId !== reviewerAccountId && incident.assignedToAccountId !== reviewerAccountId) {
+        throw new ForbiddenException('La revue doit être réalisée par un CI auquel cet incident est attribué.');
+      }
       if (incident.severity !== SecurityIncidentSeverity.S3 && incident.severity !== SecurityIncidentSeverity.S4) {
         throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
       }
