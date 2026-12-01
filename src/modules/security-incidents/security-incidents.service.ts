@@ -15,6 +15,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSecurityIncidentDto } from './create-security-incident.dto';
 import { CreateSecurityIncidentReviewDto } from './create-security-incident-review.dto';
+import { AssignSecurityIncidentReviewDto } from './assign-security-incident-review.dto';
 import { CreateCorrectiveActionDto } from './create-corrective-action.dto';
 import { UpdateCorrectiveActionDto } from './update-corrective-action.dto';
 import { VerifyCorrectiveActionDto } from './verify-corrective-action.dto';
@@ -221,6 +222,71 @@ export class SecurityIncidentsService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
+  async assignReviewer(
+    id: string,
+    dto: AssignSecurityIncidentReviewDto,
+    actorAccountId: string,
+    actorRoleCodes: readonly string[],
+    permissions: readonly string[],
+  ) {
+    if (!permissions.includes('admin.security.incidents.assign_reviewer')) {
+      throw new ForbiddenException('La permission distincte de désignation du réviseur est requise.');
+    }
+    if (!actorRoleCodes.includes('SEC') && !actorRoleCodes.includes('DG')) {
+      throw new ForbiddenException('La désignation du réviseur est réservée aux profils SEC ou DG autorisés.');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const [incident, actor, reviewer] = await Promise.all([
+        tx.securityIncident.findUnique({
+          where: { id },
+          select: {
+            reporterAccountId: true,
+            assignedToAccountId: true,
+            reviewerAccountId: true,
+            status: true,
+            correctiveActions: { select: { ownerAccountId: true } },
+          },
+        }),
+        tx.adminAccount.findUnique({ where: { id: actorAccountId }, select: { status: true } }),
+        tx.adminAccount.findUnique({
+          where: { id: dto.reviewerAccountId },
+          select: { id: true, status: true, roles: { select: { role: { select: { code: true } } } } },
+        }),
+      ]);
+      if (!incident) throw new NotFoundException('Incident introuvable.');
+      if (!actor || actor.status !== 'ACTIVE') throw new ForbiddenException('Un administrateur actif est requis.');
+      if (!reviewer || reviewer.status !== 'ACTIVE' || !reviewer.roles.some((item) => item.role.code === 'CI')) {
+        throw new BadRequestException('Le réviseur doit être un administrateur actif possédant le profil CI.');
+      }
+      if (
+        dto.reviewerAccountId === incident.reporterAccountId ||
+        dto.reviewerAccountId === incident.assignedToAccountId ||
+        incident.correctiveActions.some((action) => action.ownerAccountId === dto.reviewerAccountId)
+      ) {
+        throw new BadRequestException('Le réviseur doit être indépendant du déclarant, du responsable de traitement et des responsables d’actions correctives.');
+      }
+      if (incident.status === SecurityIncidentStatus.CLOSED) {
+        throw new BadRequestException('Un incident clôturé ne peut pas recevoir de nouveau réviseur.');
+      }
+      const changed = await tx.securityIncident.updateMany({
+        where: { id, reviewerAccountId: incident.reviewerAccountId },
+        data: { reviewerAccountId: dto.reviewerAccountId },
+      });
+      if (changed.count !== 1) throw new BadRequestException('La désignation du réviseur a changé simultanément. Rechargez le dossier.');
+      const updated = await tx.securityIncident.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, reference: true, reviewerAccountId: true, updatedAt: true },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId, actorType: 'HUMAN', action: 'SECURITY_INCIDENT_REVIEWER_ASSIGNED',
+        targetAccountId: id, scope: 'SECURITY_INCIDENT', requestId: randomUUID(),
+        reason: 'Désignation ou remplacement du réviseur indépendant CI.',
+        outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   async updateStatus(
     id: string,
     dto: UpdateSecurityIncidentStatusDto,
@@ -283,7 +349,7 @@ export class SecurityIncidentsService {
     actorAccountId: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { status: true, reporterAccountId: true, assignedToAccountId: true } });
+      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { status: true, reporterAccountId: true, assignedToAccountId: true, reviewerAccountId: true } });
       if (!incident) throw new NotFoundException('Incident introuvable.');
       if (incident.reporterAccountId !== actorAccountId && incident.assignedToAccountId !== actorAccountId) {
         throw new ForbiddenException('Cet incident ne vous est pas attribué.');
@@ -296,6 +362,9 @@ export class SecurityIncidentsService {
       });
       if (!owner || owner.status !== 'ACTIVE') {
         throw new BadRequestException('Le responsable désigné doit être un administrateur actif.');
+      }
+      if (incident.reviewerAccountId && dto.ownerAccountId === incident.reviewerAccountId) {
+        throw new BadRequestException('Le réviseur indépendant ne peut pas être responsable de l’action corrective.');
       }
       const action = await tx.securityCorrectiveAction.create({
         data: {
@@ -359,7 +428,10 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.securityCorrectiveAction.findUnique({ where: { id: actionId } });
       if (!current || current.incidentId !== incidentId) throw new NotFoundException('Action corrective introuvable.');
-      await this.assertIncidentAssignment(tx, incidentId, reviewerAccountId);
+      const incident = await tx.securityIncident.findUnique({ where: { id: incidentId }, select: { reviewerAccountId: true } });
+      if (!incident || incident.reviewerAccountId !== reviewerAccountId) {
+        throw new ForbiddenException('Seul le réviseur CI désigné pour cet incident peut vérifier les actions.');
+      }
       if (current.ownerAccountId === reviewerAccountId) {
         throw new ForbiddenException('Le responsable de l’action corrective ne peut pas vérifier sa propre action.');
       }
@@ -401,8 +473,11 @@ export class SecurityIncidentsService {
     return this.prisma.$transaction(async (tx) => {
       const incident = await tx.securityIncident.findUnique({ where: { id }, include: { postIncidentReview: true } });
       if (!incident) throw new NotFoundException('Incident introuvable.');
-      if (incident.reporterAccountId !== reviewerAccountId && incident.assignedToAccountId !== reviewerAccountId) {
-        throw new ForbiddenException('La revue doit être réalisée par un CI auquel cet incident est attribué.');
+      if (incident.reviewerAccountId !== reviewerAccountId) {
+        throw new ForbiddenException('Seul le réviseur CI désigné pour cet incident peut réaliser la revue.');
+      }
+      if (incident.reporterAccountId === reviewerAccountId || incident.assignedToAccountId === reviewerAccountId) {
+        throw new ForbiddenException('Le réviseur ne peut pas être le déclarant ou le responsable opérationnel.');
       }
       if (incident.severity !== SecurityIncidentSeverity.S3 && incident.severity !== SecurityIncidentSeverity.S4) {
         throw new BadRequestException('La revue obligatoire concerne les incidents S3 et S4.');
