@@ -85,3 +85,33 @@ Le prototype HTML est explicitement une démonstration locale et n'est pas reli�
 ## Limites de cet audit
 
 Cet audit est statique et fondé sur les fichiers consultés dans la branche indiquée. Il ne prouve ni le résultat des tests CI récents, ni la sécurité d'un environnement déployé, ni le bon fonctionnement de l'interface sur appareil. Aucun secret, compte réel ou mouvement financier n'a été utilisé.
+
+
+## Suivi des corrections — 1er décembre 2026
+
+### Correction réalisée : atomicité des opérations du centre de sécurité
+
+Sur la branche `refonte-professionnelle`, les six opérations d’écriture du module `security-incidents` utilisent désormais une transaction Prisma sérialisable et `AuditService.recordWithinTransaction` :
+
+- signalement d’un incident ;
+- changement de statut d’un incident ;
+- création d’une action corrective ;
+- mise à jour d’une action corrective ;
+- vérification indépendante d’une action corrective par CI ;
+- création d’une revue post-incident par CI.
+
+Les transitions de statut utilisent également des mises à jour conditionnelles qui refusent une modification si l’état a changé entre la lecture et l’écriture. En cas d’échec de l’écriture d’audit, la transaction doit annuler la mutation métier. Les conflits concurrents sont refusés plutôt que validés silencieusement.
+
+**État de validation :** les modifications ont été enregistrées sur GitHub, mais la compilation, les tests unitaires et les tests PostgreSQL n’ont pas encore été exécutés dans cet environnement. Cette correction n’est donc pas encore déclarée validée par les tests.
+
+**Commits :**
+- `ea9386d79d784180d41bb94514114e08725dcb55` — signalement et transitions d’incident ;
+- `cc4c8fe6a8b68e7515823acac770670cf922b16f` — actions correctives et revues post-incident ;
+- `032048c75604b835301523132a7d907ad3b92c90` — mise en forme du service.
+
+### Prochaines priorités
+
+1. Ajouter des tests démontrant le rollback métier lorsque l’audit échoue et le refus des transitions concurrentes.
+2. Corriger et tester le processus de premier provisionnement du Super Admin.
+3. Finaliser la matrice des permissions et les périmètres d’accès aux incidents.
+4. Renforcer la CI et exécuter les tests d’intégration sur PostgreSQL.
