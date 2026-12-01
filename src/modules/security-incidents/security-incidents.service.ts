@@ -253,17 +253,25 @@ export class SecurityIncidentsService {
       const failed = dto.outcome === 'FAILED';
       const terminal = failed && delivery.attempts >= 5;
       const delayMinutes = Math.min(60, 2 ** Math.max(0, delivery.attempts - 1));
-      const updated = await tx.securityIncidentSlaDelivery.update({
-        where: { id: deliveryId },
+      if (!failed && !dto.providerMessageId?.trim()) {
+        throw new BadRequestException('Un identifiant de confirmation du fournisseur est obligatoire pour confirmer une livraison.');
+      }
+      const changed = await tx.securityIncidentSlaDelivery.updateMany({
+        where: { id: deliveryId, status: 'PROCESSING', attempts: delivery.attempts },
         data: {
           status: failed ? (terminal ? 'DEAD' : 'RETRY') : 'DELIVERED',
           deliveredAt: failed ? null : now,
           processingStartedAt: null,
-          providerMessageId: dto.providerMessageId ?? null,
+          providerMessageId: dto.providerMessageId?.trim() ?? null,
           lastError: failed ? dto.error!.trim().slice(0, 500) : null,
           nextAttemptAt: failed && !terminal ? new Date(now.getTime() + delayMinutes * 60_000) : null,
         },
       });
+      if (changed.count !== 1) {
+        throw new BadRequestException('Le résultat de cette livraison a déjà été traité ou le traitement a changé.');
+      }
+      const updated = await tx.securityIncidentSlaDelivery.findUnique({ where: { id: deliveryId } });
+      if (!updated) throw new NotFoundException('Livraison SLA introuvable après mise à jour.');
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId, actorType: 'HUMAN', action: failed ? 'SECURITY_INCIDENT_SLA_DELIVERY_FAILED' : 'SECURITY_INCIDENT_SLA_DELIVERY_CONFIRMED',
         targetAccountId: delivery.eventId, scope: 'SECURITY_INCIDENT',
