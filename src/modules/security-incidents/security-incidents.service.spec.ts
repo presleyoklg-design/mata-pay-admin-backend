@@ -77,6 +77,90 @@ describe('SecurityIncidentsService', () => {
     );
   });
 
+  it('assigns an incident only with the distinct permission and audits atomically', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: null,
+      status: SecurityIncidentStatus.REPORTED,
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ status: 'ACTIVE' });
+    prisma.securityIncident.updateMany.mockResolvedValue({ count: 1 });
+    prisma.securityIncident.findUniqueOrThrow.mockResolvedValue({
+      id: 'incident-id',
+      reference: 'MP-SEC-20261201-ABC123',
+      assignedToAccountId: 'sec-id',
+      status: SecurityIncidentStatus.REPORTED,
+      updatedAt: new Date(),
+    });
+
+    await expect(service.assign(
+      'incident-id',
+      'sec-id',
+      'manager-id',
+      ['admin.security.incidents.assign'],
+    )).resolves.toMatchObject({ assignedToAccountId: 'sec-id' });
+
+    expect(prisma.securityIncident.updateMany).toHaveBeenCalledWith({
+      where: { id: 'incident-id', assignedToAccountId: null },
+      data: { assignedToAccountId: 'sec-id' },
+    });
+    expect(audit.recordWithinTransaction).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SECURITY_INCIDENT_ASSIGNED' }),
+    );
+  });
+
+  it('rejects incident assignment without the dedicated permission', async () => {
+    await expect(service.assign(
+      'incident-id',
+      'sec-id',
+      'manager-id',
+      ['admin.security.incidents.manage'],
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects an inactive assignee and never updates the incident', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: null,
+      status: SecurityIncidentStatus.REPORTED,
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ status: 'SUSPENDED' });
+
+    await expect(service.assign(
+      'incident-id',
+      'suspended-id',
+      'manager-id',
+      ['admin.security.incidents.assign'],
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+    expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
+  it('prevents assigning an incident to its own reporter', async () => {
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'reporter-id',
+      assignedToAccountId: null,
+      status: SecurityIncidentStatus.REPORTED,
+    });
+    prisma.adminAccount.findUnique
+      .mockResolvedValueOnce({ status: 'ACTIVE' })
+      .mockResolvedValueOnce({ status: 'ACTIVE' });
+
+    await expect(service.assign(
+      'incident-id',
+      'reporter-id',
+      'manager-id',
+      ['admin.security.incidents.assign'],
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.securityIncident.updateMany).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid status transition', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
