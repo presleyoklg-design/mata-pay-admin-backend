@@ -16,6 +16,7 @@ describe('AdminAccountsService', () => {
       id: 'account-1',
       professionalIdentifier: 'ADM-001',
       email: 'admin@example.com',
+      pendingEmail: null,
       emailVerifiedAt: new Date('2026-11-03T10:00:00.000Z'),
       status: 'ACTIVE',
       createdAt: new Date('2026-11-01T10:00:00.000Z'),
@@ -31,6 +32,7 @@ describe('AdminAccountsService', () => {
         id: true,
         professionalIdentifier: true,
         email: true,
+        pendingEmail: true,
         emailVerifiedAt: true,
         status: true,
         createdAt: true,
@@ -39,6 +41,7 @@ describe('AdminAccountsService', () => {
       },
     });
     expect(result.email).toBe('admin@example.com');
+    expect(result.pendingEmail).toBeNull();
     expect(result.emailVerified).toBe(true);
     expect(result.roles).toEqual([
       { code: 'ADM', name: 'Administrateur central' },
