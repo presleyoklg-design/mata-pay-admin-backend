@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 export class RecordSlaDeliveryResultDto {
   @IsIn(['DELIVERED', 'FAILED'])
@@ -12,6 +12,8 @@ export class RecordSlaDeliveryResultDto {
 
   @ValidateIf((dto: RecordSlaDeliveryResultDto) => dto.outcome === 'FAILED')
   @IsString()
+  @IsNotEmpty()
+  @Matches(/\\S/, { message: 'Le motif d’échec ne peut pas être vide ou composé uniquement d’espaces.' })
   @MaxLength(500)
   error?: string;
 }
