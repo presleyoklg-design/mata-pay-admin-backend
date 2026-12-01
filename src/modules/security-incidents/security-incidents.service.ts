@@ -156,6 +156,7 @@ export class SecurityIncidentsService {
         ...(!canReadAll ? { OR: [
           { reporterAccountId: actorAccountId },
           { assignedToAccountId: actorAccountId },
+          { reviewerAccountId: actorAccountId },
         ] } : {}),
       },
       include: {
