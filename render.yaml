@@ -1,0 +1,30 @@
+# Render Blueprint — MATA-PAY ADMIN API
+# Prototype / validation only. Do not use for real financial operations.
+services:
+  - type: web
+    name: mata-pay-admin-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: refonte-professionnelle
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start:prod
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MFA_REQUIRED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: EMAIL_VERIFICATION_PEPPER
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: MATA-PAY ADMIN
