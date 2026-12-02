@@ -3,7 +3,8 @@ import { AdminAccountsController } from './admin-accounts.controller';
 describe('AdminAccountsController', () => {
   it('uses only the authenticated principal account id', async () => {
     const accounts = { getOwnProfile: jest.fn().mockResolvedValue({ id: 'a-1' }) };
-    const controller = new AdminAccountsController(accounts as never);
+    const emailVerification = { request: jest.fn(), confirm: jest.fn() };
+    const controller = new AdminAccountsController(accounts as never, emailVerification as never);
 
     await expect(
       controller.getOwnProfile({
