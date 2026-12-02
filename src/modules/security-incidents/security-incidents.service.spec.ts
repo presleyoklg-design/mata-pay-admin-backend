@@ -44,7 +44,7 @@ describe('SecurityIncidentsService', () => {
   let service: SecurityIncidentsService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     service = new SecurityIncidentsService(prisma as any, audit as any);
     audit.record.mockResolvedValue({});
     audit.recordWithinTransaction.mockResolvedValue({});
@@ -378,6 +378,7 @@ describe('SecurityIncidentsService', () => {
   it('rejects an invalid status transition', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'admin-id',
       status: SecurityIncidentStatus.REPORTED,
       severity: SecurityIncidentSeverity.S2,
       postIncidentReview: null,
@@ -432,7 +433,7 @@ describe('SecurityIncidentsService', () => {
       service.updateStatus(
         'incident-id',
         { status: SecurityIncidentStatus.CLOSED },
-        'admin-id',
+        'sec-id',
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -483,6 +484,7 @@ describe('SecurityIncidentsService', () => {
   it('uses a conditional status update and audits it in the same transaction', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'admin-id',
       status: SecurityIncidentStatus.REPORTED,
       severity: SecurityIncidentSeverity.S2,
       firstRespondedAt: null,
@@ -513,6 +515,7 @@ describe('SecurityIncidentsService', () => {
   it('rejects a concurrent status change instead of overwriting it', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'admin-id',
       status: SecurityIncidentStatus.REPORTED,
       severity: SecurityIncidentSeverity.S2,
       firstRespondedAt: null,
@@ -647,6 +650,9 @@ describe('SecurityIncidentsService', () => {
     prisma.securityCorrectiveAction.findUnique.mockResolvedValue({
       id: 'action-id', incidentId: 'incident-id', status: 'IN_PROGRESS',
     });
+    prisma.securityIncident.findUnique.mockResolvedValue({
+      reporterAccountId: 'sec-admin-id', assignedToAccountId: null,
+    });
 
     await expect(
       service.updateCorrectiveAction(
@@ -663,6 +669,8 @@ describe('SecurityIncidentsService', () => {
   it('does not assign corrective work to an inactive administrator', async () => {
     prisma.securityIncident.findUnique.mockResolvedValue({
       id: 'incident-id',
+      reporterAccountId: 'sec-admin-id',
+      assignedToAccountId: null,
       status: SecurityIncidentStatus.IN_PROGRESS,
       severity: SecurityIncidentSeverity.S2,
       postIncidentReview: null,
