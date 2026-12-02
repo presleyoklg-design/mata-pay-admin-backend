@@ -14,6 +14,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: MFA_REQUIRED
         value: "true"
       - key: DATABASE_URL
