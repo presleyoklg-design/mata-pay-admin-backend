@@ -1,4 +1,3 @@
-ALTER TYPE "CustomerAccountStatus" ADD VALUE 'PENDING';
 ALTER TABLE "customer_accounts" ADD COLUMN "email_verified_at" TIMESTAMP(3);
 
 ALTER TABLE "customer_accounts" ALTER COLUMN "status" SET DEFAULT 'PENDING';
