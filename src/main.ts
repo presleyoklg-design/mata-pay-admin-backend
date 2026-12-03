@@ -11,7 +11,32 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
+    throw new Error('CORS_ALLOWED_ORIGINS doit contenir au moins une origine autorisée en production.');
+  }
+
+  const allowedOriginSet = new Set(allowedOrigins);
   const app = await NestFactory.create(AppModule);
+  app.enableCors({
+    origin: (origin, callback) => {
+      // Les appels sans en-tête Origin (ex. services serveur-à-serveur) restent possibles.
+      if (!origin || allowedOriginSet.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origine non autorisée par la politique CORS.'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    maxAge: 600,
+  });
+
   const express = app.getHttpAdapter().getInstance();
   express.disable('x-powered-by');
   app.use((_request: Request, response: Response, next: NextFunction) => {
