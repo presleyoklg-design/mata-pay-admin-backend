@@ -80,6 +80,9 @@ jobs:
       - name: Verify production entrypoint
         run: test -f dist/main.js
 
+      - name: Validate admin prototype JavaScript
+        run: node scripts/validate-admin-prototype.cjs
+
       - name: Type-check first Super Admin bootstrap
         run: npm run check:bootstrap
 
