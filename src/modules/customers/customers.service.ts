@@ -154,6 +154,60 @@ export class CustomersService {
     }
   }
 
+  async resendVerification(emailInput: string) {
+    const email = emailInput.trim().toLowerCase();
+    const account = await this.prisma.customerAccount.findUnique({
+      where: { email }, select: { id: true, status: true },
+    });
+    // Same public response whether or not the address belongs to a pending account.
+    if (!account || account.status !== 'PENDING') {
+      return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+    }
+    const now = new Date();
+    const dailyCount = await this.prisma.customerEmailVerification.count({
+      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+    });
+    const recent = await this.prisma.customerEmailVerification.findFirst({
+      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 60 * 1000) } },
+      select: { id: true },
+    });
+    if (dailyCount >= 5 || recent) {
+      return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+    }
+
+    const code = randomInt(100000, 1_000_000).toString();
+    const challengeId = randomUUID();
+    const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
+    await this.prisma.$transaction(async tx => {
+      await tx.customerEmailVerification.updateMany({
+        where: { customerAccountId: account.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      await tx.customerEmailVerification.create({
+        data: {
+          id: challengeId, customerAccountId: account.id, email,
+          codeHash: this.verificationHash(account.id, email, code), expiresAt,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_EMAIL_VERIFICATION_RESENT',
+        targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
+        reason: 'Nouvelle émission contrôlée d’un code de vérification client.',
+        outcome: 'SUCCESS',
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    try {
+      await this.brevo.sendCustomerVerificationCode(email, code);
+    } catch {
+      await this.prisma.customerEmailVerification.updateMany({
+        where: { id: challengeId, consumedAt: null }, data: { consumedAt: new Date() },
+      });
+      throw new HttpException('Envoi du code indisponible. Réessayez plus tard.', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+  }
+
   async confirmEmail(emailInput: string, code: string) {
     const email = emailInput.trim().toLowerCase();
     const now = new Date();
