@@ -77,6 +77,9 @@ jobs:
       - name: Compile TypeScript
         run: npm run build
 
+      - name: Verify production entrypoint
+        run: test -f dist/main.js
+
       - name: Type-check first Super Admin bootstrap
         run: npm run check:bootstrap
 
