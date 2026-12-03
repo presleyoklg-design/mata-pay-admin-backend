@@ -10,7 +10,7 @@ export class BrevoEmailService {
     const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL');
     const senderName = this.config.get<string>('BREVO_SENDER_NAME') || 'MATA-PAY';
 
-    if (!apiKey || !senderEmail || !/^\\S+@\\S+\\.\\S+$/.test(senderEmail)) {
+    if (!apiKey || !senderEmail || !/^\S+@\S+\\.\S+$/.test(senderEmail)) {
       throw new ServiceUnavailableException('Le service e-mail n’est pas configuré.');
     }
 
@@ -85,7 +85,7 @@ export class BrevoEmailService {
     const apiKey = this.config.get<string>('BREVO_API_KEY');
     const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL');
     const senderName = this.config.get<string>('BREVO_SENDER_NAME') || 'MATA-PAY ADMIN';
-    if (!apiKey || !senderEmail || !/^\\S+@\\S+\\.\\S+$/.test(senderEmail)) {
+    if (!apiKey || !senderEmail || !/^\S+@\S+\\.\S+$/.test(senderEmail)) {
       throw new ServiceUnavailableException('Le service e-mail n’est pas configuré.');
     }
     let response: Response;
@@ -105,7 +105,7 @@ export class BrevoEmailService {
             `Cette invitation expire le ${expiresAt.toISOString()}.`,
             'Le compte restera en attente de validation après l’envoi du formulaire.',
             'Si vous n’attendiez pas cette invitation, ignorez ce message.',
-          ].join('\\n\\n'),
+          ].join('\n\n'),
         }),
         signal: AbortSignal.timeout(10_000),
       });
