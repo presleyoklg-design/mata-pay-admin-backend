@@ -96,7 +96,7 @@ export class CustomersService {
     });
   }
 
-  async register(input: { email: string; fullName: string; password: string; phone?: string }) {
+  async register(input: { email: string; fullName: string; password: string; phone?: string }, clientIp = 'unknown') {
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const passwordHash = await this.hashPassword(input.password);
@@ -305,7 +305,7 @@ export class CustomersService {
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    return { accessToken: rawToken, tokenType: 'Bearer' as const, expiresAt: expiresAt.toISOString(), sessionId: session.id };
+    return { accessToken: rawToken, tokenType: 'Bearer' as const, expiresAt: expiresAt.toISOString() };
   }
 
   async getProfile(customerId: string) {
