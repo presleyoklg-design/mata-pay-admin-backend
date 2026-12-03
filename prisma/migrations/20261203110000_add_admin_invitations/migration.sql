@@ -26,3 +26,6 @@ CREATE INDEX "admin_invitations_email_status_expires_at_idx"
   ON "admin_invitations"("email", "status", "expires_at");
 CREATE INDEX "admin_invitations_invited_by_account_id_created_at_idx"
   ON "admin_invitations"("invited_by_account_id", "created_at");
+
+CREATE UNIQUE INDEX "admin_invitations_one_pending_per_email_key"
+  ON "admin_invitations"("email") WHERE "status" = 'PENDING';
