@@ -124,4 +124,133 @@ describe('AdminAccountLifecycleService', () => {
       expect.objectContaining({ action: 'ADMIN_ACCOUNT_LIFECYCLE_APPROVED_AND_APPLIED' }),
     );
   });
+
+  it.each([
+    ['requester', 'requester-id'],
+    ['target account', 'target-id'],
+  ])('prevents the %s from approving a lifecycle request', async (_label, accountId) => {
+    prisma.adminAccountLifecycleRequest.findUnique.mockResolvedValue({
+      id: 'request-id',
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      status: AdminAccountLifecycleRequestStatus.REQUESTED,
+      expiresAt: new Date(Date.now() + 60_000),
+      action: AdminAccountLifecycleAction.ACTIVATE,
+      targetAccount: { id: 'target-id', status: AdminAccountStatus.PENDING },
+    });
+    const actor = {
+      accountId,
+      status: 'ACTIVE' as const,
+      permissions: ['admin.accounts.lifecycle.approve'],
+      roleCodes: ['DG'],
+      sessionId: 'session-actor',
+    };
+    await expect(service.approve('request-id', actor)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['requester', 'requester-id'],
+    ['target account', 'target-id'],
+  ])('prevents the %s from rejecting a lifecycle request', async (_label, accountId) => {
+    prisma.adminAccountLifecycleRequest.findUnique.mockResolvedValue({
+      id: 'request-id',
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      status: AdminAccountLifecycleRequestStatus.REQUESTED,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const actor = {
+      accountId,
+      status: 'ACTIVE' as const,
+      permissions: ['admin.accounts.lifecycle.approve'],
+      roleCodes: ['DG'],
+      sessionId: 'session-actor',
+    };
+    await expect(service.reject('request-id', 'Motif documenté.', actor))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('marks an expired approval request as expired and does not apply it', async () => {
+    prisma.adminAccountLifecycleRequest.findUnique.mockResolvedValue({
+      id: 'request-id',
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      status: AdminAccountLifecycleRequestStatus.REQUESTED,
+      expiresAt: new Date(Date.now() - 1_000),
+      action: AdminAccountLifecycleAction.ACTIVATE,
+      targetAccount: { id: 'target-id', status: AdminAccountStatus.PENDING },
+    });
+    const approver = {
+      accountId: 'approver-id',
+      status: 'ACTIVE' as const,
+      permissions: ['admin.accounts.lifecycle.approve'],
+      roleCodes: ['DG'],
+      sessionId: 'session-approver',
+    };
+    await expect(service.approve('request-id', approver)).rejects.toThrow('La demande a expiré.');
+    expect(prisma.adminAccountLifecycleRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'request-id', status: AdminAccountLifecycleRequestStatus.REQUESTED },
+      data: { status: AdminAccountLifecycleRequestStatus.EXPIRED },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.adminAccount.update).not.toHaveBeenCalled();
+  });
+
+  it('revokes every active session when a suspension is approved', async () => {
+    const pendingRequest = {
+      id: 'request-id',
+      action: AdminAccountLifecycleAction.SUSPEND,
+      status: AdminAccountLifecycleRequestStatus.REQUESTED,
+      requestedByAccountId: 'requester-id',
+      targetAccountId: 'target-id',
+      expiresAt: new Date(Date.now() + 60_000),
+      targetAccount: { id: 'target-id', status: AdminAccountStatus.ACTIVE },
+    };
+    prisma.adminAccountLifecycleRequest.findUnique.mockResolvedValue(pendingRequest);
+    const tx = {
+      adminAccountLifecycleRequest: {
+        findUnique: jest.fn().mockResolvedValue(pendingRequest),
+        update: jest.fn().mockResolvedValue({ ...pendingRequest, status: AdminAccountLifecycleRequestStatus.APPLIED }),
+      },
+      adminAccount: { update: jest.fn().mockResolvedValue({}) },
+      adminSession: { updateMany: jest.fn().mockResolvedValue({ count: 3 }) },
+    };
+    prisma.$transaction.mockImplementation((callback: (client: any) => unknown) => callback(tx));
+    const approver = {
+      accountId: 'approver-id',
+      status: 'ACTIVE' as const,
+      permissions: ['admin.accounts.lifecycle.approve'],
+      roleCodes: ['DG'],
+      sessionId: 'session-approver',
+    };
+    await service.approve('request-id', approver);
+    expect(tx.adminAccount.update).toHaveBeenCalledWith({
+      where: { id: 'target-id' },
+      data: { status: AdminAccountStatus.SUSPENDED },
+    });
+    expect(tx.adminSession.updateMany).toHaveBeenCalledWith({
+      where: { adminAccountId: 'target-id', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('rejects lifecycle operations when the actor lacks the required permission', async () => {
+    const actor = {
+      accountId: 'unprivileged-id',
+      status: 'ACTIVE' as const,
+      permissions: [],
+      roleCodes: ['AG'],
+      sessionId: 'session-unprivileged',
+    };
+    await expect(service.create({
+      action: 'ACTIVATE',
+      targetAccountId: 'target-id',
+      reason: 'Motif documenté.',
+    }, actor)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.approve('request-id', actor)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
+    expect(prisma.adminAccountLifecycleRequest.findUnique).not.toHaveBeenCalled();
+  });
 });
