@@ -197,6 +197,7 @@ Le domaine client est séparé des identités et sessions administrateur.
 
 - `POST /api/v1/customers/register` — crée un compte en attente et envoie un code de vérification e-mail.
 - `POST /api/v1/customers/verify-email` — confirme le code à usage unique et active le compte.
+- `POST /api/v1/customers/resend-verification` — renvoie un code avec délai anti-abus et limite quotidienne, sans révéler si l’adresse existe.
 - `POST /api/v1/customers/login` — ouvre une session client distincte et retourne un jeton Bearer.
 - `GET /api/v1/customers/me` — retourne uniquement le profil associé à la session client.
 - `POST /api/v1/customers/logout` — révoque la session client.
