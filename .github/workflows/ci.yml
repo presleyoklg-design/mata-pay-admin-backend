@@ -77,5 +77,8 @@ jobs:
       - name: Compile TypeScript
         run: npm run build
 
+      - name: Type-check first Super Admin bootstrap
+        run: npm run check:bootstrap
+
       - name: Run unit tests
         run: npm test -- --runInBand
