@@ -1,13 +1,15 @@
-import { PrismaClient } from '@prisma/client';
-import { randomBytes, scrypt } from 'node:crypto';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { randomBytes, randomUUID, scrypt } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { createAuditEvent } from '../src/modules/audit/audit-event';
 
 const prisma = new PrismaClient();
 const KEY_LENGTH = 64;
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
+const BOOTSTRAP_CONFIRMATION = 'CREATE_FIRST_SUPER_ADMIN';
 
 function derive(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -77,9 +79,7 @@ async function askHidden(question: string): Promise<string> {
           value = value.slice(0, -1);
           continue;
         }
-        if (char >= ' ' && char !== '\u007f') {
-          value += char;
-        }
+        if (char >= ' ' && char !== '\u007f') value += char;
       }
     };
     stdin.on('data', onData);
@@ -90,46 +90,124 @@ async function main(): Promise<void> {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL doit pointer vers la base PostgreSQL autorisée.');
   }
+  if (process.env.MFA_REQUIRED !== 'true') {
+    throw new Error('MFA_REQUIRED=true est obligatoire pour créer le premier Super Admin.');
+  }
+  const encryptionKey = Buffer.from(process.env.MFA_ENCRYPTION_KEY ?? '', 'base64');
+  if (encryptionKey.length !== 32) {
+    throw new Error('MFA_ENCRYPTION_KEY doit être une clé base64 de 32 octets.');
+  }
+  if (process.env.MATA_PAY_BOOTSTRAP_CONFIRM !== BOOTSTRAP_CONFIRMATION) {
+    throw new Error('Confirmation hors bande absente. Définir MATA_PAY_BOOTSTRAP_CONFIRM uniquement pour cette opération.');
+  }
 
-  console.info('Provisionnement initial MATA-PAY ADMIN');
-  console.info('Le compte sera créé au statut PENDING, sans rôle ni permission.');
-  console.info('Aucun mot de passe ne sera affiché, enregistré dans les journaux ou passé en argument.');
+  console.info('Provisionnement contrôlé du premier Super Admin MATA-PAY ADMIN');
+  console.info('Le compte sera actif avec le rôle SA et une permission initiale limitée à son propre profil.');
+  console.info('Aucun droit de gestion globale, de modification de permissions ou d’opération financière ne sera accordé.');
 
   const professionalIdentifier = await askVisible('Identifiant professionnel : ');
   if (professionalIdentifier.length < 3 || professionalIdentifier.length > 80) {
     throw new Error('Identifiant invalide : 3 à 80 caractères requis.');
   }
 
-  const password = await askHidden('Mot de passe initial (12 à 128 caractères) : ');
-  if (password.length < 12 || password.length > 128) {
-    throw new Error('Le mot de passe doit contenir entre 12 et 128 caractères.');
+  const password = await askHidden('Mot de passe initial (16 à 128 caractères) : ');
+  if (password.length < 16 || password.length > 128) {
+    throw new Error('Le mot de passe doit contenir entre 16 et 128 caractères.');
   }
-
   const confirmation = await askHidden('Confirmer le mot de passe : ');
-  if (password !== confirmation) {
-    throw new Error('Les deux saisies ne correspondent pas.');
-  }
+  if (password !== confirmation) throw new Error('Les deux saisies ne correspondent pas.');
 
-  const approval = await askVisible(
-    'Pour créer ce compte PENDING sans privilège, saisir PROVISIONNER : ',
-  );
-  if (approval !== 'PROVISIONNER') {
+  const approval = await askVisible('Pour créer le premier SA, saisir PREMIER-SA-CONFIRME : ');
+  if (approval !== 'PREMIER-SA-CONFIRME') {
     throw new Error('Confirmation absente : aucun compte créé.');
   }
 
   const passwordHash = await hashPassword(password);
-  const account = await prisma.adminAccount.create({
-    data: {
-      professionalIdentifier,
-      passwordHash,
-      status: 'PENDING',
-    },
-    select: { id: true, professionalIdentifier: true, status: true, createdAt: true },
-  });
+  const account = await prisma.$transaction(async (tx) => {
+    const role = await tx.role.findUnique({ where: { code: 'SA' } });
+    const profilePermission = await tx.permission.findUnique({
+      where: { code: 'admin.profile.read' },
+    });
+    if (!role || !profilePermission) {
+      throw new Error('Catalogue absent : exécuter le seed approuvé avant le provisionnement.');
+    }
 
-  console.info('Compte initial créé en attente de validation.');
+    const existingSaAccounts = await tx.adminAccountRole.count({
+      where: { roleId: role.id },
+    });
+    if (existingSaAccounts > 0) {
+      throw new Error('Un compte portant déjà le rôle SA existe. Le bootstrap initial est verrouillé.');
+    }
+
+    const existingRoleGrants = await tx.rolePermission.count({
+      where: { roleId: role.id },
+    });
+    if (existingRoleGrants > 0) {
+      throw new Error('Le rôle SA possède déjà des permissions. Vérifier la gouvernance avant le bootstrap.');
+    }
+
+    const created = await tx.adminAccount.create({
+      data: {
+        professionalIdentifier,
+        passwordHash,
+        status: 'ACTIVE',
+        roles: { create: { roleId: role.id } },
+      },
+      select: { id: true, professionalIdentifier: true, status: true, createdAt: true },
+    });
+
+    await tx.rolePermission.create({
+      data: { roleId: role.id, permissionId: profilePermission.id },
+    });
+
+    const head = await tx.auditChainHead.findUnique({
+      where: { id: 'global' },
+      select: { eventHash: true },
+    });
+    const previousEventHash = head?.eventHash ?? null;
+    const event = createAuditEvent({
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      actorAccountId: 'SYSTEM',
+      actorType: 'SYSTEM',
+      action: 'ADMIN_FIRST_SUPER_ADMIN_BOOTSTRAPPED',
+      targetAccountId: created.id,
+      scope: 'SYSTEM_BOOTSTRAP',
+      requestId: randomUUID(),
+      reason: 'Création hors bande du premier SA ; droits initiaux limités à admin.profile.read.',
+      outcome: 'SUCCESS',
+      previousEventHash,
+    });
+
+    await tx.auditEvent.create({
+      data: {
+        eventId: event.eventId,
+        occurredAt: new Date(event.occurredAt),
+        actorAccountId: event.actorAccountId,
+        actorType: event.actorType,
+        action: event.action,
+        targetAccountId: event.targetAccountId,
+        scope: event.scope,
+        requestId: event.requestId,
+        reason: event.reason,
+        outcome: event.outcome,
+        previousEventHash: event.previousEventHash,
+        eventHash: event.eventHash,
+      },
+    });
+    await tx.auditChainHead.upsert({
+      where: { id: 'global' },
+      create: { id: 'global', eventHash: event.eventHash },
+      update: { eventHash: event.eventHash },
+    });
+
+    return created;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+  console.info('Premier compte SA créé et journalisé.');
   console.info(JSON.stringify(account, null, 2));
-  console.info('Aucun rôle ni droit n’a été attribué. Ne pas activer avant validation indépendante.');
+  console.info('Prochaine étape obligatoire : connexion, enrôlement TOTP et conservation des codes de récupération hors ligne.');
+  console.info('Le compte ne reçoit aucun droit d’administration globale tant que la matrice de permissions n’est pas approuvée.');
 }
 
 main()
