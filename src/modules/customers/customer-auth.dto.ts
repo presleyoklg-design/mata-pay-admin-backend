@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, MinLength, MaxLength, IsDateString } from 'class-validator';
 
 export class CustomerRegisterDto {
   @IsString() @Matches(/^\+[1-9]\d{7,14}$/)
@@ -9,6 +9,30 @@ export class CustomerRegisterDto {
 
   @IsString() @MinLength(12) @MaxLength(128)
   password!: string;
+
+  @IsString() @MinLength(2) @MaxLength(100)
+  surname!: string;
+
+  @IsString() @MinLength(2) @MaxLength(120)
+  firstNames!: string;
+
+  @IsString() @IsIn(['MAN', 'WOMAN', 'BUSINESS'])
+  profileType!: 'MAN' | 'WOMAN' | 'BUSINESS';
+
+  @IsOptional() @IsDateString()
+  birthDate?: string;
+
+  @IsString() @MinLength(2) @MaxLength(100)
+  country!: string;
+
+  @IsString() @MinLength(2) @MaxLength(100)
+  city!: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  district?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  neighborhood?: string;
 }
 
 export class CustomerVerifyDto {
