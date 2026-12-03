@@ -58,6 +58,7 @@ model AdminAccount {
   assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
   receivedSlaDeliveries SecurityIncidentSlaDelivery[]
   emailVerifications AdminEmailVerification[]
+  invitationsCreated AdminInvitation[] @relation("AdminInvitationInviter")
 
   @@map("admin_accounts")
 }
@@ -73,6 +74,7 @@ model Role {
   accounts       AdminAccountRole[]
   permissions   RolePermission[]
   accessChangeRequests AccessChangeRequest[]
+  invitations AdminInvitation[]
 
   @@map("roles")
 }
@@ -212,6 +214,34 @@ model AdminAccountLifecycleRequest {
   @@index([requestedByAccountId, createdAt])
   @@index([targetAccountId, createdAt])
   @@map("admin_account_lifecycle_requests")
+}
+
+
+enum AdminInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+model AdminInvitation {
+  id                   String                @id @default(uuid()) @db.Uuid
+  email                String
+  roleId               String                @db.Uuid @map("role_id")
+  invitedByAccountId   String                @db.Uuid @map("invited_by_account_id")
+  tokenHash            String                @unique @db.Char(64) @map("token_hash")
+  status               AdminInvitationStatus @default(PENDING)
+  expiresAt            DateTime              @map("expires_at")
+  acceptedAt           DateTime?             @map("accepted_at")
+  revokedAt            DateTime?             @map("revoked_at")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  role                 Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy            AdminAccount          @relation("AdminInvitationInviter", fields: [invitedByAccountId], references: [id], onDelete: Restrict)
+
+  @@index([email, status, expiresAt])
+  @@index([invitedByAccountId, createdAt])
+  @@map("admin_invitations")
 }
 
 enum AuditActorType {
