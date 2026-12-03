@@ -200,6 +200,7 @@ Le domaine client est séparé des identités et sessions administrateur.
 - `POST /api/v1/customers/resend-verification` — renvoie un code avec délai anti-abus et limite quotidienne, sans révéler si l’adresse existe.
 - `POST /api/v1/customers/login` — ouvre une session client distincte et retourne un jeton Bearer.
 - `GET /api/v1/customers/me` — retourne uniquement le profil associé à la session client.
+- `PATCH /api/v1/customers/me` — permet au titulaire connecté de modifier son nom et son téléphone ; chaque changement est journalisé.
 - `POST /api/v1/customers/logout` — révoque la session client.
 
 Les mots de passe sont dérivés avec scrypt ; seuls les condensats des jetons de session sont stockés. Les codes e-mail sont hachés avec HMAC et une clé serveur. Les tentatives de connexion sont limitées. Un compte non vérifié ou suspendu ne peut pas ouvrir de session.
