@@ -2,9 +2,13 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction]
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -76,6 +80,12 @@ jobs:
 
       - name: Compile TypeScript
         run: npm run build
+
+      - name: Verify production entrypoint
+        run: test -f dist/main.js
+
+      - name: Validate admin prototype JavaScript
+        run: node scripts/validate-admin-prototype.cjs
 
       - name: Type-check first Super Admin bootstrap
         run: npm run check:bootstrap
