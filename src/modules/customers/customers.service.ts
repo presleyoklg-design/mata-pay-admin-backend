@@ -98,7 +98,7 @@ export class CustomersService {
 
   async register(input: { email: string; fullName: string; password: string; phone?: string }) {
     const email = input.email.trim().toLowerCase();
-    const fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const passwordHash = await this.hashPassword(input.password);
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
