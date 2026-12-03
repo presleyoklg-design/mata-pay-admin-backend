@@ -344,7 +344,7 @@ export class CustomersService {
 
   async updateProfile(customerId: string, input: { fullName?: string; phone?: string | null }) {
     const data: { fullName?: string; phone?: string | null } = {};
-    if (input.fullName !== undefined) data.fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    if (input.fullName !== undefined) data.fullName = input.fullName.trim().replace(/\s+/g, ' ');
     if (input.phone !== undefined) data.phone = input.phone?.trim() || null;
     if (Object.keys(data).length === 0) {
       throw new HttpException('Aucune modification valide à enregistrer.', HttpStatus.BAD_REQUEST);
