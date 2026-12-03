@@ -1,7 +1,6 @@
 ALTER TABLE "customer_accounts" ADD COLUMN "email_verified_at" TIMESTAMP(3);
 
 ALTER TABLE "customer_accounts" ALTER COLUMN "status" SET DEFAULT 'PENDING';
-UPDATE "customer_accounts" SET "status" = 'PENDING', "email_verified_at" = NULL;
 
 CREATE TABLE "customer_email_verifications" (
   "id" UUID NOT NULL,
