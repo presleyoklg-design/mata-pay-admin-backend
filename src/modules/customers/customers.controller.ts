@@ -1,0 +1,38 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import { Public } from '../../common/decorators/public.decorator';
+import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
+import { CustomerAuthGuard } from './customer-auth.guard';
+import { CustomerLoginDto } from './dto/customer-login.dto';
+import { CustomerRegisterDto } from './dto/customer-register.dto';
+import { CustomersService } from './customers.service';
+
+@Public()
+@UseGuards(CustomerAuthGuard)
+@Controller('customers')
+export class CustomersController {
+  constructor(private readonly customers: CustomersService) {}
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  register(@Body() body: CustomerRegisterDto) {
+    return this.customers.register(body);
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  login(@Body() body: CustomerLoginDto, @Req() request: CustomerAuthenticatedRequest) {
+    return this.customers.login(body.email, body.password, request.ip ?? 'unknown');
+  }
+
+  @Get('me')
+  getOwnProfile(@Req() request: CustomerAuthenticatedRequest) {
+    return this.customers.getProfile(request.customerPrincipal!.customerId);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@Req() request: CustomerAuthenticatedRequest): Promise<void> {
+    const principal = request.customerPrincipal!;
+    await this.customers.logout(principal.customerId, principal.sessionId);
+  }
+}
