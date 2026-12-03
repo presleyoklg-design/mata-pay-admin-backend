@@ -14,9 +14,9 @@ if (scripts.length === 0) throw new Error('Aucun script intégré trouvé dans l
 
 for (let index = 0; index < scripts.length; index += 1) {
   try {
-    new vm.Script(scripts[index][1], { filename: \`prototype/index.html:inline-script-\${index + 1}\` });
+    new vm.Script(scripts[index][1], { filename: 'prototype/index.html:inline-script-' + (index + 1) });
   } catch (error) {
-    console.error(\`Échec de syntaxe dans le script intégré \${index + 1}.\`);
+    console.error('Échec de syntaxe dans le script intégré ' + (index + 1) + '.');
     throw error;
   }
 }
@@ -28,6 +28,6 @@ if (!/api-incident-report-form/.test(html)) {
   throw new Error('Le formulaire de signalement API est introuvable.');
 }
 
-console.log(\`PASS — \${scripts.length} script(s) JavaScript du prototype ADMIN analysé(s)\`);
+console.log('PASS — ' + scripts.length + ' script(s) JavaScript du prototype ADMIN analysé(s)');
 console.log('PASS — apiRequest est déclarée async');
 console.log('PASS — formulaire de signalement API présent');
