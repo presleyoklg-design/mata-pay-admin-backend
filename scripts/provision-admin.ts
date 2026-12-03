@@ -151,13 +151,16 @@ async function main(): Promise<void> {
         professionalIdentifier,
         passwordHash,
         status: 'ACTIVE',
-        roles: { create: { roleId: role.id } },
+        roles: { create: { role: { connect: { id: role.id } } } },
       },
       select: { id: true, professionalIdentifier: true, status: true, createdAt: true },
     });
 
     await tx.rolePermission.create({
-      data: { roleId: role.id, permissionId: profilePermission.id },
+      data: {
+        role: { connect: { id: role.id } },
+        permission: { connect: { id: profilePermission.id } },
+      },
     });
 
     const head = await tx.auditChainHead.findUnique({
