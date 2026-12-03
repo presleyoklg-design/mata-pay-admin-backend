@@ -19,7 +19,8 @@
     "db:validate": "prisma validate",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "provision:admin": "ts-node scripts/provision-admin.ts"
+    "provision:admin": "ts-node scripts/provision-admin.ts",
+    "check:bootstrap": "tsc --noEmit --target ES2022 --module commonjs --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks scripts/provision-admin.ts src/modules/audit/audit-event.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
