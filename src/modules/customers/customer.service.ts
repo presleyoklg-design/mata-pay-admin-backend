@@ -36,7 +36,11 @@ export class CustomerService {
     } catch { return false; }
   }
 
-  async register(input: { phoneNumber: string; email: string; password: string }) {
+  async register(input: {
+    phoneNumber: string; email: string; password: string;
+    surname: string; firstNames: string; profileType: 'MAN' | 'WOMAN' | 'BUSINESS';
+    birthDate?: string; country: string; city: string; district?: string; neighborhood?: string;
+  }) {
     const phoneNumber = input.phoneNumber.trim();
     const email = input.email.trim().toLowerCase();
     const existing = await this.prisma.customerAccount.findFirst({
@@ -45,7 +49,15 @@ export class CustomerService {
     if (existing) throw new ConflictException('Ce numéro ou cette adresse e-mail est déjà utilisé.');
 
     const account = await this.prisma.customerAccount.create({
-      data: { phoneNumber, email, passwordHash: await this.hashPassword(input.password) },
+      data: {
+        phoneNumber, email, passwordHash: await this.hashPassword(input.password),
+        surname: input.surname.trim(), firstNames: input.firstNames.trim(),
+        profileType: input.profileType,
+        birthDate: input.birthDate ? new Date(input.birthDate) : null,
+        country: input.country.trim(), city: input.city.trim(),
+        district: input.district?.trim() || null,
+        neighborhood: input.neighborhood?.trim() || null,
+      },
       select: { id: true, status: true },
     });
     const verification: Array<{ verificationId: string; channel: 'PHONE' | 'EMAIL'; code?: string }> = [];
