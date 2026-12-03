@@ -342,6 +342,34 @@ export class CustomersService {
     return customer;
   }
 
+  async updateProfile(customerId: string, input: { fullName?: string; phone?: string | null }) {
+    const data: { fullName?: string; phone?: string | null } = {};
+    if (input.fullName !== undefined) data.fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    if (input.phone !== undefined) data.phone = input.phone?.trim() || null;
+    if (Object.keys(data).length === 0) {
+      throw new HttpException('Aucune modification valide à enregistrer.', HttpStatus.BAD_REQUEST);
+    }
+    return this.prisma.$transaction(async tx => {
+      const current = await tx.customerAccount.findUnique({
+        where: { id: customerId }, select: { id: true, status: true },
+      });
+      if (!current || current.status !== 'ACTIVE') {
+        throw new UnauthorizedException('Compte client indisponible.');
+      }
+      const updated = await tx.customerAccount.update({
+        where: { id: customerId }, data,
+        select: { id: true, email: true, fullName: true, phone: true, status: true, emailVerifiedAt: true, updatedAt: true },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: customerId, actorType: 'SYSTEM', action: 'CUSTOMER_PROFILE_UPDATED',
+        targetAccountId: customerId, scope: 'CUSTOMER_IDENTITY', requestId: randomUUID(),
+        reason: 'Mise à jour par le titulaire de ses propres informations de profil.',
+        outcome: 'SUCCESS',
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   async logout(customerId: string, sessionId: string): Promise<void> {
     const result = await this.prisma.customerSession.updateMany({
       where: { id: sessionId, customerAccountId: customerId, revokedAt: null },
