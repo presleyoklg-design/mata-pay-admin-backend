@@ -132,6 +132,22 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.invitations.create',
+    description: 'Créer une invitation administrative limitée à un rôle ordinaire autorisé.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
+    code: 'admin.invitations.revoke',
+    description: 'Révoquer une invitation administrative encore en attente.',
+    risk: 'HIGH',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
     code: 'admin.roles.read',
     description: 'Consulter le catalogue des rôles administratifs.',
     risk: 'LOW',
