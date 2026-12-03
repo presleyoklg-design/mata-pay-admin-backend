@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#124b35">
+  <title>Finaliser mon invitation — MATA-PAY ADMIN</title>
+  <style>
+    :root{color-scheme:light;--green:#124b35;--gold:#d9ad45;--ink:#18231e;--muted:#65736b;--line:#dce5df;--surface:#f4f7f5}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eef4f0,#f8faf8 55%,#f4f1e8);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}
+    main{width:min(100%,520px);background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,6vw,42px);box-shadow:0 18px 55px #183d2b12}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}.mark{width:42px;height:42px;border-radius:13px;background:var(--green);display:grid;place-items:center;color:#fff;font-weight:800;letter-spacing:-1px}.brand strong{display:block;color:var(--green);letter-spacing:.04em}.brand small{color:var(--muted)}
+    h1{font-size:clamp(24px,5vw,30px);line-height:1.15;margin:0 0 10px}p{color:var(--muted);line-height:1.55;margin:0 0 22px}
+    label{display:block;font-size:13px;font-weight:650;margin:16px 0 7px}input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:11px;font:inherit;outline:none;background:#fff}input:focus{border-color:var(--green);box-shadow:0 0 0 3px #124b3518}
+    button{width:100%;border:0;border-radius:12px;background:var(--green);color:white;padding:14px 18px;font:inherit;font-weight:700;margin-top:24px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+    .notice{margin-top:18px;border-radius:12px;padding:12px 14px;background:var(--surface);color:var(--muted);font-size:13px;line-height:1.5}.message{display:none;margin-top:16px;padding:13px 14px;border-radius:12px;font-size:14px;line-height:1.5}.message.show{display:block}.message.error{background:#fff1ef;color:#a12e21}.message.success{background:#edf7f0;color:#1c653b}
+    .footer{font-size:12px;text-align:center;margin-top:24px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><div class="mark">MP</div><div><strong>MATA-PAY ADMIN</strong><small>Portail professionnel sécurisé</small></div></div>
+    <h1>Finaliser mon invitation</h1>
+    <p>Complétez vos informations pour créer votre compte administratif. Votre compte restera en attente des validations nécessaires avant activation.</p>
+    <form id="invite-form">
+      <label for="email">Adresse e-mail invitée</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="fullName">Nom(s) et prénom(s)</label>
+      <input id="fullName" name="fullName" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+      <label for="professionalIdentifier">Identifiant professionnel</label>
+      <input id="professionalIdentifier" name="professionalIdentifier" type="text" minlength="4" maxlength="40" pattern="[A-Za-z0-9._-]+" required>
+      <label for="password">Créer un mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <label for="confirmPassword">Confirmer le mot de passe</label>
+      <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <button id="submit" type="submit">Valider mon dossier</button>
+    </form>
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+    <div class="notice">Sécurité : le lien est personnel, temporaire et utilisable une seule fois. Ne le transférez à personne.</div>
+    <div class="footer">MATA-PAY ADMIN · Accès réservé aux personnes invitées</div>
+  </main>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token') || '';
+      const message = document.getElementById('message');
+      const form = document.getElementById('invite-form');
+      const button = document.getElementById('submit');
+      if (token) history.replaceState({}, document.title, window.location.pathname);
+      const show = (text, kind) => {
+        message.textContent = text;
+        message.className = 'message show ' + kind;
+      };
+      if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+        form.hidden = true;
+        show('Le lien d’invitation est absent ou invalide. Demandez un nouveau lien à votre administrateur.', 'error');
+        return;
+      }
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const data = new FormData(form);
+        const password = String(data.get('password') || '');
+        const confirmation = String(data.get('confirmPassword') || '');
+        if (password !== confirmation) {
+          show('Les deux mots de passe ne correspondent pas.', 'error');
+          return;
+        }
+        button.disabled = true;
+        button.textContent = 'Validation en cours…';
+        try {
+          const response = await fetch('https://mata-pay-admin-api-33bj.onrender.com/api/v1/admin/invitations/accept', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({
+              token,
+              email: String(data.get('email') || ''),
+              fullName: String(data.get('fullName') || ''),
+              professionalIdentifier: String(data.get('professionalIdentifier') || ''),
+              password
+            })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.message || 'Impossible de valider cette invitation.');
+          form.hidden = true;
+          show(payload.message || 'Votre dossier a été transmis. Votre compte attend maintenant les validations nécessaires.', 'success');
+        } catch (error) {
+          show(error instanceof Error ? error.message : 'Une erreur est survenue. Réessayez plus tard.', 'error');
+          button.disabled = false;
+          button.textContent = 'Valider mon dossier';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
