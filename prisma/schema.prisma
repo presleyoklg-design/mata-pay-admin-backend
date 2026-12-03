@@ -53,6 +53,7 @@ model Role {
   updatedAt      DateTime            @updatedAt @map("updated_at")
   accounts       AdminAccountRole[]
   permissions   RolePermission[]
+  invitations   AdminInvitation[]
 
   @@map("roles")
 }
