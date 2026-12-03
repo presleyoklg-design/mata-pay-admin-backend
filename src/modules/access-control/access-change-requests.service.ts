@@ -111,8 +111,8 @@ export class AccessChangeRequestsService {
         where: { id: dto.targetAccountId },
         select: { id: true, status: true },
       });
-      if (!target || target.status !== AdminAccountStatus.ACTIVE) {
-        throw new BadRequestException('Le compte cible doit exister et être actif.');
+      if (!target || (target.status !== AdminAccountStatus.ACTIVE && !(kind === AccessChangeKind.ROLE_ASSIGN && target.status === AdminAccountStatus.PENDING))) {
+        throw new BadRequestException('Le compte cible doit être actif, sauf demande de rôle préparée pour un compte invité en attente.');
       }
       targetAccountId = target.id;
     } else {
