@@ -141,6 +141,27 @@ export class CustomerService {
     return { customerAccountId: session.customerAccountId, sessionId: session.id };
   }
 
+
+  async getOwnProfile(customerId: string) {
+    const account = await this.prisma.customerAccount.findUnique({
+      where: { id: customerId },
+      select: {
+        id: true, surname: true, firstNames: true, profileType: true, birthDate: true,
+        email: true, phoneNumber: true, country: true, city: true, district: true,
+        neighborhood: true, status: true, createdAt: true,
+      },
+    });
+    if (!account) throw new BadRequestException('Compte client introuvable.');
+    return account;
+  }
+
+  async logout(sessionId: string): Promise<void> {
+    await this.prisma.customerSession.updateMany({
+      where: { id: sessionId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async createDeposit(customerId: string, input: { productCode: string; amount: number; paymentChannel: string; paymentReference?: string }, idempotencyKey: string) {
     if (!idempotencyKey || idempotencyKey.length > 128) throw new BadRequestException('En-tête Idempotency-Key obligatoire.');
     const existing = await this.prisma.customerRequest.findUnique({ where: { idempotencyKey } });
