@@ -23,7 +23,7 @@ async function bootstrap(): Promise<void> {
   const allowedOriginSet = new Set(allowedOrigins);
   const app = await NestFactory.create(AppModule);
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
       // Les appels sans en-tête Origin (ex. services serveur-à-serveur) restent possibles.
       if (!origin || allowedOriginSet.has(origin)) {
         callback(null, true);
