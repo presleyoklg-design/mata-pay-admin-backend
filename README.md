@@ -2,7 +2,7 @@
 
 Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est distinct de l'application destinée aux clients MATA-PAY.
 
-> **État actuel : socle de développement avancé, non autorisé pour la production financière.** Le backend possède une authentification administrateur avec sessions en base de données et des contrôles d'accès côté serveur. La double authentification (2FA), la limitation des tentatives de connexion et plusieurs contrôles opérationnels de production restent à finaliser et à tester. Toutes les opérations financières du prototype restent simulées.
+> **État actuel : socle de développement avancé, non autorisé pour la production financière.** Le backend possède une authentification administrateur avec sessions en base de données et des contrôles d'accès côté serveur. La double authentification TOTP, la limitation des tentatives de connexion et plusieurs contrôles d'accès sont déjà implémentés dans le code ; ils doivent encore être validés par des tests de sécurité indépendants avant toute utilisation réelle. Toutes les opérations financières du prototype restent simulées.
 
 ## Périmètre et branche
 
@@ -91,6 +91,8 @@ Ces éléments constituent un socle d'authentification, mais ne suffisent pas à
 - L'activation révoque toutes les sessions existantes. Le personnel doit ensuite se reconnecter avec les deux facteurs.
 - Lorsque `MFA_REQUIRED=true`, les comptes non enrôlés ne peuvent utiliser que les routes d'enrôlement, de confirmation et de déconnexion.
 - `MFA_ENCRYPTION_KEY` doit être une clé aléatoire de 32 octets encodée en base64, stockée dans le gestionnaire de secrets du serveur. Ne jamais la committer.
+- `CORS_ALLOWED_ORIGINS` est une liste d'origines exactes séparées par des virgules. En production, l'API refuse de démarrer si cette liste est vide ; seules les origines listées peuvent appeler l'API depuis un navigateur.
+- Les variables `BREVO_API_KEY` et `BREVO_SENDER_EMAIL` doivent être configurées dans Render pour activer l'envoi d'e-mails ; elles ne doivent jamais être ajoutées au dépôt.
 - La configuration exemple exige MFA. Générer la clé avec `openssl rand -base64 32`, puis la définir dans l'environnement avant le démarrage.
 
 Routes :
@@ -105,6 +107,7 @@ Routes :
 - Étendre les tests de charge et de concurrence de la limitation des connexions ; définir une stratégie de stockage partagé si plusieurs instances API sont déployées.
 - Vérifier les parcours de récupération de compte, la révocation administrative et la gestion des sessions concurrentes.
 - Vérifier la configuration HTTPS, les secrets, les sauvegardes, la restauration et la supervision.
+- Configurer et tester les origines CORS réellement utilisées par le frontend avant toute intégration navigateur ; la valeur Render actuelle autorise l'origine GitHub Pages du projet.
 - Finaliser et faire approuver la correspondance rôle-permission : les huit profils sont actuellement testés en refus par défaut sans attribution de droits, car la matrice documentaire reste une proposition non activée.
 - Étendre les tests d'autorisation aux permissions et périmètres approuvés, y compris les refus.
 - Faire réaliser une revue de sécurité indépendante avant toute utilisation réelle.
