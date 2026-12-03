@@ -83,6 +83,29 @@ export class CustomersService {
     return ids;
   }
 
+  private registrationBucketIds(email: string, ip: string, windowStart: number): string[] {
+    return [
+      createHash('sha256').update(`customer-registration-email:${email}:${windowStart}`).digest('hex'),
+      createHash('sha256').update(`customer-registration-ip:${ip.trim().slice(0, 128) || 'unknown'}:${windowStart}`).digest('hex'),
+    ];
+  }
+
+  private async checkRegistrationRateLimit(email: string, ip: string): Promise<string[]> {
+    const now = Date.now();
+    const windowStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
+    const ids = this.registrationBucketIds(email, ip, windowStart);
+    const rows = await this.prisma.customerLoginAttemptBucket.findMany({
+      where: { id: { in: ids }, expiresAt: { gt: new Date(now) } },
+      select: { id: true, failures: true },
+    });
+    if (rows.some(row =>
+      (row.id === ids[0] && row.failures >= 3) ||
+      (row.id === ids[1] && row.failures >= 15))) {
+      throw new HttpException('Trop de demandes de création. Réessayez après la période de sécurité.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    return ids;
+  }
+
   private async recordFailure(ids: string[]): Promise<void> {
     const now = Date.now();
     const expiresAt = new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS + WINDOW_MS);
@@ -99,7 +122,7 @@ export class CustomersService {
   async register(input: { email: string; fullName: string; password: string; phone?: string }, clientIp = 'unknown') {
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
-    const registrationBuckets = await this.checkRateLimit(email, clientIp);
+    const registrationBuckets = await this.checkRegistrationRateLimit(email, clientIp);
     await this.recordFailure(registrationBuckets);
     const passwordHash = await this.hashPassword(input.password);
     const code = randomInt(100000, 1_000_000).toString();
