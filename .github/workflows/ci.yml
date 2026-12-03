@@ -2,7 +2,7 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction]
   pull_request:
     branches: [main]
 
