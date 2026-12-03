@@ -3,6 +3,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
 import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomerLoginDto } from './dto/customer-login.dto';
+import { CustomerConfirmEmailDto } from './dto/customer-confirm-email.dto';
 import { CustomerRegisterDto } from './dto/customer-register.dto';
 import { CustomersService } from './customers.service';
 
@@ -15,6 +16,12 @@ export class CustomersController {
   @HttpCode(HttpStatus.CREATED)
   register(@Body() body: CustomerRegisterDto) {
     return this.customers.register(body);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  confirmEmail(@Body() body: CustomerConfirmEmailDto) {
+    return this.customers.confirmEmail(body.email, body.code);
   }
 
   @Post('login')
