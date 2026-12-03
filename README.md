@@ -189,3 +189,28 @@ Le prototype client de `presleyoklg-design/MATA-PAY-` utilise désormais le cont
 
 **Étape suivante obligatoire avant toute synchronisation de données :** concevoir un domaine client séparé (identité client, authentification et récupération de compte, consentements, sessions, profils et périmètres), puis les contrats API dédiés. Les comptes clients ne doivent jamais être créés comme comptes administrateurs. Les opérations financières nécessiteront des modules distincts, des contrôles de conformité, une piste d'audit, des tests de sécurité et une autorisation explicite ; elles restent désactivées dans cette version.
 
+## API d'identité client (première fondation)
+
+Le domaine client est séparé des identités et sessions administrateur.
+
+### Routes client
+
+- `POST /api/v1/customers/register` — crée un compte en attente et envoie un code de vérification e-mail.
+- `POST /api/v1/customers/verify-email` — confirme le code à usage unique et active le compte.
+- `POST /api/v1/customers/login` — ouvre une session client distincte et retourne un jeton Bearer.
+- `GET /api/v1/customers/me` — retourne uniquement le profil associé à la session client.
+- `POST /api/v1/customers/logout` — révoque la session client.
+
+Les mots de passe sont dérivés avec scrypt ; seuls les condensats des jetons de session sont stockés. Les codes e-mail sont hachés avec HMAC et une clé serveur. Les tentatives de connexion sont limitées. Un compte non vérifié ou suspendu ne peut pas ouvrir de session.
+
+### Configuration requise
+
+- `EMAIL_VERIFICATION_PEPPER` doit contenir au moins 32 caractères aléatoires.
+- Les paramètres Brevo `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` et éventuellement `BREVO_SENDER_NAME` doivent être configurés dans l'environnement d'exécution.
+- Appliquer les migrations Prisma avant de démarrer le backend.
+- Ajouter l'origine exacte du site client dans `CORS_ALLOWED_ORIGINS`.
+
+### Limites actuelles
+
+Cette première fondation ne synchronise pas encore les données d'épargne, de Mobikisi ou de crédit. Elle n'intègre ni KYC, ni récupération de compte, ni gestion des appareils, ni parcours de support pour les comptes bloqués. Aucun paiement, dépôt ou prêt réel n'est activé. Ne pas ouvrir le service au public avant revue de sécurité, tests e2e, configuration e-mail et vérification des obligations réglementaires applicables.
+
