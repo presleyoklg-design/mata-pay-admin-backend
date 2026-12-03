@@ -147,6 +147,12 @@ model AdminSession {
 }
 
 
+enum CustomerProfileType {
+  MAN
+  WOMAN
+  BUSINESS
+}
+
 enum CustomerAccountStatus {
   PENDING
   ACTIVE
@@ -201,6 +207,14 @@ model CustomerAccount {
   id              String                @id @default(uuid()) @db.Uuid
   phoneNumber     String                @unique @map("phone_number")
   email           String                @unique
+  surname         String?               @map("surname")
+  firstNames      String?               @map("first_names")
+  profileType     CustomerProfileType?  @map("profile_type")
+  birthDate       DateTime?             @map("birth_date")
+  country         String?               @map("country")
+  city            String?               @map("city")
+  district        String?               @map("district")
+  neighborhood    String?               @map("neighborhood")
   passwordHash    String                @map("password_hash")
   status          CustomerAccountStatus @default(PENDING)
   phoneVerifiedAt DateTime?             @map("phone_verified_at")
