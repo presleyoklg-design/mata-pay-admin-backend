@@ -127,6 +127,28 @@ Routes :
 - Le prototype HTML conserve des données locales de démonstration. Le stockage navigateur n'est pas une piste d'audit inviolable et ne remplace pas l'API.
 - Les données et actions financières restent exclusivement simulées.
 
+## Initialisation contrôlée du premier Super Admin
+
+Le premier compte SA est créé exclusivement par une commande hors bande, jamais par une route HTTP ni par un compte public. Avant de lancer cette procédure :
+
+1. Préparer la base PostgreSQL de l'environnement autorisé et appliquer les migrations.
+2. Exécuter `npm run db:seed` pour créer le catalogue de rôles et de permissions.
+3. Définir temporairement `MFA_REQUIRED=true`, `MFA_ENCRYPTION_KEY` (32 octets encodés en base64) et `MATA_PAY_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN` dans l'environnement d'exécution sécurisé.
+4. Depuis un terminal interactif privé, lancer `npm run provision:admin`, saisir l'identifiant et un mot de passe long, puis confirmer `PREMIER-SA-CONFIRME`.
+5. Retirer immédiatement `MATA_PAY_BOOTSTRAP_CONFIRM` de l'environnement après la commande.
+
+Le script refuse de s'exécuter si un compte porte déjà le rôle SA, si le rôle SA possède déjà des permissions, si la MFA n'est pas obligatoire ou si la clé de chiffrement est absente/invalide. La création du compte, l'attribution du rôle SA, le droit de lecture du propre profil et l'événement de journalisation sont atomiques dans PostgreSQL.
+
+**Privilèges initiaux volontairement limités :** le premier SA reçoit uniquement `admin.profile.read`. Il peut se connecter, activer sa TOTP et consulter son profil, mais ne reçoit pas automatiquement le pouvoir de créer des comptes, d'attribuer des rôles ou de modifier les permissions. Ces droits critiques attendent la validation formelle de la matrice et du circuit de double contrôle. Ne jamais lancer le script sur une base contenant des données réelles sans procédure de gouvernance et de sauvegarde approuvée.
+
+## Connexion de l'interface V14 à l'API
+
+- L'écran d'accès V14 appelle `POST /api/v1/admin/auth/login`, gère le challenge TOTP, l'enrôlement initial, la confirmation TOTP et la déconnexion.
+- Après authentification, l'interface appelle `GET /api/v1/admin/accounts/me`. Le jeton reste en mémoire dans la page et n'est pas écrit dans `localStorage`.
+- L'origine API doit être saisie en HTTPS et doit figurer dans `CORS_ALLOWED_ORIGINS` côté serveur.
+- Le mode démonstration locale reste disponible séparément.
+- **Limite actuelle :** les écrans RH, épargne, prêts, comptabilité, transactions, demandes et tâches utilisent toujours des données locales fictives. Ils ne sont pas encore reliés à des routes métier du backend. La session API ne transforme pas ces données en données serveur.
+
 ## Sécurité des données
 
 - Ne pas créer de compte administrateur par défaut ni publier d'identifiants de démonstration réutilisables.
