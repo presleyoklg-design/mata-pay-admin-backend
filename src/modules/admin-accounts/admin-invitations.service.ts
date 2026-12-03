@@ -171,7 +171,6 @@ export class AdminInvitationsService {
             professionalIdentifier,
             passwordHash,
             status: 'PENDING',
-            roles: { create: { roleId: current.roleId } },
           },
           select: { id: true, email: true, professionalIdentifier: true, status: true, createdAt: true },
         });
@@ -180,6 +179,18 @@ export class AdminInvitationsService {
           data: { status: AdminInvitationStatus.ACCEPTED, acceptedAt: new Date() },
         });
         if (consumed.count !== 1) throw new ConflictException('Cette invitation a déjà été utilisée.');
+        // The invited role is not granted here. A separate access-change request
+        // is created for independent approval after the account is activated.
+        await tx.accessChangeRequest.create({
+          data: {
+            kind: 'ROLE_ASSIGN',
+            requestedByAccountId: invitation.invitedByAccountId,
+            targetAccountId: account.id,
+            targetRoleId: current.roleId,
+            reason: 'Attribution du rôle prévu par une invitation administrative acceptée.',
+            expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+        });
         await this.audit.recordWithinTransaction(tx, {
           actorAccountId: account.id,
           actorType: 'SYSTEM',
@@ -194,7 +205,7 @@ export class AdminInvitationsService {
           status: account.status,
           account,
           roleCode: invitation.role.code,
-          message: 'Votre demande est enregistrée. Le compte reste en attente de validation avant activation.',
+          message: 'Votre demande est enregistrée. Le compte reste en attente d’activation et l’attribution du rôle exige une approbation indépendante.',
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
