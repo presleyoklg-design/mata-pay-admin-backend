@@ -433,3 +433,48 @@ model LoginAttemptBucket {
   @@index([expiresAt])
   @@map("login_attempt_buckets")
 }
+
+// Customer identities are intentionally isolated from administrative identities.
+enum CustomerAccountStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+model CustomerAccount {
+  id           String                @id @default(uuid()) @db.Uuid
+  email        String                @unique
+  fullName     String                @map("full_name")
+  phone        String?
+  passwordHash String                @map("password_hash")
+  status       CustomerAccountStatus @default(ACTIVE)
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  sessions     CustomerSession[]
+
+  @@index([status, createdAt])
+  @@map("customer_accounts")
+}
+
+model CustomerSession {
+  id               String          @id @default(uuid()) @db.Uuid
+  customerAccountId String          @db.Uuid @map("customer_account_id")
+  tokenHash        String           @unique @db.Char(64) @map("token_hash")
+  expiresAt        DateTime         @map("expires_at")
+  revokedAt        DateTime?        @map("revoked_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  customerAccount  CustomerAccount  @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([customerAccountId, expiresAt])
+  @@map("customer_sessions")
+}
+
+model CustomerLoginAttemptBucket {
+  id        String   @id @db.Char(64)
+  failures  Int      @default(0)
+  expiresAt DateTime @map("expires_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([expiresAt])
+  @@map("customer_login_attempt_buckets")
+}
