@@ -176,3 +176,16 @@ Le workflow GitHub Pages de cette branche est déclenché par les changements da
 - [Authentification administrateur](docs/admin-authentication.md)
 - [Cycle de vie des comptes](docs/admin-account-lifecycle.md)
 - [Traçabilité d'audit](docs/audit-traceability.md)
+
+## Liaison du prototype client MATA-PAY
+
+Le prototype client de `presleyoklg-design/MATA-PAY-` utilise désormais le contrôle public `GET /api/v1/health` pour vérifier l'accès au même backend central que le portail ADMIN.
+
+- Depuis **Mon compte → Connexion sécurisée à MATA-PAY**, saisir uniquement l'origine HTTPS de l'API (sans chemin, paramètres, identifiants ni jeton), puis lancer la vérification.
+- Le navigateur vérifie l'identité du service, son mode `simulation-only` et l'état de disponibilité PostgreSQL.
+- L'origine est mémorisée localement sur l'appareil ; aucun mot de passe, profil client ou historique financier n'est envoyé lors de ce contrôle.
+- Le frontend n'envoie pas de cookies ni de jetons avec ce contrôle. Le backend doit autoriser exactement l'origine du site client dans `CORS_ALLOWED_ORIGINS`, en plus de l'origine ADMIN déjà prévue.
+- Un état « backend connecté » confirme uniquement que le processus et PostgreSQL répondent. Il ne signifie pas que les dossiers clients, l'épargne, les crédits ou les paiements sont synchronisés.
+
+**Étape suivante obligatoire avant toute synchronisation de données :** concevoir un domaine client séparé (identité client, authentification et récupération de compte, consentements, sessions, profils et périmètres), puis les contrats API dédiés. Les comptes clients ne doivent jamais être créés comme comptes administrateurs. Les opérations financières nécessiteront des modules distincts, des contrôles de conformité, une piste d'audit, des tests de sécurité et une autorisation explicite ; elles restent désactivées dans cette version.
+
