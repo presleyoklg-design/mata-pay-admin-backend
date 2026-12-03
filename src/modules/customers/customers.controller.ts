@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Patch, Req, UseGuards } from '@nestjs/common';
 import { Public } from '../../common/decorators/public.decorator';
 import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
 import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomerLoginDto } from './dto/customer-login.dto';
 import { CustomerConfirmEmailDto } from './dto/customer-confirm-email.dto';
 import { CustomerEmailDto } from './dto/customer-email.dto';
+import { UpdateCustomerProfileDto } from './dto/update-customer-profile.dto';
 import { CustomerRegisterDto } from './dto/customer-register.dto';
 import { CustomersService } from './customers.service';
 
@@ -41,6 +42,12 @@ export class CustomersController {
   @Get('me')
   getOwnProfile(@Req() request: CustomerAuthenticatedRequest) {
     return this.customers.getProfile(request.customerPrincipal!.customerId);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Patch('me')
+  updateOwnProfile(@Body() body: UpdateCustomerProfileDto, @Req() request: CustomerAuthenticatedRequest) {
+    return this.customers.updateProfile(request.customerPrincipal!.customerId, body);
   }
 
   @UseGuards(CustomerAuthGuard)
