@@ -4,6 +4,7 @@ import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
 import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomerLoginDto } from './dto/customer-login.dto';
 import { CustomerConfirmEmailDto } from './dto/customer-confirm-email.dto';
+import { CustomerEmailDto } from './dto/customer-email.dto';
 import { CustomerRegisterDto } from './dto/customer-register.dto';
 import { CustomersService } from './customers.service';
 
@@ -16,6 +17,12 @@ export class CustomersController {
   @HttpCode(HttpStatus.CREATED)
   register(@Body() body: CustomerRegisterDto) {
     return this.customers.register(body);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  resendVerification(@Body() body: CustomerEmailDto) {
+    return this.customers.resendVerification(body.email);
   }
 
   @Post('verify-email')
