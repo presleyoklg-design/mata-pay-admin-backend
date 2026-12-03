@@ -130,7 +130,7 @@ export class AdminInvitationsService {
     password: string;
   }) {
     const email = input.email.trim().toLowerCase();
-    const fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const professionalIdentifier = input.professionalIdentifier.trim();
     const invitation = await this.prisma.adminInvitation.findUnique({
       where: { tokenHash: this.tokenHash(input.token) },
