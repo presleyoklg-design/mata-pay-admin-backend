@@ -4,6 +4,8 @@ import {
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
+import { ConfigService } from '@nestjs/config';
+import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
 import { PrismaService } from '../../database/prisma.service';
 
 const KEY_LENGTH = 64;
@@ -14,10 +16,25 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_EMAIL_FAILURES = 5;
 const MAX_IP_FAILURES = 25;
+const VERIFICATION_TTL_MS = 10 * 60 * 1000;
+const MAX_VERIFICATION_ATTEMPTS = 5;
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly config: ConfigService,
+    private readonly brevo: BrevoEmailService,
+  ) {}
+
+  private verificationHash(accountId: string, email: string, code: string): string {
+    const pepper = this.config.get<string>('EMAIL_VERIFICATION_PEPPER');
+    if (!pepper || pepper.length < 32) {
+      throw new HttpException('La vérification e-mail n’est pas configurée.', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return createHmac('sha256', pepper).update(`${accountId}:${email}:${code}`).digest('hex');
+  }
 
   private derive(password: string, salt: Buffer): Promise<Buffer> {
     return new Promise((resolve, reject) => scrypt(password, salt, KEY_LENGTH, {
@@ -81,29 +98,124 @@ export class CustomersService {
 
   async register(input: { email: string; fullName: string; password: string; phone?: string }) {
     const email = input.email.trim().toLowerCase();
-    const fullName = input.fullName.trim().replace(/\s+/g, ' ');
+    const fullName = input.fullName.trim().replace(/\\s+/g, ' ');
     const passwordHash = await this.hashPassword(input.password);
+    const code = randomInt(100000, 1_000_000).toString();
+    const challengeId = randomUUID();
+    const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+
     try {
       const customer = await this.prisma.$transaction(async tx => {
         const created = await tx.customerAccount.create({
-          data: { email, fullName, phone: input.phone?.trim() || null, passwordHash },
+          data: { email, fullName, phone: input.phone?.trim() || null, passwordHash, status: 'PENDING' },
           select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true },
         });
+        await tx.customerEmailVerification.create({
+          data: {
+            id: challengeId,
+            customerAccountId: created.id,
+            email,
+            codeHash: this.verificationHash(created.id, email, code),
+            expiresAt,
+          },
+        });
         await this.audit.recordWithinTransaction(tx, {
-          actorAccountId: created.id, actorType: 'SYSTEM', action: 'CUSTOMER_ACCOUNT_REGISTERED',
-          targetAccountId: created.id, scope: 'CUSTOMER_IDENTITY', requestId: randomUUID(),
-          reason: 'Création d’un compte client via le parcours public.',
+          actorAccountId: created.id, actorType: 'SYSTEM', action: 'CUSTOMER_ACCOUNT_REGISTERED_PENDING_VERIFICATION',
+          targetAccountId: created.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
+          reason: 'Création d’un compte client en attente de vérification de l’adresse e-mail.',
           outcome: 'SUCCESS',
         });
         return created;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      return customer;
+
+      try {
+        await this.brevo.sendCustomerVerificationCode(email, code);
+      } catch {
+        await this.prisma.customerEmailVerification.updateMany({
+          where: { id: challengeId, consumedAt: null },
+          data: { consumedAt: new Date() },
+        });
+        throw new HttpException(
+          'Le compte est créé mais le code n’a pas pu être envoyé. Contactez l’assistance avant de recommencer.',
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      return {
+        status: 'PENDING_EMAIL_VERIFICATION' as const,
+        customer,
+        expiresAt: expiresAt.toISOString(),
+        message: 'Un code de vérification a été envoyé à votre adresse e-mail.',
+      };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('Impossible de créer ce compte avec cette adresse e-mail.');
       }
       throw error;
     }
+  }
+
+  async confirmEmail(emailInput: string, code: string) {
+    const email = emailInput.trim().toLowerCase();
+    const now = new Date();
+    const result = await this.prisma.$transaction(async tx => {
+      const account = await tx.customerAccount.findUnique({
+        where: { email },
+        select: { id: true, status: true, emailVerifiedAt: true },
+      });
+      if (!account || account.status !== 'PENDING' || account.emailVerifiedAt) {
+        return { status: 'INVALID' as const };
+      }
+      const challenge = await tx.customerEmailVerification.findFirst({
+        where: {
+          customerAccountId: account.id, email, consumedAt: null,
+          expiresAt: { gt: now }, attempts: { lt: MAX_VERIFICATION_ATTEMPTS },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (!challenge) return { status: 'INVALID' as const };
+      const changed = await tx.customerEmailVerification.updateMany({
+        where: { id: challenge.id, consumedAt: null, attempts: challenge.attempts, expiresAt: { gt: now } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (changed.count !== 1) return { status: 'INVALID' as const };
+
+      const expected = Buffer.from(challenge.codeHash, 'hex');
+      const supplied = Buffer.from(this.verificationHash(account.id, email, code), 'hex');
+      const valid = expected.length === supplied.length && timingSafeEqual(expected, supplied);
+      if (!valid) {
+        if (challenge.attempts + 1 >= MAX_VERIFICATION_ATTEMPTS) {
+          await tx.customerEmailVerification.updateMany({
+            where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now },
+          });
+        }
+        await this.audit.recordWithinTransaction(tx, {
+          actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_EMAIL_VERIFICATION_DENIED',
+          targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challenge.id,
+          reason: 'Code de vérification incorrect ou expiré.', outcome: 'DENIED',
+        });
+        return { status: 'INVALID' as const };
+      }
+
+      await tx.customerEmailVerification.update({
+        where: { id: challenge.id }, data: { consumedAt: now },
+      });
+      const activated = await tx.customerAccount.update({
+        where: { id: account.id },
+        data: { status: 'ACTIVE', emailVerifiedAt: now },
+        select: { id: true, email: true, fullName: true, phone: true, status: true, emailVerifiedAt: true },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_EMAIL_VERIFIED',
+        targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challenge.id,
+        reason: 'Adresse e-mail confirmée ; compte client activé.', outcome: 'SUCCESS',
+      });
+      return { status: 'VERIFIED' as const, customer: activated };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if (result.status !== 'VERIFIED') {
+      throw new UnauthorizedException('Code incorrect, expiré ou déjà utilisé.');
+    }
+    return result;
   }
 
   async login(emailInput: string, password: string, clientIp = 'unknown') {
