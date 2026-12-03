@@ -67,7 +67,7 @@ export class AdminInvitationsService {
     const token = randomBytes(32).toString('base64url');
     const id = randomUUID();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
-    const portalUrl = this.config.get<string>('ADMIN_PORTAL_URL');
+    const portalUrl = this.config.get<string>('ADMIN_PORTAL_URL') || 'https://mata-pay-admin-portail.onrender.com';
     if (!portalUrl) throw new ServiceUnavailableException('Le portail administrateur n’est pas configuré pour les invitations.');
     let acceptUrl: URL;
     try {
