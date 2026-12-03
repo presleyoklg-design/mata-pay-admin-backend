@@ -7,6 +7,7 @@ export class CustomerRegisterDto {
 
   @IsString()
   @Length(2, 120)
+  @Matches(/\\S/)
   fullName!: string;
 
   @IsString()
