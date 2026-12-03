@@ -436,6 +436,7 @@ model LoginAttemptBucket {
 
 // Customer identities are intentionally isolated from administrative identities.
 enum CustomerAccountStatus {
+  PENDING
   ACTIVE
   SUSPENDED
   DISABLED
@@ -447,10 +448,12 @@ model CustomerAccount {
   fullName     String                @map("full_name")
   phone        String?
   passwordHash String                @map("password_hash")
-  status       CustomerAccountStatus @default(ACTIVE)
+  status       CustomerAccountStatus @default(PENDING)
+  emailVerifiedAt DateTime? @map("email_verified_at")
   createdAt    DateTime              @default(now()) @map("created_at")
   updatedAt    DateTime              @updatedAt @map("updated_at")
   sessions     CustomerSession[]
+  emailVerifications CustomerEmailVerification[]
 
   @@index([status, createdAt])
   @@map("customer_accounts")
@@ -477,4 +480,21 @@ model CustomerLoginAttemptBucket {
 
   @@index([expiresAt])
   @@map("customer_login_attempt_buckets")
+}
+
+
+model CustomerEmailVerification {
+  id                String          @id @default(uuid()) @db.Uuid
+  customerAccountId String          @db.Uuid @map("customer_account_id")
+  email             String
+  codeHash          String          @db.Char(64) @map("code_hash")
+  expiresAt         DateTime        @map("expires_at")
+  attempts          Int             @default(0)
+  consumedAt        DateTime?       @map("consumed_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([customerAccountId, consumedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("customer_email_verifications")
 }
