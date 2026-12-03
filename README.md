@@ -127,6 +127,14 @@ Routes :
 - Le prototype HTML conserve des données locales de démonstration. Le stockage navigateur n'est pas une piste d'audit inviolable et ne remplace pas l'API.
 - Les données et actions financières restent exclusivement simulées.
 
+## Politique de dépendances et audit CI
+
+- Prisma CLI et Client restent alignés sur la branche 6.19.3 pour préserver la compatibilité actuelle du schéma et du backend.
+- Les dépendances transitives vulnérables identifiées dans cette branche sont surchargées vers des versions corrigées : `deepmerge-ts` 8.x, `effect` 3.22.1 ou ultérieure et `mysql2` 3.23.1 ou ultérieure. Les commandes Prisma (validation, génération, migrations), la compilation et les tests doivent confirmer la compatibilité de ces surcharges.
+- Le contrôle CI échoue désormais sur les vulnérabilités critiques et élevées. Les vulnérabilités modérées ou faibles restent visibles comme avertissements ; l'outil de développement `@nestjs/cli` 11.x et ses dépendances doivent encore être mis à niveau sans casser l'alignement NestJS.
+- **Transition à prévoir :** Prisma 6 n'est plus maintenu depuis novembre 2026. Une migration contrôlée vers Prisma 7 doit être planifiée et testée séparément ; ne pas faire de mise à niveau majeure automatique sur la branche de travail.
+- Le dépôt ne contient pas encore de `package-lock.json` versionné. Les installations CI ne sont donc pas encore totalement reproductibles ; générer, vérifier puis versionner un lockfile validé reste un point de finalisation.
+
 ## Initialisation contrôlée du premier Super Admin
 
 Le premier compte SA est créé exclusivement par une commande hors bande, jamais par une route HTTP ni par un compte public. Avant de lancer cette procédure :
