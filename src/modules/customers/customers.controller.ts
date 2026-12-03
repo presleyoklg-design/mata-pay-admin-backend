@@ -15,8 +15,8 @@ export class CustomersController {
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  register(@Body() body: CustomerRegisterDto) {
-    return this.customers.register(body);
+  register(@Body() body: CustomerRegisterDto, @Req() request: CustomerAuthenticatedRequest) {
+    return this.customers.register(body, request.ip ?? 'unknown');
   }
 
   @Post('resend-verification')
