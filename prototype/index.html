@@ -1584,7 +1584,7 @@ function renderApiAuth(stage,error=""){
  const err=error?'<p id="api-auth-error" class="api-auth-error">'+apiEscape(error)+'</p>':'<p id="api-auth-error" class="api-auth-error" hidden></p>';
  if(stage==="login")apiAuthContent.innerHTML=`
   <form id="api-login-form">
-   <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" placeholder="https://votre-api.onrender.com" required autocomplete="url"></div>
+   <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://votre-api.onrender.com" required autocomplete="url"></div>
    <div class="api-auth-field"><label for="api-identifier">Identifiant professionnel</label><input id="api-identifier" required minlength="3" maxlength="80" autocomplete="username"></div>
    <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
    ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button><button type="button" id="api-demo-open">Ouvrir la démonstration locale</button></div>
