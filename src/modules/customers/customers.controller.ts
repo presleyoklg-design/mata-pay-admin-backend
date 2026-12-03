@@ -7,7 +7,6 @@ import { CustomerRegisterDto } from './dto/customer-register.dto';
 import { CustomersService } from './customers.service';
 
 @Public()
-@UseGuards(CustomerAuthGuard)
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
@@ -24,11 +23,13 @@ export class CustomersController {
     return this.customers.login(body.email, body.password, request.ip ?? 'unknown');
   }
 
+  @UseGuards(CustomerAuthGuard)
   @Get('me')
   getOwnProfile(@Req() request: CustomerAuthenticatedRequest) {
     return this.customers.getProfile(request.customerPrincipal!.customerId);
   }
 
+  @UseGuards(CustomerAuthGuard)
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@Req() request: CustomerAuthenticatedRequest): Promise<void> {
