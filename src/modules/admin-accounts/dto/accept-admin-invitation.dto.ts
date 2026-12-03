@@ -12,7 +12,7 @@ export class AcceptAdminInvitationDto {
 
   @IsString()
   @Length(2, 120)
-  @Matches(/\\S/)
+  @Matches(/\S/)
   fullName!: string;
 
   @IsString()
