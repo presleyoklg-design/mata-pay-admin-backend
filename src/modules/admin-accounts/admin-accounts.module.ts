@@ -12,6 +12,6 @@ import { EmailVerificationService } from './email-verification.service';
   imports: [PrismaModule, AuditModule],
   controllers: [AdminAccountsController, AdminAccountLifecycleController],
   providers: [AdminAccountsService, AdminAccountLifecycleService, BrevoEmailService, EmailVerificationService],
-  exports: [AdminAccountsService, AdminAccountLifecycleService, EmailVerificationService],
+  exports: [AdminAccountsService, AdminAccountLifecycleService, EmailVerificationService, BrevoEmailService],
 })
 export class AdminAccountsModule {}
