@@ -37,6 +37,8 @@ model AdminAccount {
   postedCustomerLedgerEntries CustomerLedgerEntry[]
   assignedCustomerCases CustomerCaseAssignment[] @relation("CaseAssignee")
   createdCustomerCaseAssignments CustomerCaseAssignment[] @relation("CaseAssigner")
+  issuedAdminInvitations AdminInvitation[] @relation("InvitationIssuer")
+  reviewedAdminApplications AdminApplication[] @relation("ApplicationReviewer")
 
   @@map("admin_accounts")
 }
@@ -151,6 +153,24 @@ enum CustomerAccountStatus {
   DISABLED
 }
 
+enum AdminInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+  DECLINED
+}
+
+enum AdminApplicationStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  NEEDS_INFORMATION
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
 enum CustomerVerificationChannel {
   PHONE
   EMAIL
@@ -190,6 +210,8 @@ model CustomerAccount {
   verifications   CustomerVerification[]
   requests        CustomerRequest[]
   savingsAccounts CustomerSavingsAccount[]
+  adminInvitations AdminInvitation[]
+  adminApplication AdminApplication?
 
   @@map("customer_accounts")
 }
@@ -311,4 +333,62 @@ model CustomerCaseAssignment {
   @@index([assignedAdminId, revokedAt, expiresAt])
   @@index([customerRequestId, revokedAt])
   @@map("customer_case_assignments")
+}
+
+
+/// Invitation nominative: role, service and scope are fixed by the issuer.
+/// The raw invitation token is never stored; only its SHA-256 hash is persisted.
+model AdminInvitation {
+  id                    String                @id @default(uuid()) @db.Uuid
+  inviteeEmail          String                @map("invitee_email")
+  customerAccountId     String?               @db.Uuid @map("customer_account_id")
+  roleId                String                @db.Uuid @map("role_id")
+  serviceCode           String                @map("service_code")
+  organizationScope     String                @map("organization_scope")
+  tokenHash             String                @unique @db.Char(64) @map("token_hash")
+  status                AdminInvitationStatus @default(PENDING)
+  createdByAdminId      String                @db.Uuid @map("created_by_admin_id")
+  expiresAt             DateTime              @map("expires_at")
+  acceptedAt            DateTime?             @map("accepted_at")
+  revokedAt             DateTime?             @map("revoked_at")
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+  customerAccount       CustomerAccount?      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  role                  Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdBy             AdminAccount          @relation("InvitationIssuer", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  application           AdminApplication?
+
+  @@index([inviteeEmail, status, expiresAt])
+  @@index([customerAccountId, status])
+  @@index([createdByAdminId, createdAt])
+  @@map("admin_invitations")
+}
+
+/// Professional application submitted after accepting an invitation.
+/// Document references point to protected storage; document bytes are not stored here.
+model AdminApplication {
+  id                    String                @id @default(uuid()) @db.Uuid
+  invitationId          String                @unique @db.Uuid @map("invitation_id")
+  customerAccountId     String                @unique @db.Uuid @map("customer_account_id")
+  legalName             String                @map("legal_name")
+  firstNames            String                @map("first_names")
+  contactPhone          String                @map("contact_phone")
+  requestedJobTitle     String                @map("requested_job_title")
+  serviceCode           String                @map("service_code")
+  professionalSummary   String?               @map("professional_summary")
+  supportingDocumentRefs String[]             @default([]) @map("supporting_document_refs")
+  status                AdminApplicationStatus @default(DRAFT)
+  submittedAt           DateTime?             @map("submitted_at")
+  reviewedByAdminId     String?               @db.Uuid @map("reviewed_by_admin_id")
+  reviewedAt            DateTime?             @map("reviewed_at")
+  reviewNote            String?               @map("review_note")
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+  invitation            AdminInvitation       @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  customerAccount       CustomerAccount        @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  reviewedBy            AdminAccount?          @relation("ApplicationReviewer", fields: [reviewedByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([status, submittedAt])
+  @@index([reviewedByAdminId, reviewedAt])
+  @@map("admin_applications")
 }
