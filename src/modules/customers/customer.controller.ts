@@ -20,6 +20,12 @@ export class CustomerController {
   @Public() @Post('login')
   login(@Body() body: CustomerLoginDto) { return this.customers.login(body.identifier, body.password); }
 
+  @UseGuards(CustomerAuthGuard) @Get('me')
+  me(@Req() req: any) { return this.customers.getOwnProfile(req.customerPrincipal.customerAccountId); }
+
+  @UseGuards(CustomerAuthGuard) @Post('logout')
+  logout(@Req() req: any) { return this.customers.logout(req.customerPrincipal.sessionId); }
+
   @UseGuards(CustomerAuthGuard) @Post('requests/deposits')
   deposit(@Req() req: any, @Body() body: CustomerDepositRequestDto, @Headers('idempotency-key') key: string) {
     return this.customers.createDeposit(req.customerPrincipal.customerAccountId, body, key);
