@@ -38,65 +38,17 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
-      - name: Report dependency vulnerabilities
+      - name: Audit all dependencies (fail on high or critical)
         shell: bash
         run: |
-          npm audit --json > npm-audit.json || true
-          node -e "
-            const audit = require('./npm-audit.json');
-            const meta = audit.metadata?.vulnerabilities ?? {};
-            console.log('npm audit summary:', JSON.stringify(meta));
-            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
-              console.log(JSON.stringify({
-                package: name,
-                severity: item.severity,
-                direct: item.isDirect,
-                range: item.range,
-                via: item.via,
-                effects: item.effects,
-                nodes: item.nodes,
-                fixAvailable: item.fixAvailable
-              }));
-            }
-          "
+          npm audit --json > npm-audit.json || node scripts/check-dependency-audit.cjs npm-audit.json
 
-      - name: Report production dependency vulnerabilities
+      - name: Audit production dependencies (fail on high or critical)
         shell: bash
         run: |
-          npm audit --omit=dev --json > npm-audit-production.json || true
-          node -e "
-            const audit = require('./npm-audit-production.json');
-            const meta = audit.metadata?.vulnerabilities ?? {};
-            console.log('Production dependency audit summary:', JSON.stringify(meta));
-            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
-              console.log(JSON.stringify({
-                package: name,
-                severity: item.severity,
-                range: item.range,
-                fixAvailable: item.fixAvailable
-              }));
-            }
-          "
-
-      - name: Report production dependency vulnerabilities without peer packages
-        shell: bash
-        run: |
-          npm audit --omit=dev --omit=peer --json > npm-audit-runtime.json || true
-          node -e "
-            const audit = require('./npm-audit-runtime.json');
-            const meta = audit.metadata?.vulnerabilities ?? {};
-            console.log('Production audit excluding peer packages:', JSON.stringify(meta));
-            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
-              console.log(JSON.stringify({
-                package: name,
-                severity: item.severity,
-                range: item.range,
-                fixAvailable: item.fixAvailable
-              }));
-            }
-          "
+          npm audit --omit=dev --json > npm-audit-production.json || node scripts/check-dependency-audit.cjs npm-audit-production.json
 
       - name: Upload dependency diagnostics
         if: always()
@@ -106,7 +58,6 @@ jobs:
           path: |
             npm-audit.json
             npm-audit-production.json
-            npm-audit-runtime.json
             package-lock.json
           if-no-files-found: warn
           retention-days: 7
