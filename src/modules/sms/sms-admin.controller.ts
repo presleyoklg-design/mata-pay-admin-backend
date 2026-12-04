@@ -1,4 +1,4 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Controller, Get, Req, UnauthorizedException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
 import { AuditService } from '../audit/audit.service';
@@ -16,6 +16,7 @@ export class SmsAdminController {
   @RequireAdminPermissions('admin.sms.dashboard.read')
   async status(@Req() request: AdminAuthenticatedRequest) {
     const principal = request.adminPrincipal;
+    if (!principal) throw new UnauthorizedException('Session administrateur requise.');
     const status = this.sms.getStatus();
 
     await this.audit.record({
