@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, refonte-professionnelle, stabilisation-preproduction, feature/authentification-client]
   pull_request:
-    branches: [main]
+    branches: [main, feature/authentification-client]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
