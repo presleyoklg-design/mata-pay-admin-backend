@@ -374,6 +374,22 @@ export class CustomersService {
     return { accessToken: rawToken, tokenType: 'Bearer' as const, expiresAt: expiresAt.toISOString() };
   }
 
+  async getAdminSummary() {
+    const [total, pendingEmailVerification, active, suspended] = await Promise.all([
+      this.prisma.customerAccount.count(),
+      this.prisma.customerAccount.count({ where: { status: 'PENDING' } }),
+      this.prisma.customerAccount.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.customerAccount.count({ where: { status: 'SUSPENDED' } }),
+    ]);
+    return {
+      total,
+      pendingEmailVerification,
+      active,
+      suspended,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   async getProfile(customerId: string) {
     const customer = await this.prisma.customerAccount.findUnique({
       where: { id: customerId },
