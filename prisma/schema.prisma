@@ -124,3 +124,50 @@ model AuditChainHead {
 
   @@map("audit_chain_head")
 }
+
+enum CustomerAccountStatus {
+  PENDING_REVIEW
+  ACTIVE
+  SUSPENDED
+}
+
+enum CustomerGender {
+  MAN
+  WOMAN
+  BUSINESS
+}
+
+model CustomerAccount {
+  id           String                @id @default(uuid()) @db.Uuid
+  fullName     String                @map("full_name")
+  phone        String                @unique
+  email        String?               @unique
+  passwordHash String                @map("password_hash")
+  country      String                @default("Congo")
+  city         String?
+  district     String?
+  neighborhood String?
+  birthDate    DateTime?             @map("birth_date") @db.Date
+  birthPlace   String?               @map("birth_place")
+  gender       CustomerGender?
+  status       CustomerAccountStatus @default(PENDING_REVIEW)
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  sessions     CustomerSession[]
+
+  @@index([status, createdAt])
+  @@map("customer_accounts")
+}
+
+model CustomerSession {
+  id        String          @id @default(uuid()) @db.Uuid
+  tokenHash String          @unique @map("token_hash") @db.Char(64)
+  customerId String         @db.Uuid @map("customer_id")
+  expiresAt DateTime        @map("expires_at")
+  createdAt DateTime        @default(now()) @map("created_at")
+  customer  CustomerAccount @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, expiresAt])
+  @@map("customer_sessions")
+}
+
