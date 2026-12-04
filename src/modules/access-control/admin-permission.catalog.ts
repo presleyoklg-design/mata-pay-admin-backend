@@ -36,6 +36,22 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.tasks.manage',
+    description: 'Créer et attribuer des tâches administratives dans un périmètre autorisé.',
+    risk: 'ELEVATED',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.tasks.read.all',
+    description: 'Consulter les tâches administratives de tous les comptes dans un périmètre autorisé.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.profile.read',
     description: 'Consulter uniquement son propre profil administrateur.',
     risk: 'LOW',
