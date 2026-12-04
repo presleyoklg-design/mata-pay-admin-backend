@@ -84,7 +84,7 @@ export class SmsAdminService {
         : !textbeeStatus?.connected
           ? 'Textbee ne répond pas ou les identifiants API sont invalides. Vérifiez la configuration côté serveur.'
           : !deviceReady
-            ? 'Le téléphone Android Textbee est absent ou désactivé. Vérifiez son état dans Textbee.'
+            ? 'Le téléphone Android Textbee est absent, désactivé ou son dernier signal de présence est trop ancien. Vérifiez son état dans Textbee.'
             : liveMode
               ? 'Passerelle Textbee prête. Les envois réels sont activés par SMS_MODE=live.'
               : 'Passerelle Textbee vérifiée. En mode test, seuls les numéros autorisés dans TEXTBEE_TEST_RECIPIENTS peuvent recevoir un SMS réel.',
