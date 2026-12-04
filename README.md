@@ -231,4 +231,4 @@ Le parcours utilise le domaine client déjà présent sur `refonte-professionnel
 
 L'interface ADMIN dispose d'une page **Comptes clients** avec uniquement des indicateurs consolidés via `GET /api/v1/admin/customers/summary`. Cette route exige `admin.statistics.read` et n'expose aucun nom, e-mail ou téléphone. L'accès aux dossiers individuels reste distinct et soumis aux règles de besoin d'en connaître, de périmètre, de justification et de journalisation. Aucune permission n'est attribuée automatiquement par cette évolution.
 
-La migration `20261204120000_add_customer_profile_fields` est additive. Elle doit passer par la CI et être appliquée à l'environnement de production uniquement après validation et sauvegarde.
+La migration `20261204120000_add_customer_profile_fields` est additive. Elle doit passer par la CI et être appliquée à l'environnement de production uniquement après validation et sauvegarde. Voir aussi la [checklist de validation avant ouverture](docs/customer-registration-release-checklist.md).
