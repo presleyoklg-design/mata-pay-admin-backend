@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
 import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
 import { PrismaService } from '../../database/prisma.service';
+import { SmsAdminService } from '../sms/sms-admin.service';
 
 const KEY_LENGTH = 64;
 const SCRYPT_N = 16_384;
@@ -26,6 +27,7 @@ export class CustomersService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
     private readonly brevo: BrevoEmailService,
+    private readonly sms: SmsAdminService,
   ) {}
 
   private verificationHash(accountId: string, email: string, code: string): string {
@@ -297,13 +299,206 @@ export class CustomersService {
     return result;
   }
 
-  async login(emailInput: string, password: string, clientIp = 'unknown') {
-    const email = emailInput.trim().toLowerCase();
-    const bucketIds = await this.checkRateLimit(email, clientIp);
-    const account = await this.prisma.customerAccount.findUnique({
-      where: { email },
-      select: { id: true, passwordHash: true, status: true },
+
+  async registerWithPhone(input: { phone: string; fullName: string; password: string }, clientIp = 'unknown') {
+    const phone = input.phone.trim();
+    const fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    const registrationBuckets = await this.checkRegistrationRateLimit(phone, clientIp);
+    await this.recordFailure(registrationBuckets);
+
+    const existing = await this.prisma.customerAccount.findFirst({
+      where: { phone },
+      select: { id: true },
     });
+    if (existing) throw new ConflictException('Impossible de créer un compte avec ce numéro.');
+
+    const passwordHash = await this.hashPassword(input.password);
+    const code = randomInt(100000, 1_000_000).toString();
+    const challengeId = randomUUID();
+    const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+
+    try {
+      const customer = await this.prisma.$transaction(async tx => {
+        const created = await tx.customerAccount.create({
+          data: { email: null, fullName, phone, passwordHash, status: 'PENDING' },
+          select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true },
+        });
+        await tx.customerPhoneVerification.create({
+          data: {
+            id: challengeId,
+            customerAccountId: created.id,
+            phone,
+            codeHash: this.verificationHash(created.id, phone, code),
+            expiresAt,
+          },
+        });
+        await this.audit.recordWithinTransaction(tx, {
+          actorAccountId: created.id, actorType: 'SYSTEM', action: 'CUSTOMER_ACCOUNT_REGISTERED_PENDING_PHONE_VERIFICATION',
+          targetAccountId: created.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
+          reason: 'Création d’un compte client sans adresse e-mail, en attente de vérification du numéro.',
+          outcome: 'SUCCESS',
+        });
+        return created;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      try {
+        await this.sms.sendVerificationCode(phone, code, 10);
+      } catch {
+        await this.prisma.customerPhoneVerification.updateMany({
+          where: { id: challengeId, consumedAt: null },
+          data: { consumedAt: new Date() },
+        });
+        throw new HttpException(
+          'Le compte est créé mais le SMS de vérification n’a pas pu être envoyé. Réessayez plus tard.',
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      return {
+        status: 'PENDING_PHONE_VERIFICATION' as const,
+        customer,
+        expiresAt: expiresAt.toISOString(),
+        message: 'Un code de vérification a été envoyé par SMS.',
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Impossible de créer un compte avec ce numéro.');
+      }
+      throw error;
+    }
+  }
+
+  async resendPhoneVerification(phoneInput: string) {
+    const phone = phoneInput.trim();
+    const account = await this.prisma.customerAccount.findFirst({
+      where: { phone },
+      select: { id: true, status: true },
+    });
+    if (!account || account.status !== 'PENDING') {
+      return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+    }
+
+    const now = new Date();
+    const dailyCount = await this.prisma.customerPhoneVerification.count({
+      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+    });
+    const recent = await this.prisma.customerPhoneVerification.findFirst({
+      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 60 * 1000) } },
+      select: { id: true },
+    });
+    if (dailyCount >= 5 || recent) return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+
+    const code = randomInt(100000, 1_000_000).toString();
+    const challengeId = randomUUID();
+    const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
+    await this.prisma.$transaction(async tx => {
+      await tx.customerPhoneVerification.updateMany({
+        where: { customerAccountId: account.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      await tx.customerPhoneVerification.create({
+        data: {
+          id: challengeId,
+          customerAccountId: account.id,
+          phone,
+          codeHash: this.verificationHash(account.id, phone, code),
+          expiresAt,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_PHONE_VERIFICATION_RESENT',
+        targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
+        reason: 'Nouvelle émission contrôlée d’un code de vérification SMS client.',
+        outcome: 'SUCCESS',
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    try {
+      await this.sms.sendVerificationCode(phone, code, 10);
+    } catch {
+      await this.prisma.customerPhoneVerification.updateMany({
+        where: { id: challengeId, consumedAt: null }, data: { consumedAt: new Date() },
+      });
+      throw new HttpException('Envoi du SMS indisponible. Réessayez plus tard.', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+  }
+
+  async confirmPhone(phoneInput: string, code: string) {
+    const phone = phoneInput.trim();
+    const now = new Date();
+    const result = await this.prisma.$transaction(async tx => {
+      const account = await tx.customerAccount.findFirst({
+        where: { phone },
+        select: { id: true, status: true, phoneVerifiedAt: true },
+      });
+      if (!account || account.status !== 'PENDING' || account.phoneVerifiedAt) {
+        return { status: 'INVALID' as const };
+      }
+      const challenge = await tx.customerPhoneVerification.findFirst({
+        where: {
+          customerAccountId: account.id, phone, consumedAt: null,
+          expiresAt: { gt: now }, attempts: { lt: MAX_VERIFICATION_ATTEMPTS },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (!challenge) return { status: 'INVALID' as const };
+      const changed = await tx.customerPhoneVerification.updateMany({
+        where: { id: challenge.id, consumedAt: null, attempts: challenge.attempts, expiresAt: { gt: now } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (changed.count !== 1) return { status: 'INVALID' as const };
+
+      const expected = Buffer.from(challenge.codeHash, 'hex');
+      const supplied = Buffer.from(this.verificationHash(account.id, phone, code), 'hex');
+      const valid = expected.length === supplied.length && timingSafeEqual(expected, supplied);
+      if (!valid) {
+        if (challenge.attempts + 1 >= MAX_VERIFICATION_ATTEMPTS) {
+          await tx.customerPhoneVerification.updateMany({
+            where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now },
+          });
+        }
+        await this.audit.recordWithinTransaction(tx, {
+          actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_PHONE_VERIFICATION_DENIED',
+          targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challenge.id,
+          reason: 'Code SMS incorrect ou expiré.', outcome: 'DENIED',
+        });
+        return { status: 'INVALID' as const };
+      }
+
+      await tx.customerPhoneVerification.update({
+        where: { id: challenge.id }, data: { consumedAt: now },
+      });
+      const activated = await tx.customerAccount.update({
+        where: { id: account.id },
+        data: { status: 'ACTIVE', phoneVerifiedAt: now },
+        select: { id: true, email: true, fullName: true, phone: true, status: true, phoneVerifiedAt: true },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_PHONE_VERIFIED',
+        targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challenge.id,
+        reason: 'Numéro de téléphone confirmé ; compte client activé.', outcome: 'SUCCESS',
+      });
+      return { status: 'VERIFIED' as const, customer: activated };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if (result.status !== 'VERIFIED') {
+      throw new UnauthorizedException('Code incorrect, expiré ou déjà utilisé.');
+    }
+    return result;
+  }
+
+  async login(emailInput: string, password: string, clientIp = 'unknown') {
+    const identifier = emailInput.trim().toLowerCase();
+    const bucketIds = await this.checkRateLimit(identifier, clientIp);
+    const account = identifier.startsWith('+')
+      ? await this.prisma.customerAccount.findFirst({
+          where: { phone: identifier },
+          select: { id: true, passwordHash: true, status: true },
+        })
+      : await this.prisma.customerAccount.findUnique({
+          where: { email: identifier },
+          select: { id: true, passwordHash: true, status: true },
+        });
     const valid = account ? await this.verifyPassword(password, account.passwordHash) : false;
     if (!account || !valid || account.status !== 'ACTIVE') {
       if (!account) await this.derive(password, Buffer.alloc(16, 9));
