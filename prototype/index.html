@@ -1328,7 +1328,7 @@ function smsCenter(){
    <div class="panel" style="padding:18px"><div class="panel-h"><div><h3>Alertes opérationnelles</h3><p>Alertes persistées dans le backend.</p></div><button class="btn btn-sm" type="button" id="sms-refresh-monitoring">Actualiser</button></div><div id="sms-alert-list" class="record-list"><div class="empty-state">Chargement des alertes…</div></div></div>
    <div class="panel" style="padding:18px"><div class="panel-h"><div><h3>Derniers événements SMS</h3><p>Historique technique, sans contenu des messages.</p></div></div><div id="sms-event-list" class="record-list"><div class="empty-state">Chargement des événements…</div></div></div>
   </div>
-  <div class="notice notice-info" style="margin-top:14px">Le fournisseur SMS n’est pas encore connecté. Les événements et alertes ne seront alimentés automatiquement qu’après intégration d’un fournisseur et de ses callbacks authentifiés. Aucun crédit, quota ou envoi fictif n’est affiché.</div>
+  <div class="notice notice-info" style="margin-top:14px">L’adaptateur Textbee et la réception des callbacks signés sont intégrés au backend. L’envoi réel reste conditionné à la configuration privée de la clé API, de l’appareil Android et des numéros de test autorisés. Aucun crédit ou quota non vérifié n’est affiché.</div>
  </section>`;
 }
 async function refreshSmsStatus(){
@@ -1337,12 +1337,12 @@ async function refreshSmsStatus(){
  msg.textContent="Vérification du backend…";
  try{
   const data=await apiRequest("/admin/sms/status",{method:"GET"});
-  state.textContent=data.configured?"Paramètres présents":"Non configuré";
+  state.textContent=data.mode==="LIVE_READY"?"Passerelle active":data.mode==="TEST_CONFIGURED"?"Passerelle prête pour test":data.mode==="DEVICE_NOT_READY"?"Téléphone non prêt":data.mode==="PROVIDER_UNAVAILABLE"?"Fournisseur indisponible":"Non configuré";
   document.getElementById("sms-sent-count").textContent=data.sentThisMonth??"—";
   document.getElementById("sms-failed-count").textContent=data.failedThisMonth??"—";
   document.getElementById("sms-balance").textContent=data.balance??"—";
   msg.textContent=data.message||"Statut reçu.";
-  details.innerHTML=[["Fournisseur",data.provider||"Aucun"],["Identifiant expéditeur",data.senderId||"Non défini"],["Mode",data.mode||"Inconnu"],["Alertes ouvertes",data.openAlerts??0],["Dernier événement",data.lastEventAt||"Aucun"],["Secours multi-fournisseur",data.failoverConfigured?"Configuré":"Non configuré"],["Dernière vérification fournisseur",data.lastProviderCheckAt||"Non disponible"]].map(([k,v])=>'<div class="record-detail-row"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
+  details.innerHTML=[["Fournisseur",data.provider||"Aucun"],["Téléphone passerelle",data.device?.model||data.device?.name||"Non enregistré"],["Connexion Textbee",data.providerConnection?.connected?"Connectée":"Non vérifiée"],["Téléphone prêt",data.deviceReady?"Oui":"Non"],["Mode",data.mode||"Inconnu"],["SMS acceptés ce mois",data.acceptedThisMonth??0],["SMS envoyés ce mois",data.sentThisMonth??0],["Alertes ouvertes",data.openAlerts??0],["Dernier événement",data.lastEventAt||"Aucun"],["Secours multi-fournisseur",data.failoverConfigured?"Configuré":"Non configuré"],["Dernière vérification fournisseur",data.lastProviderCheckAt||"Non disponible"]].map(([k,v])=>'<div class="record-detail-row"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
   await refreshSmsMonitoring();
  }catch(error){
   state.textContent="Accès non vérifié";
