@@ -15,6 +15,7 @@ describe('CustomersService profile and session rules', () => {
   const audit = { recordWithinTransaction: jest.fn() };
   const config = { get: jest.fn() };
   const brevo = { sendCustomerVerificationCode: jest.fn() };
+  const sms = { assertReadyToSend: jest.fn(), sendVerificationCode: jest.fn() };
   let service: CustomersService;
 
   beforeEach(() => {
@@ -24,6 +25,7 @@ describe('CustomersService profile and session rules', () => {
       audit as never,
       config as never,
       brevo as never,
+      sms as never,
     );
     prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
       callback(prisma),
