@@ -552,10 +552,13 @@ export class CustomersService {
     }
     return this.prisma.$transaction(async tx => {
       const current = await tx.customerAccount.findUnique({
-        where: { id: customerId }, select: { id: true, status: true },
+        where: { id: customerId }, select: { id: true, status: true, email: true },
       });
       if (!current || current.status !== 'ACTIVE') {
         throw new UnauthorizedException('Compte client indisponible.');
+      }
+      if (input.phone === null && !current.email) {
+        throw new HttpException('Un compte sans adresse e-mail doit conserver un numéro de téléphone.', HttpStatus.BAD_REQUEST);
       }
       const updated = await tx.customerAccount.update({
         where: { id: customerId }, data,
