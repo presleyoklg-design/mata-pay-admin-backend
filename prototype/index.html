@@ -462,6 +462,8 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .api-recovery-list code{background:#f2f4f6;padding:8px;border-radius:6px;text-align:center}
 @media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{left:10px;right:10px;bottom:10px;justify-content:space-between}.api-recovery-list{grid-template-columns:1fr}}
 </style>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./matapay-admin-icon.jpg">
 </head>
 <body>
   <section id="api-auth-gate" class="api-auth-gate" aria-live="polite">
@@ -1667,6 +1669,16 @@ document.getElementById("api-session-logout").addEventListener("click",async()=>
 
 render();
 lockApiSession();
+</script>
+
+<script>
+  // Enregistrement PWA global du portail, sans modifier son interface.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" })
+        .catch(error => console.warn("Installation PWA indisponible :", error));
+    });
+  }
 </script>
 </body>
 </html>
