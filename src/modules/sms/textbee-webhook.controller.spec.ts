@@ -33,10 +33,11 @@ describe('TextbeeWebhookController', () => {
       $transaction: jest.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
     };
     const config = {
-      get: jest.fn((key: string) => ({
-        TEXTBEE_WEBHOOK_SECRET: secret,
-        TEXTBEE_DEVICE_ID: 'device-test',
-      })[key]),
+      get: jest.fn((key: string) => key === 'TEXTBEE_WEBHOOK_SECRET'
+        ? secret
+        : key === 'TEXTBEE_DEVICE_ID'
+          ? 'device-test'
+          : undefined),
     };
     controller = new TextbeeWebhookController(
       config as unknown as ConfigService,
