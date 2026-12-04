@@ -474,16 +474,18 @@ enum CustomerAccountStatus {
 
 model CustomerAccount {
   id           String                @id @default(uuid()) @db.Uuid
-  email        String                @unique
+  email        String?               @unique
   fullName     String                @map("full_name")
   phone        String?
   passwordHash String                @map("password_hash")
   status       CustomerAccountStatus @default(PENDING)
   emailVerifiedAt DateTime? @map("email_verified_at")
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
   createdAt    DateTime              @default(now()) @map("created_at")
   updatedAt    DateTime              @updatedAt @map("updated_at")
   sessions     CustomerSession[]
   emailVerifications CustomerEmailVerification[]
+  phoneVerifications CustomerPhoneVerification[]
 
   @@index([status, createdAt])
   @@map("customer_accounts")
@@ -529,6 +531,22 @@ model CustomerEmailVerification {
   @@map("customer_email_verifications")
 }
 
+
+model CustomerPhoneVerification {
+  id                String          @id @default(uuid()) @db.Uuid
+  customerAccountId String          @db.Uuid @map("customer_account_id")
+  phone             String
+  codeHash          String          @db.Char(64) @map("code_hash")
+  expiresAt         DateTime        @map("expires_at")
+  attempts          Int             @default(0)
+  consumedAt        DateTime?       @map("consumed_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([customerAccountId, consumedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("customer_phone_verifications")
+}
 
 /// Provider-neutral delivery metadata. Never store OTP values or message bodies.
 model SmsDeliveryEvent {
