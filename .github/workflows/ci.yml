@@ -2,7 +2,7 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, inscription-clients-v0.1]
   pull_request:
     branches: [main]
 
