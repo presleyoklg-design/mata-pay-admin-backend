@@ -18,9 +18,12 @@ Variables à définir dans l'environnement privé du serveur :
 - TEXTBEE_TEST_RECIPIENTS : liste séparée par des virgules de numéros E.164 autorisés à recevoir de vrais SMS pendant les essais ;
 - TEXTBEE_API_KEY : clé API privée ;
 - TEXTBEE_DEVICE_ID : identifiant du téléphone Android associé ;
-- TEXTBEE_BASE_URL=https://api.textbee.dev/api/v1.
+- TEXTBEE_BASE_URL=https://api.textbee.dev/api/v1 ;
+- TEXTBEE_WEBHOOK_SECRET : secret de signature de l'abonnement webhook Textbee.
 
 Ne jamais enregistrer les identifiants dans Git, le navigateur ou les journaux. Ne jamais transmettre la clé API aux administrateurs via l'interface.
+
+**Important :** SMS_MODE=test n'est pas une simulation. Les numéros autorisés dans TEXTBEE_TEST_RECIPIENTS reçoivent de vrais SMS via la carte SIM Android.
 
 ## Inscription client sans adresse e-mail
 
@@ -42,24 +45,37 @@ L'inscription e-mail existante continue de fonctionner. Le champ e-mail est dés
 - GET /api/v1/admin/sms/alerts : alertes opérationnelles ;
 - PATCH /api/v1/admin/sms/alerts/:id/acknowledge : prise en compte d'une alerte.
 
-Les rôles SA, DG, ADM, RS, AG, CI, SEC et AC disposent des droits de consultation. Les permissions de modification restent séparées. Aucun OTP, contenu de message ou secret fournisseur n'est visible dans le Centre SMS.
+Les rôles SA, DG, ADM, RS, AG, CI, SEC et AC disposent des droits de consultation du statut, des événements et des alertes SMS, après synchronisation du catalogue par le seed. Les permissions de modification restent séparées et ne sont pas attribuées par ce seed. Aucun OTP, contenu de message ou secret fournisseur n'est visible dans le Centre SMS.
 
 Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas une livraison finale. Les événements locaux enregistrent donc le statut ACCEPTED et ne le présentent pas comme une livraison confirmée.
+
+## Abonnement webhook Textbee
+
+Créer l'abonnement depuis le tableau de bord Textbee (Webhooks) avec :
+- URL publique HTTPS : https://<domaine-api>/api/v1/webhooks/textbee ;
+- événements : MESSAGE_SENT, MESSAGE_DELIVERED, MESSAGE_FAILED et UNKNOWN_STATE ;
+- un secret de signature d'au moins 20 caractères.
+
+La valeur du secret configurée dans l'abonnement Textbee doit être exactement la même que TEXTBEE_WEBHOOK_SECRET dans l'environnement privé du backend. Chaque abonnement a son propre secret. Ne pas utiliser la clé API Textbee comme secret webhook.
+
+Le backend vérifie X-Textbee-Signature sur le corps brut, avec HMAC-SHA256 de <timestamp>.<raw body>, une fenêtre de 300 secondes et une comparaison en temps constant. Les doublons sont écartés par idempotencyKey. Textbee ne garantit pas l'ordre des événements : SENT ne peut pas remplacer un état plus avancé ; UNKNOWN_STATE reste provisoire et peut être remplacé par un événement confirmé DELIVERED ou FAILED. Les états finaux DELIVERED et FAILED ne se remplacent pas mutuellement.
+
+Le contenu du champ message n'est jamais enregistré ni journalisé, car il peut contenir un code OTP. Les erreurs du fournisseur sont réduites à un code technique stable.
 
 ## Migration et activation
 
 1. Installer les dépendances et générer le client Prisma : npm install && npx prisma generate.
 2. Valider le schéma : npx prisma validate.
 3. Appliquer les migrations : npx prisma migrate deploy.
-4. Synchroniser les droits de lecture : npm run db:seed.
+4. Synchroniser les rôles et droits de lecture SMS : npm run db:seed.
 5. Définir les variables Textbee sur l'hébergement, puis vérifier GET /api/v1/admin/sms/status.
-6. Garder SMS_MODE=test et renseigner uniquement les numéros de test dans TEXTBEE_TEST_RECIPIENTS ; ces numéros reçoivent de vrais SMS via la SIM. Passer à SMS_MODE=live uniquement après validation opérationnelle.
+6. Garder SMS_MODE=test et renseigner uniquement les numéros de test dans TEXTBEE_TEST_RECIPIENTS ; ces numéros reçoivent de vrais SMS via la SIM. Passer à SMS_MODE=live uniquement après validation opérationnelle et approbation explicite.
 
 ## Limites qui restent à traiter avant la production
 
 - Aucun téléphone Android Textbee n'a été enregistré ou vérifié dans ce dépôt.
 - Aucun identifiant API Textbee réel n'a été fourni ; aucun SMS réel n'a été envoyé depuis cette intégration.
-- Le webhook signé est codé, mais sa souscription doit encore être créée dans le tableau de bord Textbee avec les événements MESSAGE_SENT, MESSAGE_DELIVERED, MESSAGE_FAILED et UNKNOWN_STATE. Le même secret aléatoire d'au moins 20 caractères doit être renseigné dans TEXTBEE_WEBHOOK_SECRET côté serveur.
+- L'abonnement webhook doit être créé dans le tableau de bord Textbee et son URL doit être publiquement accessible en HTTPS.
 - Le solde et le quota ne sont pas exposés par les compteurs de statistiques ; ils restent affichés comme inconnus.
 - Les seuils d'alerte automatiques, la recharge et le fournisseur secondaire de secours ne sont pas encore implémentés.
 - Le service d'envoi OTP est appelé par le nouveau parcours téléphone. En mode test, seuls les numéros autorisés reçoivent de vrais SMS ; en mode live, les numéros E.164 valides sont acceptés.
