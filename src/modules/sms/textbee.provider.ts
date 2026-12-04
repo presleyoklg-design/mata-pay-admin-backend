@@ -11,6 +11,16 @@ type TextbeeDevice = {
   lastSeenAt?: string;
 };
 
+type TextbeeHealth = {
+  configured: boolean;
+  connected: boolean;
+  deviceReady: boolean;
+  device: { name: string | null; model: string | null; enabled: boolean; isDefault: boolean } | null;
+  accountTotals: { sentAllTime: number | null; registeredDevices: number | null } | null;
+  reason: string | null;
+  checkedAt: Date;
+};
+
 @Injectable()
 export class TextbeeProvider {
   private readonly baseUrl: string;
@@ -62,12 +72,14 @@ export class TextbeeProvider {
     return (await response.json()) as T;
   }
 
-  async checkConnection() {
+  async checkConnection(): Promise<TextbeeHealth> {
     if (!this.isConfigured()) {
       return {
         configured: false,
         connected: false,
         deviceReady: false,
+        device: null,
+        accountTotals: null,
         reason: 'TEXTBEE_CREDENTIALS_OR_DEVICE_MISSING',
         checkedAt: new Date(),
       };
@@ -108,6 +120,8 @@ export class TextbeeProvider {
         configured: true,
         connected: false,
         deviceReady: false,
+        device: null,
+        accountTotals: null,
         reason:
           error instanceof ServiceUnavailableException
             ? error.message
