@@ -1,31 +1,43 @@
 # Centre SMS MATA-PAY ADMIN
 
-## Current implementation
+## Fonctionnalités livrées dans cette branche
 
-- `GET /api/v1/admin/sms/status` is protected by the administrator session guard and the `admin.sms.dashboard.read` permission.
-- Every status consultation is written to the tamper-evident audit chain.
-- The response never returns OTP values or provider API secrets.
-- The dashboard is available as the **Centre SMS** navigation page in the admin prototype.
-- Provider credentials are optional environment variables: `SMS_PROVIDER`, `SMS_API_KEY`, and `SMS_SENDER_ID`.
+- `GET /api/v1/admin/sms/status` : état du service et compteurs calculés depuis PostgreSQL.
+- `GET /api/v1/admin/sms/events?limit=50` : derniers événements de livraison, avec destinataire masqué et sans contenu SMS/OTP.
+- `GET /api/v1/admin/sms/alerts` : alertes opérationnelles ouvertes et traitées.
+- `PATCH /api/v1/admin/sms/alerts/:id/acknowledge` : prise en compte d'une alerte, protégée par permission et journalisée.
+- Les consultations sensibles et accusés de prise en compte sont écrits dans la chaîne d'audit.
+- Les rôles administratifs SA, DG, ADM, RS, AG, CI, SEC et AC reçoivent, au lancement du seed, les permissions de lecture du statut et des événements SMS.
+- La permission de modification des alertes et celle de configuration du fournisseur restent distinctes et ne sont pas attribuées automatiquement.
+- Les modèles PostgreSQL stockent uniquement les métadonnées nécessaires. Aucun code OTP ni contenu de message n'est stocké ou retourné.
 
-## Not yet connected
+## Migration et synchronisation
 
-No SMS provider SDK/API is configured. Consequently, balance, monthly sent/failed counts, delivery history, and failover remain unavailable and are deliberately returned as `null` or `false`, not fabricated.
+1. Installer les dépendances et générer le client Prisma : `npm ci && npx prisma generate`.
+2. Appliquer la migration : `npx prisma migrate deploy`.
+3. Synchroniser le catalogue et les permissions de lecture : `npm run db:seed`.
 
-## Permissions
+Le seed conserve les rôles et autres permissions existants ; il ajoute uniquement les deux droits de lecture SMS aux huit profils établis.
 
-The permission catalogue now contains:
-- `admin.sms.dashboard.read`
-- `admin.sms.events.read`
-- `admin.sms.alerts.manage`
-- `admin.sms.provider.manage`
+## Limites restantes — aucune intégration SMS réelle
 
-The catalogue is vocabulary only. It does not grant permissions to roles or administrator accounts. The approved role grants must be made through the existing access-change request and independent approval workflow. In particular, grant dashboard read access to every intended active administrator role; reserve provider configuration for specifically authorized administrators.
+Aucun fournisseur n'est encore sélectionné ou connecté. Les variables `SMS_PROVIDER`, `SMS_API_KEY` et `SMS_SENDER_ID` ne constituent pas à elles seules un adaptateur fonctionnel. Il n'y a pas encore :
+- d'envoi réel de SMS ;
+- de réception authentifiée des callbacks fournisseur ;
+- de création automatique des événements de livraison ;
+- de lecture du solde ou du quota fournisseur ;
+- de seuils automatiques d'alerte, de recharge ou de bascule vers un fournisseur secondaire.
 
-## Production follow-up
+Les compteurs reflètent donc uniquement les événements réellement présents dans la base, et peuvent rester à zéro tant que l'adaptateur n'est pas branché. Aucun chiffre fictif n'est affiché.
 
-1. Select and contract an SMS provider that supports Congo-Brazzaville OTP delivery.
-2. Store its credentials in the deployment secret manager, never in Git.
-3. Implement provider balance, delivery callbacks, event persistence, alert thresholds, and secondary-provider failover.
-4. Assign the read-only dashboard permission to all intended administrator roles through the access-control workflow.
-5. Add and run automated tests, then verify a real delivery using a controlled test number.
+## Sécurité
+
+- Les secrets fournisseur restent côté serveur et ne sont jamais renvoyés par l'API.
+- Les OTP et les corps des SMS ne doivent jamais être persistés dans ces tables.
+- Les destinataires sont masqués avant insertion.
+- Les permissions d'administration du fournisseur restent réservées à un processus de validation renforcée.
+- Les opérations de lecture et de prise en compte sont auditées.
+
+## Prochaine étape de production
+
+Choisir un fournisseur prenant en charge les SMS OTP vers le Congo-Brazzaville, puis développer son adaptateur (envoi, statut, solde, signature des callbacks), les seuils d'alerte, et le basculement vers un second fournisseur. Cette étape nécessite les identifiants fournisseur et un environnement de test ; elle ne peut pas être déclarée opérationnelle avant un test de livraison réel.
