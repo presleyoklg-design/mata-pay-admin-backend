@@ -301,8 +301,8 @@ export class CustomersService {
 
 
   async registerWithPhone(input: { phone: string; fullName: string; password: string }, clientIp = 'unknown') {
-    await this.sms.assertReadyToSend(phone);
     const phone = input.phone.trim();
+    await this.sms.assertReadyToSend(phone);
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const registrationBuckets = await this.checkRegistrationRateLimit(phone, clientIp);
     await this.recordFailure(registrationBuckets);
