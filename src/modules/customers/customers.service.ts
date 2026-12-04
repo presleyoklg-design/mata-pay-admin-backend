@@ -303,7 +303,7 @@ export class CustomersService {
   async registerWithPhone(input: { phone: string; fullName: string; password: string }, clientIp = 'unknown') {
     await this.sms.assertReadyToSend(phone);
     const phone = input.phone.trim();
-    const fullName = input.fullName.trim().replace(/\\s+/g, ' ');
+    const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const registrationBuckets = await this.checkRegistrationRateLimit(phone, clientIp);
     await this.recordFailure(registrationBuckets);
 
@@ -377,7 +377,7 @@ export class CustomersService {
     if (!account || !['PENDING', 'ACTIVE'].includes(account.status) || account.phoneVerifiedAt) {
       return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
     }
-    await this.sms.assertReadyToSend();
+    await this.sms.assertReadyToSend(phone);
 
     const now = new Date();
     const dailyCount = await this.prisma.customerPhoneVerification.count({
