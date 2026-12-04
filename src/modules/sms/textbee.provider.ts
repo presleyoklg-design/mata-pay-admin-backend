@@ -9,13 +9,15 @@ type TextbeeDevice = {
   model?: string;
   sentSMSCount?: number;
   lastSeenAt?: string;
+  lastHeartbeat?: string;
+  heartbeatIntervalMinutes?: number;
 };
 
 type TextbeeHealth = {
   configured: boolean;
   connected: boolean;
   deviceReady: boolean;
-  device: { name: string | null; model: string | null; enabled: boolean; isDefault: boolean } | null;
+  device: { name: string | null; model: string | null; enabled: boolean; isDefault: boolean; lastHeartbeat: string | null; heartbeatFresh: boolean } | null;
   accountTotals: { sentAllTime: number | null; registeredDevices: number | null } | null;
   reason: string | null;
   checkedAt: Date;
@@ -93,7 +95,10 @@ export class TextbeeProvider {
       ]);
       const devices = Array.isArray(devicesResponse.data) ? devicesResponse.data : [];
       const device = devices.find((item) => item._id === this.deviceId);
-      const deviceReady = Boolean(device?.enabled);
+      const heartbeatAt = device?.lastHeartbeat ? Date.parse(device.lastHeartbeat) : Number.NaN;
+      const heartbeatWindowMs = (device?.heartbeatIntervalMinutes ?? 30) * 2 * 60_000;
+      const heartbeatFresh = Number.isFinite(heartbeatAt) && Date.now() - heartbeatAt <= heartbeatWindowMs;
+      const deviceReady = Boolean(device?.enabled && heartbeatFresh);
 
       return {
         configured: true,
@@ -105,13 +110,15 @@ export class TextbeeProvider {
               model: device.model ?? null,
               enabled: Boolean(device.enabled),
               isDefault: Boolean(device.isDefault),
+              lastHeartbeat: device.lastHeartbeat ?? null,
+              heartbeatFresh,
             }
           : null,
         accountTotals: {
           sentAllTime: statsResponse.data?.totalSentSMSCount ?? null,
           registeredDevices: statsResponse.data?.totalDeviceCount ?? devices.length,
         },
-        reason: device ? (deviceReady ? null : 'TEXTBEE_DEVICE_DISABLED') : 'TEXTBEE_DEVICE_NOT_FOUND',
+        reason: !device ? 'TEXTBEE_DEVICE_NOT_FOUND' : !device.enabled ? 'TEXTBEE_DEVICE_DISABLED' : !heartbeatFresh ? 'TEXTBEE_DEVICE_HEARTBEAT_STALE' : null,
         checkedAt: new Date(),
       };
     } catch (error) {
