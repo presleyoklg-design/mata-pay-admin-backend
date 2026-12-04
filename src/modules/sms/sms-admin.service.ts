@@ -95,6 +95,16 @@ export class SmsAdminService {
     };
   }
 
+  async assertReadyToSend(): Promise<void> {
+    if (this.config.get<string>('SMS_MODE') !== 'live') {
+      throw new ServiceUnavailableException('SMS_LIVE_MODE_DISABLED');
+    }
+    const health = await this.textbee.checkConnection();
+    if (!health.configured || !health.connected || !health.deviceReady) {
+      throw new ServiceUnavailableException('TEXTBEE_DEVICE_NOT_READY');
+    }
+  }
+
   /**
    * Internal integration point for customer phone verification.
    * The caller must generate and verify the OTP; this method never stores it.
