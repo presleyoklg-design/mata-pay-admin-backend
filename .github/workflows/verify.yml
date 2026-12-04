@@ -1,0 +1,33 @@
+name: Verify MATA-PAY Admin
+
+on:
+  push:
+    branches:
+      - preparation-pwa-admin-2026-12-04
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mata_pay_admin?schema=public
+      MFA_REQUIRED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Build backend
+        run: npm run build
+      - name: Run tests
+        run: npm test -- --passWithNoTests
