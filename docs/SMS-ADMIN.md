@@ -29,7 +29,7 @@ Les routes ajoutées :
 - POST /api/v1/customers/verify-phone : confirme le code et active le compte ;
 - POST /api/v1/customers/login : accepte l'adresse e-mail ou le numéro E.164 comme identifiant.
 
-Le numéro doit être au format international E.164, par exemple +242XXXXXXXXX. Les codes sont à six chiffres, expirent après dix minutes, sont limités à cinq tentatives et ne sont jamais stockés en clair. Les demandes de renvoi sont limitées à cinq par jour et espacées d'au moins une minute.
+Le numéro doit être au format international E.164, par exemple +242XXXXXXXXX. Avant l'envoi, le backend vérifie que le téléphone Textbee est activé et que son dernier heartbeat date de moins de deux intervalles prévus. Les codes sont à six chiffres, expirent après dix minutes, sont limités à cinq tentatives et ne sont jamais stockés en clair. Les demandes de renvoi sont limitées à cinq par jour et espacées d'au moins une minute.
 
 L'inscription e-mail existante continue de fonctionner. Le champ e-mail est désormais nullable pour permettre les comptes créés uniquement avec un numéro de téléphone.
 
@@ -47,7 +47,7 @@ Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas 
 
 ## Migration et activation
 
-1. Installer les dépendances et générer le client Prisma : npm ci && npx prisma generate.
+1. Installer les dépendances et générer le client Prisma : npm install && npx prisma generate.
 2. Valider le schéma : npx prisma validate.
 3. Appliquer les migrations : npx prisma migrate deploy.
 4. Synchroniser les droits de lecture : npm run db:seed.
