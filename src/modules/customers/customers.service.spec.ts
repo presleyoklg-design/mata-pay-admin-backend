@@ -6,6 +6,7 @@ describe('CustomersService profile and session rules', () => {
     customerAccount: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
     },
     customerSession: {
       updateMany: jest.fn(),
@@ -58,6 +59,25 @@ describe('CustomersService profile and session rules', () => {
       city: 'Brazzaville',
     })).rejects.toThrow('Date de naissance invalide.');
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns aggregate customer counts without exposing customer records', async () => {
+    prisma.customerAccount.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1);
+
+    const result = await service.getAdminSummary();
+
+    expect(result).toMatchObject({
+      total: 4,
+      pendingEmailVerification: 1,
+      active: 2,
+      suspended: 1,
+    });
+    expect(result).not.toHaveProperty('items');
+    expect(prisma.customerAccount.count).toHaveBeenCalledTimes(4);
   });
 
   it('returns only the active customer profile fields', async () => {
