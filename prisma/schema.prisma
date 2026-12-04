@@ -58,6 +58,10 @@ model AdminAccount {
   assignedIncidentReviews SecurityIncident[] @relation("SecurityIncidentReviewAssignee")
   receivedSlaDeliveries SecurityIncidentSlaDelivery[]
   emailVerifications AdminEmailVerification[]
+  tasksCreated AdminTask[] @relation("AdminTaskCreator")
+  tasksAssigned AdminTask[] @relation("AdminTaskAssignee")
+  tasksCompleted AdminTask[] @relation("AdminTaskCompleter")
+  taskEvents AdminTaskEvent[] @relation("AdminTaskEventActor")
 
   @@map("admin_accounts")
 }
@@ -494,4 +498,60 @@ model CustomerSession {
 
   @@index([customerId, expiresAt])
   @@map("customer_sessions")
+}
+
+
+enum AdminTaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum AdminTaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model AdminTask {
+  id                 String          @id @default(uuid()) @db.Uuid
+  title              String
+  description        String?
+  status             AdminTaskStatus @default(TODO)
+  priority           AdminTaskPriority @default(NORMAL)
+  dueAt              DateTime?       @map("due_at")
+  completedAt        DateTime?       @map("completed_at")
+  createdByAccountId String          @db.Uuid @map("created_by_account_id")
+  assignedToAccountId String         @db.Uuid @map("assigned_to_account_id")
+  completedByAccountId String?       @db.Uuid @map("completed_by_account_id")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  creator            AdminAccount    @relation("AdminTaskCreator", fields: [createdByAccountId], references: [id], onDelete: Restrict)
+  assignee           AdminAccount    @relation("AdminTaskAssignee", fields: [assignedToAccountId], references: [id], onDelete: Restrict)
+  completer          AdminAccount?   @relation("AdminTaskCompleter", fields: [completedByAccountId], references: [id], onDelete: Restrict)
+  events             AdminTaskEvent[]
+
+  @@index([assignedToAccountId, status, dueAt])
+  @@index([createdByAccountId, createdAt])
+  @@index([status, dueAt])
+  @@map("admin_tasks")
+}
+
+model AdminTaskEvent {
+  id             String          @id @default(uuid()) @db.Uuid
+  taskId         String          @db.Uuid @map("task_id")
+  actorAccountId String          @db.Uuid @map("actor_account_id")
+  action         String
+  fromStatus     AdminTaskStatus? @map("from_status")
+  toStatus       AdminTaskStatus? @map("to_status")
+  note           String?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  task           AdminTask       @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  actor          AdminAccount    @relation("AdminTaskEventActor", fields: [actorAccountId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@index([actorAccountId, createdAt])
+  @@map("admin_task_events")
 }
