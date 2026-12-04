@@ -13,7 +13,8 @@ Textbee transmet les messages au téléphone Android associé au compte, puis le
 
 Variables à définir dans l'environnement privé du serveur :
 - SMS_PROVIDER=textbee
-- SMS_MODE=test au départ ; live n'active l'envoi réel qu'après validation ;
+- SMS_MODE=test au départ ; live ouvre l'envoi à tous les numéros validés E.164 après approbation ;
+- TEXTBEE_TEST_RECIPIENTS : liste séparée par des virgules de numéros E.164 autorisés à recevoir de vrais SMS pendant les essais ;
 - TEXTBEE_API_KEY : clé API privée ;
 - TEXTBEE_DEVICE_ID : identifiant du téléphone Android associé ;
 - TEXTBEE_BASE_URL=https://api.textbee.dev/api/v1.
@@ -51,7 +52,7 @@ Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas 
 3. Appliquer les migrations : npx prisma migrate deploy.
 4. Synchroniser les droits de lecture : npm run db:seed.
 5. Définir les variables Textbee sur l'hébergement, puis vérifier GET /api/v1/admin/sms/status.
-6. Garder SMS_MODE=test jusqu'à ce que le téléphone Android soit associé, actif et qu'un essai contrôlé soit validé.
+6. Garder SMS_MODE=test et renseigner uniquement les numéros de test dans TEXTBEE_TEST_RECIPIENTS ; ces numéros reçoivent de vrais SMS via la SIM. Passer à SMS_MODE=live uniquement après validation opérationnelle.
 
 ## Limites qui restent à traiter avant la production
 
@@ -60,6 +61,6 @@ Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas 
 - Le webhook signé est codé, mais sa souscription doit encore être créée dans le tableau de bord Textbee avec les événements MESSAGE_SENT, MESSAGE_DELIVERED, MESSAGE_FAILED et UNKNOWN_STATE. Le même secret aléatoire d'au moins 20 caractères doit être renseigné dans TEXTBEE_WEBHOOK_SECRET côté serveur.
 - Le solde et le quota ne sont pas exposés par les compteurs de statistiques ; ils restent affichés comme inconnus.
 - Les seuils d'alerte automatiques, la recharge et le fournisseur secondaire de secours ne sont pas encore implémentés.
-- Le service d'envoi OTP est appelé par le nouveau parcours téléphone, mais nécessite les secrets Textbee, la passerelle Android active et SMS_MODE=live pour expédier réellement.
+- Le service d'envoi OTP est appelé par le nouveau parcours téléphone. En mode test, seuls les numéros autorisés reçoivent de vrais SMS ; en mode live, les numéros E.164 valides sont acceptés.
 
 Les SMS sont financés par MATA-PAY selon le forfait du fournisseur et les coûts opérateur de la SIM ; l'utilisateur final n'a pas de paiement SMS à effectuer dans l'application.
