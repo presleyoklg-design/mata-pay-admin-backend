@@ -104,7 +104,7 @@ export class CustomersService {
       create: { id, failures: 1, expiresAt },
       update: { failures: { increment: 1 }, expiresAt },
     })));
-    await this.prisma.loginAttemptBucket.deleteMany({ where: { expiresAt: { lt: new Date(now - LOGIN_WINDOW_MS) } });
+    await this.prisma.loginAttemptBucket.deleteMany({ where: { expiresAt: { lt: new Date(now - LOGIN_WINDOW_MS) } } });
   }
 
   private async sendVerification(customerId: string, email: string, fullName: string) {
