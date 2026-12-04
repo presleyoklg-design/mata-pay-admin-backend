@@ -1,19 +1,29 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
+import { TextbeeProvider } from './textbee.provider';
 
 @Injectable()
 export class SmsAdminService {
   constructor(
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly textbee: TextbeeProvider,
   ) {}
 
+  private maskRecipient(phone: string): string {
+    return phone.length >= 8 ? `${phone.slice(0, 4)}••••${phone.slice(-3)}` : '••••';
+  }
+
   async getStatus() {
-    const provider = this.config.get<string>('SMS_PROVIDER')?.trim() || '';
-    const apiKey = this.config.get<string>('SMS_API_KEY')?.trim() || '';
-    const sender = this.config.get<string>('SMS_SENDER_ID')?.trim() || '';
-    const configured = Boolean(provider && apiKey && sender);
+    const provider = this.config.get<string>('SMS_PROVIDER')?.trim() || 'textbee';
+    const liveMode = this.config.get<string>('SMS_MODE') === 'live';
+    const textbeeStatus = provider.toLowerCase() === 'textbee'
+      ? await this.textbee.checkConnection()
+      : null;
+    const configured = provider.toLowerCase() === 'textbee'
+      ? Boolean(textbeeStatus?.configured)
+      : false;
     const monthStart = new Date();
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
@@ -21,7 +31,7 @@ export class SmsAdminService {
     const [sentThisMonth, failedThisMonth, openAlerts, lastEvent] =
       await Promise.all([
         this.prisma.smsDeliveryEvent.count({
-          where: { createdAt: { gte: monthStart }, status: 'DELIVERED' },
+          where: { createdAt: { gte: monthStart }, status: { in: ['ACCEPTED', 'SENT', 'DELIVERED'] } },
         }),
         this.prisma.smsDeliveryEvent.count({
           where: { createdAt: { gte: monthStart }, status: 'FAILED' },
@@ -33,29 +43,81 @@ export class SmsAdminService {
         }),
       ]);
 
+    const deviceReady = Boolean(textbeeStatus?.deviceReady);
     return {
       channel: 'SMS',
       configured,
-      provider: provider || null,
-      senderId: sender || null,
-      mode: configured ? 'PROVIDER_CONFIGURED_NOT_CONNECTED' : 'NOT_CONFIGURED',
+      provider,
+      mode: !configured
+        ? 'NOT_CONFIGURED'
+        : liveMode && textbeeStatus?.connected && deviceReady
+          ? 'LIVE_READY'
+          : 'TEST_CONFIGURED',
       balance: null,
       monthlyQuota: null,
       sentThisMonth,
       failedThisMonth,
       openAlerts,
       lastEventAt: lastEvent?.createdAt ?? null,
-      lastProviderCheckAt: null,
+      lastProviderCheckAt: textbeeStatus?.checkedAt ?? null,
+      providerAccountSentAllTime: textbeeStatus?.accountTotals?.sentAllTime ?? null,
+      deviceReady,
+      device: textbeeStatus?.device ?? null,
+      providerConnection: textbeeStatus
+        ? {
+            connected: textbeeStatus.connected,
+            reason: textbeeStatus.reason,
+          }
+        : null,
       failoverConfigured: false,
-      message: configured
-        ? 'Les paramètres sont présents, mais aucun adaptateur fournisseur ni contrôle de solde n’est encore activé.'
-        : 'Aucun fournisseur SMS n’est configuré. Aucun SMS réel ne peut être envoyé.',
+      message: !configured
+        ? 'Configurez TEXTBEE_API_KEY et TEXTBEE_DEVICE_ID dans les variables du serveur.'
+        : !deviceReady
+          ? 'Textbee est configuré, mais le téléphone Android passerelle est absent, désactivé ou injoignable.'
+          : liveMode
+            ? 'Passerelle Textbee prête. Les envois réels sont activés par SMS_MODE=live.'
+            : 'Passerelle Textbee vérifiée. Le mode test reste actif ; aucun SMS réel ne sera envoyé.',
       security: {
         otpCodesVisible: false,
         apiSecretsExposed: false,
         adminCanReadDeliveryContent: false,
       },
     };
+  }
+
+  /**
+   * Internal integration point for customer phone verification.
+   * The caller must generate and verify the OTP; this method never stores it.
+   */
+  async sendVerificationCode(recipient: string, code: string, expiresInMinutes = 5) {
+    if (!/^\d{6}$/.test(code)) {
+      throw new Error('OTP_MUST_BE_SIX_DIGITS');
+    }
+    const message = `MATA-PAY : votre code de vérification est ${code}. Il expire dans ${expiresInMinutes} minutes. Ne le partagez avec personne.`;
+    try {
+      const result = await this.textbee.sendSms(recipient, message);
+      await this.prisma.smsDeliveryEvent.create({
+        data: {
+          provider: 'textbee',
+          providerMessageId: result.batchId,
+          recipientMasked: this.maskRecipient(recipient),
+          status: 'ACCEPTED',
+        },
+      });
+      return { accepted: true, provider: 'textbee', batchId: result.batchId };
+    } catch (error) {
+      await this.prisma.smsDeliveryEvent.create({
+        data: {
+          provider: 'textbee',
+          recipientMasked: this.maskRecipient(recipient),
+          status: 'FAILED',
+          errorCode: error instanceof ServiceUnavailableException
+            ? error.message.slice(0, 80)
+            : 'SMS_SEND_FAILED',
+        },
+      });
+      throw error;
+    }
   }
 
   async listEvents(limit = 50) {
