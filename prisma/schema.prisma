@@ -564,6 +564,18 @@ model SmsDeliveryEvent {
   @@map("sms_delivery_events")
 }
 
+/// Idempotency ledger for signed provider webhooks; never stores webhook message bodies.
+model SmsWebhookReceipt {
+  id             String   @id @default(uuid()) @db.Uuid
+  provider       String
+  idempotencyKey String   @unique @map("idempotency_key")
+  eventType      String   @map("event_type")
+  receivedAt     DateTime @default(now()) @map("received_at")
+
+  @@index([provider, receivedAt])
+  @@map("sms_webhook_receipts")
+}
+
 /// Operational alert metadata; message text must not contain personal data or OTPs.
 model SmsOperationalAlert {
   id                       String   @id @default(uuid()) @db.Uuid
