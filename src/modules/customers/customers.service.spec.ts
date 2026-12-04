@@ -89,6 +89,13 @@ describe('CustomersService profile and session rules', () => {
       status: 'ACTIVE',
       createdAt: new Date('2026-12-01T10:00:00.000Z'),
       updatedAt: new Date('2026-12-02T10:00:00.000Z'),
+      birthDate: new Date('1990-01-01T00:00:00.000Z'),
+      birthPlace: 'Brazzaville',
+      gender: 'MAN',
+      country: 'Congo',
+      city: 'Brazzaville',
+      district: 'Bacongo',
+      neighborhood: 'Centre',
     });
 
     const result = await service.getProfile('customer-1');
@@ -98,6 +105,7 @@ describe('CustomersService profile and session rules', () => {
       select: {
         id: true, email: true, fullName: true, phone: true,
         status: true, createdAt: true, updatedAt: true,
+        birthDate: true, birthPlace: true, gender: true, country: true, city: true, district: true, neighborhood: true,
       },
     });
     expect(result).not.toHaveProperty('passwordHash');
