@@ -120,7 +120,17 @@ export class AdminTasksService {
     }
     const start = new Date(`${month}-01T00:00:00.000Z`);
     const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
-    const tasks = await this.listOwn(actorAccountId, start.toISOString(), new Date(end.getTime() - 1).toISOString());
+    const tasks = await this.prisma.adminTask.findMany({
+      where: {
+        assignedToAccountId: actorAccountId,
+        OR: [
+          { dueAt: { gte: start, lt: end } },
+          { dueAt: null, createdAt: { gte: start, lt: end } },
+        ],
+      },
+      orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
+      include: { events: { orderBy: { createdAt: 'asc' } } },
+    });
     const grouped = new Map<string, typeof tasks>();
     for (const task of tasks) {
       const date = (task.dueAt ?? task.createdAt).toISOString().slice(0, 10);
