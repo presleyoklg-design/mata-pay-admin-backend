@@ -339,6 +339,38 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     readOnly: false,
     requiresApproval: false,
   },
+  {
+    code: 'admin.sms.dashboard.read',
+    description: 'Consulter le tableau de bord opérationnel SMS, sans accéder aux codes OTP ni aux secrets fournisseur.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.sms.events.read',
+    description: 'Consulter les événements et statistiques de livraison SMS autorisés.',
+    risk: 'LOW',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.sms.alerts.manage',
+    description: 'Gérer les alertes de disponibilité et de crédit SMS.',
+    risk: 'ELEVATED',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.sms.provider.manage',
+    description: 'Modifier la configuration du fournisseur SMS après validation renforcée.',
+    risk: 'CRITICAL',
+    scope: 'SYSTEM',
+    readOnly: false,
+    requiresApproval: true,
+  },
 ] as const;
 
 export function findAdminPermission(
