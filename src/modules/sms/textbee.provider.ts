@@ -56,7 +56,6 @@ export class TextbeeProvider {
         headers: {
           'x-api-key': this.apiKey,
           'content-type': 'application/json',
-          ...init.headers,
         },
         signal: AbortSignal.timeout(10_000),
       });
@@ -132,8 +131,15 @@ export class TextbeeProvider {
   }
 
   async sendSms(recipient: string, message: string) {
-    if (this.config.get<string>('SMS_MODE') !== 'live') {
-      throw new ServiceUnavailableException('SMS_LIVE_MODE_DISABLED');
+    const mode = this.config.get<string>('SMS_MODE') || 'test';
+    if (mode !== 'live') {
+      const testRecipients = (this.config.get<string>('TEXTBEE_TEST_RECIPIENTS') || '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (mode !== 'test' || !testRecipients.includes(recipient)) {
+        throw new ServiceUnavailableException('SMS_TEST_RECIPIENT_NOT_ALLOWED');
+      }
     }
     if (!this.isConfigured()) {
       throw new ServiceUnavailableException('TEXTBEE_NOT_CONFIGURED');
