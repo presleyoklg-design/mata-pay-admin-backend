@@ -95,45 +95,48 @@ export class TextbeeWebhookController {
     if (!nextStatus) return { received: true, ignored: true };
 
     try {
-      await this.prisma.smsWebhookReceipt.create({
-        data: {
-          provider: 'textbee',
-          idempotencyKey,
-          eventType,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.smsWebhookReceipt.create({
+          data: {
+            provider: 'textbee',
+            idempotencyKey,
+            eventType,
+          },
+        });
+
+        if (event.smsBatchId) {
+          const allowedPreviousStates = nextStatus === 'DELIVERED'
+            ? ['ACCEPTED', 'SENT']
+            : nextStatus === 'SENT'
+              ? ['ACCEPTED']
+              : nextStatus === 'FAILED' || nextStatus === 'UNKNOWN_STATE'
+                ? ['ACCEPTED', 'SENT']
+                : [];
+
+          if (allowedPreviousStates.length) {
+            const deliveredAt = event.deliveredAt ? new Date(event.deliveredAt) : new Date();
+            await tx.smsDeliveryEvent.updateMany({
+              where: {
+                provider: 'textbee',
+                providerMessageId: event.smsBatchId,
+                status: { in: allowedPreviousStates },
+              },
+              data: {
+                status: nextStatus,
+                ...(nextStatus === 'DELIVERED'
+                  ? { deliveredAt: Number.isNaN(deliveredAt.getTime()) ? new Date() : deliveredAt }
+                  : {}),
+                ...(nextStatus === 'FAILED' ? { errorCode: 'TEXTBEE_MESSAGE_FAILED' } : {}),
+              },
+            });
+          }
+        }
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return { received: true, duplicate: true };
       }
       throw error;
-    }
-
-    if (event.smsBatchId) {
-      const allowedPreviousStates = nextStatus === 'DELIVERED'
-        ? ['ACCEPTED', 'SENT']
-        : nextStatus === 'SENT'
-          ? ['ACCEPTED']
-          : nextStatus === 'FAILED' || nextStatus === 'UNKNOWN_STATE'
-            ? ['ACCEPTED', 'SENT']
-            : [];
-
-      if (allowedPreviousStates.length) {
-        await this.prisma.smsDeliveryEvent.updateMany({
-          where: {
-            provider: 'textbee',
-            providerMessageId: event.smsBatchId,
-            status: { in: allowedPreviousStates },
-          },
-          data: {
-            status: nextStatus,
-            ...(nextStatus === 'DELIVERED'
-              ? { deliveredAt: event.deliveredAt ? new Date(event.deliveredAt) : new Date() }
-              : {}),
-            ...(nextStatus === 'FAILED' ? { errorCode: 'TEXTBEE_MESSAGE_FAILED' } : {}),
-          },
-        });
-      }
     }
 
     // The event message can contain an OTP. It is deliberately never stored or logged.
