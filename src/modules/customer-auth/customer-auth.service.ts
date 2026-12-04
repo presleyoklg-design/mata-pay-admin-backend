@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -43,6 +44,18 @@ export class CustomerAuthService {
   }
 
   async register(input: RegisterCustomerDto) {
+    const birth = new Date(input.birthDate + 'T00:00:00.000Z');
+    if (!Number.isFinite(birth.getTime()) || birth.getTime() > Date.now()) {
+      throw new BadRequestException('Date de naissance invalide.');
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - birth.getUTCFullYear();
+    if (today.getUTCMonth() < birth.getUTCMonth() ||
+      (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() < birth.getUTCDate())) age--;
+    if (age < 18 || age > 120) {
+      throw new BadRequestException('La création d’un compte est réservée aux personnes majeures.');
+    }
+
     const existing = await this.prisma.customerAccount.findFirst({
       where: { OR: [{ phone: input.phone }, ...(input.email ? [{ email: input.email.toLowerCase() }] : [])] },
       select: { id: true },
