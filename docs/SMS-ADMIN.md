@@ -60,7 +60,9 @@ La valeur du secret configurée dans l'abonnement Textbee doit être exactement 
 
 Le backend vérifie X-Textbee-Signature sur le corps brut, avec HMAC-SHA256 de <timestamp>.<raw body>, une fenêtre de 300 secondes et une comparaison en temps constant. Les doublons sont écartés par idempotencyKey. Textbee ne garantit pas l'ordre des événements : SENT ne peut pas remplacer un état plus avancé ; UNKNOWN_STATE reste provisoire et peut être remplacé par un événement confirmé DELIVERED ou FAILED. Les états finaux DELIVERED et FAILED ne se remplacent pas mutuellement.
 
-Le contenu du champ message n'est jamais enregistré ni journalisé, car il peut contenir un code OTP. Les erreurs du fournisseur sont réduites à un code technique stable.
+Le format officiel Textbee est un objet JSON plat. L'enveloppe commune contient notamment smsId, message, deviceId, webhookSubscriptionId, webhookEvent et idempotencyKey. Les événements sortants ajoutent smsBatchId, status, recipient et, selon le cas, sentAt, deliveredAt, failedAt, errorCode et errorName. MESSAGE_RECEIVED ajoute sender et receivedAt. Le champ message peut contenir un OTP : il n'est jamais enregistré ni journalisé. MESSAGE_RECEIVED est accepté puis ignoré par le suivi de livraison. SMS_STATUS_UPDATED est réservé par Textbee et n'est pas émis actuellement ; le suivi utilise MESSAGE_SENT, MESSAGE_DELIVERED, MESSAGE_FAILED et UNKNOWN_STATE.
+
+Le fournisseur renvoie un smsBatchId. Le parcours actuel envoie un seul destinataire par demande ; les webhooks sont donc rapprochés du seul événement de livraison correspondant à ce lot. Si un futur parcours envoie plusieurs destinataires dans un même lot, il faudra étendre le rapprochement pour suivre chaque smsId/recipient séparément avant d'activer les envois groupés. Les erreurs du fournisseur sont réduites à un code technique stable.
 
 ## Migration et activation
 
