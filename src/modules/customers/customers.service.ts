@@ -372,9 +372,9 @@ export class CustomersService {
     const phone = phoneInput.trim();
     const account = await this.prisma.customerAccount.findFirst({
       where: { phone },
-      select: { id: true, status: true },
+      select: { id: true, status: true, phoneVerifiedAt: true },
     });
-    if (!account || account.status !== 'PENDING') {
+    if (!account || !['PENDING', 'ACTIVE'].includes(account.status) || account.phoneVerifiedAt) {
       return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
     }
     await this.sms.assertReadyToSend();
@@ -433,7 +433,7 @@ export class CustomersService {
         where: { phone },
         select: { id: true, status: true, phoneVerifiedAt: true },
       });
-      if (!account || account.status !== 'PENDING' || account.phoneVerifiedAt) {
+      if (!account || !['PENDING', 'ACTIVE'].includes(account.status) || account.phoneVerifiedAt) {
         return { status: 'INVALID' as const };
       }
       const challenge = await tx.customerPhoneVerification.findFirst({
@@ -495,14 +495,15 @@ export class CustomersService {
     const account = identifier.startsWith('+')
       ? await this.prisma.customerAccount.findFirst({
           where: { phone: identifier },
-          select: { id: true, passwordHash: true, status: true },
+          select: { id: true, passwordHash: true, status: true, phoneVerifiedAt: true },
         })
       : await this.prisma.customerAccount.findUnique({
           where: { email: identifier },
-          select: { id: true, passwordHash: true, status: true },
+          select: { id: true, passwordHash: true, status: true, phoneVerifiedAt: true },
         });
     const valid = account ? await this.verifyPassword(password, account.passwordHash) : false;
-    if (!account || !valid || account.status !== 'ACTIVE') {
+    const phoneVerified = !identifier.startsWith('+') || Boolean(account?.phoneVerifiedAt);
+    if (!account || !valid || account.status !== 'ACTIVE' || !phoneVerified) {
       if (!account) await this.derive(password, Buffer.alloc(16, 9));
       await this.recordFailure(bucketIds);
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
@@ -540,9 +541,12 @@ export class CustomersService {
   }
 
   async updateProfile(customerId: string, input: { fullName?: string; phone?: string | null }) {
-    const data: { fullName?: string; phone?: string | null } = {};
+    const data: { fullName?: string; phone?: string | null; phoneVerifiedAt?: Date | null } = {};
     if (input.fullName !== undefined) data.fullName = input.fullName.trim().replace(/\s+/g, ' ');
-    if (input.phone !== undefined) data.phone = input.phone?.trim() || null;
+    if (input.phone !== undefined) {
+      data.phone = input.phone?.trim() || null;
+      data.phoneVerifiedAt = null;
+    }
     if (Object.keys(data).length === 0) {
       throw new HttpException('Aucune modification valide à enregistrer.', HttpStatus.BAD_REQUEST);
     }
