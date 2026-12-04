@@ -433,3 +433,65 @@ model LoginAttemptBucket {
   @@index([expiresAt])
   @@map("login_attempt_buckets")
 }
+
+
+// Customer identity is intentionally separate from AdminAccount.
+enum CustomerAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+model CustomerAccount {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  fullName           String                    @map("full_name")
+  email              String                    @unique
+  phone              String?                   @unique
+  passwordHash       String                    @map("password_hash")
+  status             CustomerAccountStatus     @default(PENDING)
+  emailVerifiedAt    DateTime?                 @map("email_verified_at")
+  birthDate          DateTime?                 @map("birth_date") @db.Date
+  birthPlace         String?                   @map("birth_place")
+  gender             String?
+  country            String?
+  city               String?
+  district           String?
+  neighborhood       String?
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+  emailVerifications CustomerEmailVerification[]
+  sessions           CustomerSession[]
+
+  @@index([status, createdAt])
+  @@map("customer_accounts")
+}
+
+model CustomerEmailVerification {
+  id         String          @id @default(uuid()) @db.Uuid
+  customerId String          @db.Uuid @map("customer_id")
+  email      String
+  codeHash   String          @db.Char(64) @map("code_hash")
+  expiresAt  DateTime        @map("expires_at")
+  attempts   Int             @default(0)
+  consumedAt DateTime?       @map("consumed_at")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  customer   CustomerAccount @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, consumedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("customer_email_verifications")
+}
+
+model CustomerSession {
+  id        String          @id @default(uuid()) @db.Uuid
+  customerId String         @db.Uuid @map("customer_id")
+  tokenHash String          @unique @db.Char(64) @map("token_hash")
+  expiresAt DateTime        @map("expires_at")
+  revokedAt DateTime?       @map("revoked_at")
+  createdAt DateTime        @default(now()) @map("created_at")
+  customer  CustomerAccount @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, expiresAt])
+  @@map("customer_sessions")
+}

@@ -9,6 +9,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
 import { AdminPermissionGuard } from './modules/access-control/admin-permission.guard';
 import { SecurityIncidentsModule } from './modules/security-incidents/security-incidents.module';
+import { CustomersModule } from './modules/customers/customers.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SecurityIncidentsModule } from './modules/security-incidents/security-i
     AuditModule,
     AdminAccountsModule,
     SecurityIncidentsModule,
+    CustomersModule,
   ],
   controllers: [AppController],
   providers: [
