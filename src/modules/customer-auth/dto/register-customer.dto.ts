@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsISO8601, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsISO8601, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export enum CustomerGenderInput {
   MAN = 'MAN',
@@ -35,10 +35,12 @@ export class RegisterCustomerDto {
   @MaxLength(100)
   city!: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   district?: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   neighborhood?: string;
