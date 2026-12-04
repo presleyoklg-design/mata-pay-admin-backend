@@ -34,6 +34,7 @@ L'inscription e-mail existante continue de fonctionner. Le champ e-mail est dés
 
 ## Suivi administratif
 
+- POST /api/v1/webhooks/textbee : réception des événements Textbee après vérification HMAC horodatée, anti-rejeu et déduplication ;
 - GET /api/v1/admin/sms/status : statut Textbee, état de la passerelle et compteurs locaux ;
 - GET /api/v1/admin/sms/events?limit=50 : événements SMS avec destinataire masqué ;
 - GET /api/v1/admin/sms/alerts : alertes opérationnelles ;
@@ -56,9 +57,9 @@ Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas 
 
 - Aucun téléphone Android Textbee n'a été enregistré ou vérifié dans ce dépôt.
 - Aucun identifiant API Textbee réel n'a été fourni ; aucun SMS réel n'a été envoyé depuis cette intégration.
-- Les callbacks/webhooks signés de livraison et la synchronisation des statuts finaux ne sont pas encore branchés.
+- Le webhook signé est codé, mais sa souscription doit encore être créée dans le tableau de bord Textbee avec les événements MESSAGE_SENT, MESSAGE_DELIVERED, MESSAGE_FAILED et UNKNOWN_STATE. Le même secret aléatoire d'au moins 20 caractères doit être renseigné dans TEXTBEE_WEBHOOK_SECRET côté serveur.
 - Le solde et le quota ne sont pas exposés par les compteurs de statistiques ; ils restent affichés comme inconnus.
 - Les seuils d'alerte automatiques, la recharge et le fournisseur secondaire de secours ne sont pas encore implémentés.
-- Le service d'envoi OTP est appelé par le nouveau parcours téléphone, mais nécessite les secrets Textbee et SMS_MODE=live pour expédier réellement.
+- Le service d'envoi OTP est appelé par le nouveau parcours téléphone, mais nécessite les secrets Textbee, la passerelle Android active et SMS_MODE=live pour expédier réellement.
 
 Les SMS sont financés par MATA-PAY selon le forfait du fournisseur et les coûts opérateur de la SIM ; l'utilisateur final n'a pas de paiement SMS à effectuer dans l'application.
