@@ -216,3 +216,19 @@ Les mots de passe sont dérivés avec scrypt ; seuls les condensats des jetons d
 
 Cette première fondation ne synchronise pas encore les données d'épargne, de Mobikisi ou de crédit. Elle n'intègre ni KYC, ni récupération de compte, ni gestion des appareils, ni parcours de support pour les comptes bloqués. Aucun paiement, dépôt ou prêt réel n'est activé. Ne pas ouvrir le service au public avant revue de sécurité, tests e2e, configuration e-mail et vérification des obligations réglementaires applicables.
 
+## Intégration du parcours d'inscription client
+
+La branche `customer-registration-integration` ajoute les champs de profil nécessaires à la création du compte client : date et lieu de naissance, genre, pays, ville, arrondissement et quartier. La date de naissance est contrôlée côté serveur : les comptes sont réservés aux personnes âgées d'au moins 18 ans. Cette date est stockée comme donnée de profil et ne peut pas être remplacée par un simple contrôle JavaScript côté navigateur.
+
+Le parcours utilise le domaine client déjà présent sur `refonte-professionnelle` :
+
+- `POST /api/v1/customers/register` : création en attente et émission d'un code e-mail.
+- `POST /api/v1/customers/verify-email` : confirmation du code et activation.
+- `POST /api/v1/customers/resend-verification` : renvoi contrôlé du code.
+- `POST /api/v1/customers/login` : connexion par e-mail et mot de passe.
+- `GET /api/v1/customers/me` : profil du client connecté.
+- `POST /api/v1/customers/logout` : révocation de la session client.
+
+L'interface ADMIN dispose d'une page **Comptes clients** avec uniquement des indicateurs consolidés via `GET /api/v1/admin/customers/summary`. Cette route exige `admin.statistics.read` et n'expose aucun nom, e-mail ou téléphone. L'accès aux dossiers individuels reste distinct et soumis aux règles de besoin d'en connaître, de périmètre, de justification et de journalisation. Aucune permission n'est attribuée automatiquement par cette évolution.
+
+La migration `20261204120000_add_customer_profile_fields` est additive. Elle doit passer par la CI et être appliquée à l'environnement de production uniquement après validation et sauvegarde.
