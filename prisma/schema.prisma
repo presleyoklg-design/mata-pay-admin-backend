@@ -528,3 +528,36 @@ model CustomerEmailVerification {
   @@index([expiresAt])
   @@map("customer_email_verifications")
 }
+
+
+/// Provider-neutral delivery metadata. Never store OTP values or message bodies.
+model SmsDeliveryEvent {
+  id                String   @id @default(uuid()) @db.Uuid
+  provider          String
+  providerMessageId String?  @map("provider_message_id")
+  recipientMasked   String   @map("recipient_masked")
+  status            String
+  errorCode         String?  @map("error_code")
+  createdAt         DateTime @default(now()) @map("created_at")
+  deliveredAt       DateTime? @map("delivered_at")
+
+  @@index([createdAt, status])
+  @@index([provider, providerMessageId])
+  @@map("sms_delivery_events")
+}
+
+/// Operational alert metadata; message text must not contain personal data or OTPs.
+model SmsOperationalAlert {
+  id                       String   @id @default(uuid()) @db.Uuid
+  code                     String
+  severity                 String
+  message                  String
+  status                   String   @default("OPEN")
+  createdAt                DateTime @default(now()) @map("created_at")
+  acknowledgedAt           DateTime? @map("acknowledged_at")
+  acknowledgedByAccountId  String?  @db.Uuid @map("acknowledged_by_account_id")
+
+  @@index([status, createdAt])
+  @@index([code, createdAt])
+  @@map("sms_operational_alerts")
+}
