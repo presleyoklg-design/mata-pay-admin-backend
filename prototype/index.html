@@ -1324,7 +1324,11 @@ function smsCenter(){
    <div class="panel-h"><div><h3>Accès et continuité</h3><p>Visibilité partagée pour les administrateurs auxquels la permission SMS est attribuée.</p></div></div>
    <ul class="clean-list"><li>Consultation du statut et des alertes par les administrateurs autorisés.</li><li>Les codes OTP et les contenus confidentiels ne sont jamais affichés.</li><li>Les secrets API restent côté serveur et ne sont pas renvoyés à l’interface.</li><li>Les opérations de configuration restent réservées aux permissions sensibles.</li></ul>
   </div>
-  <div class="notice notice-info" style="margin-top:14px">Le fournisseur SMS n’est pas encore connecté. Aucun crédit, quota, historique ou taux de livraison fictif n’est affiché.</div>
+  <div class="grid-2" style="margin-top:16px">
+   <div class="panel" style="padding:18px"><div class="panel-h"><div><h3>Alertes opérationnelles</h3><p>Alertes persistées dans le backend.</p></div><button class="btn btn-sm" type="button" id="sms-refresh-monitoring">Actualiser</button></div><div id="sms-alert-list" class="record-list"><div class="empty-state">Chargement des alertes…</div></div></div>
+   <div class="panel" style="padding:18px"><div class="panel-h"><div><h3>Derniers événements SMS</h3><p>Historique technique, sans contenu des messages.</p></div></div><div id="sms-event-list" class="record-list"><div class="empty-state">Chargement des événements…</div></div></div>
+  </div>
+  <div class="notice notice-info" style="margin-top:14px">Le fournisseur SMS n’est pas encore connecté. Les événements et alertes ne seront alimentés automatiquement qu’après intégration d’un fournisseur et de ses callbacks authentifiés. Aucun crédit, quota ou envoi fictif n’est affiché.</div>
  </section>`;
 }
 async function refreshSmsStatus(){
@@ -1338,7 +1342,8 @@ async function refreshSmsStatus(){
   document.getElementById("sms-failed-count").textContent=data.failedThisMonth??"—";
   document.getElementById("sms-balance").textContent=data.balance??"—";
   msg.textContent=data.message||"Statut reçu.";
-  details.innerHTML=[["Fournisseur",data.provider||"Aucun"],["Identifiant expéditeur",data.senderId||"Non défini"],["Mode",data.mode||"Inconnu"],["Secours multi-fournisseur",data.failoverConfigured?"Configuré":"Non configuré"],["Dernière vérification",data.lastProviderCheckAt||"Non disponible"]].map(([k,v])=>'<div class="record-detail-row"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
+  details.innerHTML=[["Fournisseur",data.provider||"Aucun"],["Identifiant expéditeur",data.senderId||"Non défini"],["Mode",data.mode||"Inconnu"],["Alertes ouvertes",data.openAlerts??0],["Dernier événement",data.lastEventAt||"Aucun"],["Secours multi-fournisseur",data.failoverConfigured?"Configuré":"Non configuré"],["Dernière vérification fournisseur",data.lastProviderCheckAt||"Non disponible"]].map(([k,v])=>'<div class="record-detail-row"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
+  await refreshSmsMonitoring();
  }catch(error){
   state.textContent="Accès non vérifié";
   msg.textContent=error.message.includes("403")?"Permission SMS manquante pour ce compte administrateur.":"Backend indisponible ou session expirée : "+error.message;
@@ -1346,6 +1351,25 @@ async function refreshSmsStatus(){
  }
 }
 
+async function refreshSmsMonitoring(){
+ const alertsEl=document.getElementById("sms-alert-list"),eventsEl=document.getElementById("sms-event-list");
+ if(!alertsEl||!eventsEl)return;
+ alertsEl.innerHTML='<div class="empty-state">Chargement…</div>';
+ eventsEl.innerHTML='<div class="empty-state">Chargement…</div>';
+ try{
+  const [alerts,events]=await Promise.all([apiRequest("/admin/sms/alerts"),apiRequest("/admin/sms/events?limit=30")]);
+  alertsEl.innerHTML=alerts.length?alerts.map(a=>'<div class="record-row"><div><b>'+esc(a.code)+' · '+esc(a.severity)+'</b><small>'+esc(a.message)+'</small><small>'+esc(a.status)+' · '+esc(new Date(a.createdAt).toLocaleString("fr-FR"))+'</small></div></div>').join(""):'<div class="empty-state">Aucune alerte enregistrée.</div>';
+  eventsEl.innerHTML=events.length?events.map(e=>'<div class="record-row"><div><b>'+esc(e.status)+' · '+esc(e.provider)+'</b><small>Destinataire : '+esc(e.recipientMasked)+'</small><small>'+esc(new Date(e.createdAt).toLocaleString("fr-FR"))+(e.errorCode?' · '+esc(e.errorCode):'')+'</small></div></div>').join(""):'<div class="empty-state">Aucun événement de livraison enregistré.</div>';
+ }catch(error){
+  const message=error.message.includes("403")?"Permission de lecture SMS manquante.":error.message;
+  alertsEl.innerHTML='<div class="empty-state">'+esc(message)+'</div>';
+  eventsEl.innerHTML='<div class="empty-state">'+esc(message)+'</div>';
+ }
+}
+document.addEventListener("click",e=>{
+ if(e.target.closest("#sms-refresh-status"))refreshSmsStatus();
+ if(e.target.closest("#sms-refresh-monitoring"))refreshSmsMonitoring();
+});
 function renderPage(p,s){if(p==="hr-center")return hrCenter(s);if(p==="documents-center")return documentCenter(s);if(p==="meetings-center")return meetingCenter(s);if(p==="tasks-center")return taskCenter(s);if(p==="workflow-center")return workflowCenter(s);if(p==="notifications-center")return notificationsCenter(s);if(p==="sa-center")return saWorkspace(s);if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="sms")return smsCenter(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
 
 const titles={dashboard:"Vue générale","hr-center":"Collaborateurs & RH","documents-center":"Centre documentaire","meetings-center":"Réunions & décisions","tasks-center":"Tâches & responsabilités","workflow-center":"Demandes & validations","notifications-center":"Centre de notifications","sa-center":"Poste de travail SA","dg-center":"Poste de travail DG","admin-center":"Poste de travail ADM","service-center":"Poste de travail RS","agent-center":"Poste de travail Agent",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",sms:"Centre SMS",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
