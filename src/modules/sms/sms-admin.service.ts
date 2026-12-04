@@ -53,9 +53,13 @@ export class SmsAdminService {
       provider,
       mode: !configured
         ? 'NOT_CONFIGURED'
-        : liveMode && textbeeStatus?.connected && deviceReady
-          ? 'LIVE_READY'
-          : 'TEST_CONFIGURED',
+        : !textbeeStatus?.connected
+          ? 'PROVIDER_UNAVAILABLE'
+          : !deviceReady
+            ? 'DEVICE_NOT_READY'
+            : liveMode
+              ? 'LIVE_READY'
+              : 'TEST_CONFIGURED',
       balance: null,
       monthlyQuota: null,
       acceptedThisMonth,
@@ -75,12 +79,14 @@ export class SmsAdminService {
         : null,
       failoverConfigured: false,
       message: !configured
-        ? 'Configurez TEXTBEE_API_KEY et TEXTBEE_DEVICE_ID dans les variables du serveur.'
-        : !deviceReady
-          ? 'Textbee est configuré, mais le téléphone Android passerelle est absent, désactivé ou injoignable.'
-          : liveMode
-            ? 'Passerelle Textbee prête. Les envois réels sont activés par SMS_MODE=live.'
-            : 'Passerelle Textbee vérifiée. Le mode test reste actif ; aucun SMS réel ne sera envoyé.',
+        ? 'Configurez TEXTBEE_API_KEY et TEXTBEE_DEVICE_ID dans les variables privées du serveur.'
+        : !textbeeStatus?.connected
+          ? 'Textbee ne répond pas ou les identifiants API sont invalides. Vérifiez la configuration côté serveur.'
+          : !deviceReady
+            ? 'Le téléphone Android Textbee est absent ou désactivé. Vérifiez son état dans Textbee.'
+            : liveMode
+              ? 'Passerelle Textbee prête. Les envois réels sont activés par SMS_MODE=live.'
+              : 'Passerelle Textbee vérifiée. Le mode test reste actif ; aucun SMS réel ne sera envoyé.',
       security: {
         otpCodesVisible: false,
         apiSecretsExposed: false,
