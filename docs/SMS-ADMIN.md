@@ -12,6 +12,7 @@ Textbee transmet les messages au téléphone Android associé au compte, puis le
 ## Configuration serveur
 
 Variables à définir dans l'environnement privé du serveur :
+- EMAIL_VERIFICATION_PEPPER : secret aléatoire d'au moins 32 caractères pour hacher les codes de vérification e-mail et SMS ;
 - SMS_PROVIDER=textbee
 - SMS_MODE=test au départ ; live ouvre l'envoi à tous les numéros validés E.164 après approbation ;
 - TEXTBEE_TEST_RECIPIENTS : liste séparée par des virgules de numéros E.164 autorisés à recevoir de vrais SMS pendant les essais ;
@@ -24,7 +25,7 @@ Ne jamais enregistrer les identifiants dans Git, le navigateur ou les journaux. 
 ## Inscription client sans adresse e-mail
 
 Les routes ajoutées :
-- POST /api/v1/customers/register-phone : crée un compte client en attente et déclenche l'envoi du code par SMS ;
+- POST /api/v1/customers/register-phone : crée un compte client sans e-mail, exige la date de naissance (18 ans minimum côté serveur) et déclenche le SMS ;
 - POST /api/v1/customers/resend-phone-verification : demande un nouvel envoi contrôlé ;
 - POST /api/v1/customers/verify-phone : confirme le code et active le compte ;
 - POST /api/v1/customers/login : accepte l'adresse e-mail ou le numéro E.164 comme identifiant.
