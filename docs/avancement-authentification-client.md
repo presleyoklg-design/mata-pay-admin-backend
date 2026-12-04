@@ -1,40 +1,51 @@
-# Authentification client — fondation de données
+# Authentification client — état d'avancement
 
 Branche de travail : `feature/authentification-client`
 
 ## Éléments ajoutés
 
-- `CustomerAccount` : identité client séparée des comptes administrateurs.
-- `CustomerEmailVerification` : défi de vérification à usage unique, empreinte du code, expiration, compteur d'essais et consommation.
-- `CustomerSession` : sessions client indépendantes, jeton stocké sous forme d'empreinte, expiration et révocation.
-- Migration SQL correspondante : `20261204190000_add_customer_identity`.
+- Modèles Prisma séparés : `CustomerAccount`, `CustomerEmailVerification`, `CustomerSession`.
+- Migration SQL : `20261204190000_add_customer_identity`.
+- Module NestJS `CustomersModule` enregistré dans `AppModule`.
+- Routes : inscription, vérification e-mail, renvoi du code, connexion, profil et déconnexion.
+- Garde dédiée `CustomerAuthGuard` pour le profil et la déconnexion.
+- Mots de passe hachés avec scrypt et sel individuel.
+- Codes de vérification aléatoires à six chiffres, HMAC, expiration de dix minutes, cinq essais maximum, délai de renvoi et plafond quotidien.
+- Sessions opaques de douze heures, stockées sous forme d'empreinte SHA-256 et révocables.
+- Limitation des échecs de connexion par identifiant et IP avec des compteurs hachés.
+- Contrôle de majorité effectué côté serveur ; le client stable transmet désormais la date de naissance et les données de profil lors de l'inscription.
+- E-mail transactionnel Brevo avec nom d'expéditeur client distinct. Aucun SMS n'est activé.
 
-## Séparation de sécurité
+## Contrat API
 
-Les comptes clients ne réutilisent ni `AdminAccount`, ni `AdminSession`, ni les rôles/permissions administrateurs. Le futur module client doit valider les sessions client avec sa propre garde. Les routes publiques d'inscription/connexion doivent être marquées explicitement comme publiques pour la garde ADMIN globale; les routes `/customers/me` et `/customers/logout` doivent ensuite exiger la garde CLIENT.
+Toutes les routes utilisent le préfixe global `/api/v1`.
 
-## Compatibilité de l'interface existante
+- `POST /customers/register` — e-mail, téléphone, nom complet, mot de passe, date de naissance et champs de profil.
+- `POST /customers/verify-email` — e-mail et code à six chiffres.
+- `POST /customers/resend-verification` — e-mail.
+- `POST /customers/login` — e-mail et mot de passe ; retourne un jeton Bearer.
+- `GET /customers/me` — exige une session CLIENT valide.
+- `POST /customers/logout` — exige une session CLIENT valide et révoque la session.
 
-Le contrat attendu par le client stable est :
-- `POST /customers/register` avec `email`, `phone`, `fullName`, `password`.
-- `POST /customers/verify-email` avec `email`, `code`.
-- `POST /customers/resend-verification` avec `email`.
-- `POST /customers/login` avec `email`, `password`.
-- `GET /customers/me` avec Bearer token.
-- `POST /customers/logout` avec Bearer token.
+Les routes publiques sont explicitement exclues de la garde ADMIN globale. Les routes de profil et de déconnexion sont néanmoins protégées par la garde CLIENT dédiée. Les jetons clients ne sont pas acceptés par l'authentification administrateur.
 
-Le parcours SMS est désactivé dans le client stable et n'est pas inclus dans cette première fondation.
+## Configuration requise
 
-## État de cette étape
+Voir `docs/configuration-authentification-client.md` et les variables ajoutées dans `.env.example`. Les secrets Brevo et HMAC doivent être configurés dans les variables privées du backend, jamais dans GitHub ou le code client.
 
-Cette branche contient le modèle Prisma et le SQL de migration, mais pas encore le contrôleur/service/guard client. La migration n'a pas été appliquée à PostgreSQL et aucun déploiement Render n'a été déclenché. Il est donc incorrect d'annoncer que l'inscription client réelle est déjà disponible.
+## État des validations et limites
 
-## Suite obligatoire avant activation
+- La branche de fonctionnalité est séparée de `stabilisation-preproduction`.
+- La CI GitHub a été activée pour cette branche ; le dernier contrôle observé était encore en cours. Ne pas considérer la compilation, la migration ou les tests comme validés avant une conclusion verte de GitHub Actions.
+- La migration n'a pas été appliquée à la base Render de préproduction.
+- Aucun déploiement Render n'a été déclenché.
+- Aucune inscription client réelle n'est déclarée disponible.
+- Les opérations financières restent exclusivement simulées.
 
-1. Implémenter DTO, contrôleur, service d'inscription/vérification/connexion, garde client et déconnexion.
-2. Réutiliser le fournisseur transactionnel Brevo seulement après vérification de la configuration d'envoi client.
-3. Ajouter tests unitaires et e2e : doublons, codes expirés/réutilisés, tentatives excessives, compte non vérifié/suspendu, session révoquée, isolation des profils.
-4. Exécuter `prisma validate`, générer Prisma Client, appliquer la migration sur une base de préproduction sauvegardée, puis tests API de bout en bout.
-5. Raccorder la branche de déploiement seulement après validation complète.
+## Avant toute activation
 
-Aucune opération financière réelle n'est activée par cette évolution.
+1. Obtenir un résultat CI vert (Prisma validate, génération, migration sur PostgreSQL de test, build TypeScript et tests).
+2. Corriger toute erreur signalée par la CI.
+3. Configurer les variables privées Brevo, HMAC et CORS en préproduction.
+4. Sauvegarder la base de préproduction, appliquer la migration, puis tester les six routes avec des comptes de test adultes.
+5. Déployer uniquement après vérification de la compatibilité avec la branche de service Render.
