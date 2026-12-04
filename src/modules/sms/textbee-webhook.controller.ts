@@ -17,12 +17,15 @@ import { PrismaService } from '../../database/prisma.service';
 import { Public } from '../../common/decorators/public.decorator';
 
 type TextbeeWebhookEvent = {
-  webhookEvent?: string;
-  idempotencyKey?: string;
-  smsBatchId?: string;
-  deviceId?: string;
-  deliveredAt?: string;
-  sentAt?: string;
+  webhookEvent?: unknown;
+  idempotencyKey?: unknown;
+  smsBatchId?: unknown;
+  deviceId?: unknown;
+  sentAt?: unknown;
+  deliveredAt?: unknown;
+  failedAt?: unknown;
+  errorCode?: unknown;
+  errorName?: unknown;
 };
 
 @Controller('webhooks/textbee')
@@ -74,12 +77,19 @@ export class TextbeeWebhookController {
       throw new BadRequestException('Corps du webhook invalide.');
     }
 
-    const eventType = event.webhookEvent;
-    const idempotencyKey = event.idempotencyKey;
-    if (!eventType || !idempotencyKey || idempotencyKey.length > 200) {
-      throw new BadRequestException('Événement Textbee incomplet.');
+    if (
+      typeof event.webhookEvent !== 'string' ||
+      typeof event.idempotencyKey !== 'string' ||
+      event.idempotencyKey.length < 1 ||
+      event.idempotencyKey.length > 200 ||
+      (event.smsBatchId !== undefined && typeof event.smsBatchId !== 'string') ||
+      (event.deviceId !== undefined && typeof event.deviceId !== 'string')
+    ) {
+      throw new BadRequestException('Événement Textbee incomplet ou invalide.');
     }
 
+    const eventType = event.webhookEvent;
+    const idempotencyKey = event.idempotencyKey;
     const allowedDeviceId = this.config.get<string>('TEXTBEE_DEVICE_ID')?.trim();
     if (allowedDeviceId && event.deviceId !== allowedDeviceId) {
       throw new UnauthorizedException('Appareil Textbee non autorisé.');
@@ -104,32 +114,39 @@ export class TextbeeWebhookController {
           },
         });
 
-        if (event.smsBatchId) {
-          const allowedPreviousStates = nextStatus === 'DELIVERED'
-            ? ['ACCEPTED', 'SENT']
+        if (typeof event.smsBatchId === 'string' && event.smsBatchId.length > 0) {
+          // Textbee does not guarantee event order. UNKNOWN_STATE is provisional:
+          // a later confirmed DELIVERED or FAILED event may replace it.
+          // SENT never replaces UNKNOWN_STATE or a final state.
+          const allowedPreviousStates = nextStatus === 'DELIVERED' || nextStatus === 'FAILED'
+            ? ['ACCEPTED', 'SENT', 'UNKNOWN_STATE']
             : nextStatus === 'SENT'
               ? ['ACCEPTED']
-              : nextStatus === 'FAILED' || nextStatus === 'UNKNOWN_STATE'
-                ? ['ACCEPTED', 'SENT']
-                : [];
+              : ['ACCEPTED', 'SENT'];
 
-          if (allowedPreviousStates.length) {
-            const deliveredAt = event.deliveredAt ? new Date(event.deliveredAt) : new Date();
-            await tx.smsDeliveryEvent.updateMany({
-              where: {
-                provider: 'textbee',
-                providerMessageId: event.smsBatchId,
-                status: { in: allowedPreviousStates },
-              },
-              data: {
-                status: nextStatus,
-                ...(nextStatus === 'DELIVERED'
-                  ? { deliveredAt: Number.isNaN(deliveredAt.getTime()) ? new Date() : deliveredAt }
-                  : {}),
-                ...(nextStatus === 'FAILED' ? { errorCode: 'TEXTBEE_MESSAGE_FAILED' } : {}),
-              },
-            });
-          }
+          const deliveredAt = typeof event.deliveredAt === 'string'
+            ? new Date(event.deliveredAt)
+            : new Date();
+          const safeErrorCode = typeof event.errorName === 'string'
+            ? event.errorName.slice(0, 80)
+            : typeof event.errorCode === 'string'
+              ? `TEXTBEE_${event.errorCode.slice(0, 60)}`
+              : 'TEXTBEE_MESSAGE_FAILED';
+
+          await tx.smsDeliveryEvent.updateMany({
+            where: {
+              provider: 'textbee',
+              providerMessageId: event.smsBatchId,
+              status: { in: allowedPreviousStates },
+            },
+            data: {
+              status: nextStatus,
+              ...(nextStatus === 'DELIVERED'
+                ? { deliveredAt: Number.isNaN(deliveredAt.getTime()) ? new Date() : deliveredAt }
+                : {}),
+              ...(nextStatus === 'FAILED' ? { errorCode: safeErrorCode } : {}),
+            },
+          });
         }
       });
     } catch (error) {
