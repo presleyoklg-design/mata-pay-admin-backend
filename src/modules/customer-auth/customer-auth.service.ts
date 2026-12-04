@@ -67,7 +67,7 @@ export class CustomerAuthService {
         },
         select: { id: true, fullName: true, phone: true, email: true, status: true, createdAt: true },
       });
-      return { message: 'Compte créé. Il est en attente de vérification.', account: customer };
+      return { message: 'Compte créé. Il est en attente de validation par MATA-PAY.', account: customer };
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
         throw new ConflictException('Un compte existe déjà avec ce téléphone ou cet e-mail.');
@@ -81,7 +81,12 @@ export class CustomerAuthService {
     if (!customer || !(await this.verifyPassword(input.password, customer.passwordHash))) {
       throw new UnauthorizedException('Identifiants incorrects.');
     }
-    if (customer.status === 'SUSPENDED') throw new UnauthorizedException('Ce compte est suspendu. Contactez l’assistance.');
+    if (customer.status === 'PENDING_REVIEW') {
+      throw new UnauthorizedException('Votre compte est en attente de validation. Vous pourrez vous connecter après son activation.');
+    }
+    if (customer.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Ce compte est suspendu. Contactez l’assistance.');
+    }
     const session = await this.createSession(customer.id);
     return {
       ...session,
@@ -101,8 +106,8 @@ export class CustomerAuthService {
       where: { tokenHash },
       include: { customer: true },
     });
-    if (!session || session.expiresAt <= new Date() || session.customer.status === 'SUSPENDED') {
-      throw new UnauthorizedException('Session invalide ou expirée.');
+    if (!session || session.expiresAt <= new Date() || session.customer.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Session invalide, expirée ou compte non actif.');
     }
     return session.customer;
   }
