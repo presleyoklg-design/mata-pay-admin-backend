@@ -28,6 +28,10 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode !== "navigate") return;
 
+  // Ne pas confondre la page d’acceptation d’invitation avec le shell du portail.
+  const appUrl = new URL("./", self.registration.scope);
+  if (url.pathname !== appUrl.pathname) return;
+
   event.respondWith(
     fetch(request, { cache: "no-store" })
       .then(async response => {
