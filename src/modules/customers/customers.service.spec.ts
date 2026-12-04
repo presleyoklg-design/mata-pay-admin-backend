@@ -66,16 +66,18 @@ describe('CustomersService profile and session rules', () => {
     },
   );
 
-  it('normalizes profile updates and records an audit event in the transaction', async () => {
+  it('normalizes profile updates, clears phone verification after a phone change, and records an audit event', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
       status: 'ACTIVE',
+      email: 'client@example.test',
     });
     prisma.customerAccount.update.mockResolvedValue({
       id: 'customer-1',
       email: 'client@example.test',
       fullName: 'Client Test',
       phone: '+242060000000',
+      phoneVerifiedAt: null,
       status: 'ACTIVE',
     });
 
@@ -90,7 +92,11 @@ describe('CustomersService profile and session rules', () => {
 
     expect(prisma.customerAccount.update).toHaveBeenCalledWith({
       where: { id: 'customer-1' },
-      data: { fullName: 'Client Test', phone: '+242060000000' },
+      data: {
+        fullName: 'Client Test',
+        phone: '+242060000000',
+        phoneVerifiedAt: null,
+      },
       select: {
         id: true, email: true, fullName: true, phone: true,
         status: true, emailVerifiedAt: true, updatedAt: true,
@@ -118,6 +124,7 @@ describe('CustomersService profile and session rules', () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
       status: 'SUSPENDED',
+      email: 'client@example.test',
     });
 
     await expect(service.updateProfile('customer-1', {
@@ -125,6 +132,19 @@ describe('CustomersService profile and session rules', () => {
     })).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.customerAccount.update).not.toHaveBeenCalled();
     expect(audit.recordWithinTransaction).not.toHaveBeenCalled();
+  });
+
+  it('prevents a phone-only customer from removing their only login identifier', async () => {
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-1',
+      status: 'ACTIVE',
+      email: null,
+    });
+
+    await expect(service.updateProfile('customer-1', {
+      phone: null,
+    })).rejects.toBeInstanceOf(HttpException);
+    expect(prisma.customerAccount.update).not.toHaveBeenCalled();
   });
 
   it('revokes only the session belonging to the authenticated customer', async () => {
