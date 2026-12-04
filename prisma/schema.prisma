@@ -476,6 +476,7 @@ model CustomerAccount {
   id           String                @id @default(uuid()) @db.Uuid
   email        String?               @unique
   fullName     String                @map("full_name")
+  birthDate    DateTime?             @map("birth_date") @db.Date
   phone        String?
   passwordHash String                @map("password_hash")
   status       CustomerAccountStatus @default(PENDING)
