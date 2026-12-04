@@ -1,4 +1,4 @@
-import { IsString, Length, Matches } from 'class-validator';
+import { IsDateString, IsString, Length, Matches } from 'class-validator';
 
 export class CustomerPhoneRegisterDto {
   @IsString()
@@ -9,6 +9,9 @@ export class CustomerPhoneRegisterDto {
   @Length(2, 120)
   @Matches(/\S/)
   fullName!: string;
+
+  @IsDateString()
+  birthDate!: string;
 
   @IsString()
   @Length(12, 128)
