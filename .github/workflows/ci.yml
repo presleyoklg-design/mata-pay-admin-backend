@@ -2,9 +2,9 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle, stabilisation-preproduction]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction, customer-registration-integration]
   pull_request:
-    branches: [main]
+    branches: [main, refonte-professionnelle]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

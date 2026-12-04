@@ -6,6 +6,7 @@ describe('CustomersService profile and session rules', () => {
     customerAccount: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
     },
     customerSession: {
       updateMany: jest.fn(),
@@ -31,6 +32,54 @@ describe('CustomersService profile and session rules', () => {
     audit.recordWithinTransaction.mockResolvedValue({});
   });
 
+  it('rejects a customer registration for a person under 18 before database access', async () => {
+    await expect(service.register({
+      email: 'minor@example.test',
+      fullName: 'Test Minor',
+      password: 'StrongPass123!',
+      birthDate: '2010-01-01',
+      birthPlace: 'Brazzaville',
+      gender: 'MAN' as never,
+      country: 'Congo',
+      city: 'Brazzaville',
+    })).rejects.toThrow('La création d’un compte est réservée aux personnes majeures.');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.customerAccount.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects a future birth date before database access', async () => {
+    await expect(service.register({
+      email: 'future@example.test',
+      fullName: 'Test Future',
+      password: 'StrongPass123!',
+      birthDate: '2099-01-01',
+      birthPlace: 'Brazzaville',
+      gender: 'MAN' as never,
+      country: 'Congo',
+      city: 'Brazzaville',
+    })).rejects.toThrow('Date de naissance invalide.');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns aggregate customer counts without exposing customer records', async () => {
+    prisma.customerAccount.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1);
+
+    const result = await service.getAdminSummary();
+
+    expect(result).toMatchObject({
+      total: 4,
+      pendingEmailVerification: 1,
+      active: 2,
+      suspended: 1,
+    });
+    expect(result).not.toHaveProperty('items');
+    expect(prisma.customerAccount.count).toHaveBeenCalledTimes(4);
+  });
+
   it('returns only the active customer profile fields', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
@@ -40,6 +89,13 @@ describe('CustomersService profile and session rules', () => {
       status: 'ACTIVE',
       createdAt: new Date('2026-12-01T10:00:00.000Z'),
       updatedAt: new Date('2026-12-02T10:00:00.000Z'),
+      birthDate: new Date('1990-01-01T00:00:00.000Z'),
+      birthPlace: 'Brazzaville',
+      gender: 'MAN',
+      country: 'Congo',
+      city: 'Brazzaville',
+      district: 'Bacongo',
+      neighborhood: 'Centre',
     });
 
     const result = await service.getProfile('customer-1');
@@ -49,6 +105,7 @@ describe('CustomersService profile and session rules', () => {
       select: {
         id: true, email: true, fullName: true, phone: true,
         status: true, createdAt: true, updatedAt: true,
+        birthDate: true, birthPlace: true, gender: true, country: true, city: true, district: true, neighborhood: true,
       },
     });
     expect(result).not.toHaveProperty('passwordHash');
