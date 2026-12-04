@@ -56,7 +56,7 @@ export class CustomersController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() body: CustomerLoginDto, @Req() request: CustomerAuthenticatedRequest) {
-    return this.customers.login(body.email ?? body.phone ?? '', body.password, request.ip ?? 'unknown');
+    return this.customers.login(body.email?.trim() || body.phone || '', body.password, request.ip ?? 'unknown');
   }
 
   @UseGuards(CustomerAuthGuard)
