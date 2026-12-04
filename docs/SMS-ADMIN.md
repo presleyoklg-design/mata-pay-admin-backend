@@ -1,43 +1,64 @@
 # Centre SMS MATA-PAY ADMIN
 
-## Fonctionnalités livrées dans cette branche
+## Fournisseur retenu pour la phase de test
 
-- `GET /api/v1/admin/sms/status` : état du service et compteurs calculés depuis PostgreSQL.
-- `GET /api/v1/admin/sms/events?limit=50` : derniers événements de livraison, avec destinataire masqué et sans contenu SMS/OTP.
-- `GET /api/v1/admin/sms/alerts` : alertes opérationnelles ouvertes et traitées.
-- `PATCH /api/v1/admin/sms/alerts/:id/acknowledge` : prise en compte d'une alerte, protégée par permission et journalisée.
-- Les consultations sensibles et accusés de prise en compte sont écrits dans la chaîne d'audit.
-- Les rôles administratifs SA, DG, ADM, RS, AG, CI, SEC et AC reçoivent, au lancement du seed, les permissions de lecture du statut et des événements SMS.
-- La permission de modification des alertes et celle de configuration du fournisseur restent distinctes et ne sont pas attribuées automatiquement.
-- Les modèles PostgreSQL stockent uniquement les métadonnées nécessaires. Aucun code OTP ni contenu de message n'est stocké ou retourné.
+Textbee est l'adaptateur retenu pour les essais. Le backend utilise son API REST :
+- POST /api/v1/gateway/send-sms pour envoyer un SMS ;
+- GET /api/v1/gateway/stats pour lire les totaux du compte ;
+- GET /api/v1/gateway/devices pour vérifier le téléphone Android enregistré.
 
-## Migration et synchronisation
+Textbee transmet les messages au téléphone Android associé au compte, puis le téléphone les envoie avec sa carte SIM. Le téléphone doit rester alimenté, connecté à Internet et autorisé à envoyer des SMS. Un iPhone ne peut pas servir de passerelle Textbee.
 
-1. Installer les dépendances et générer le client Prisma : `npm ci && npx prisma generate`.
-2. Appliquer la migration : `npx prisma migrate deploy`.
-3. Synchroniser le catalogue et les permissions de lecture : `npm run db:seed`.
+## Configuration serveur
 
-Le seed conserve les rôles et autres permissions existants ; il ajoute uniquement les deux droits de lecture SMS aux huit profils établis.
+Variables à définir dans l'environnement privé du serveur :
+- SMS_PROVIDER=textbee
+- SMS_MODE=test au départ ; live n'active l'envoi réel qu'après validation ;
+- TEXTBEE_API_KEY : clé API privée ;
+- TEXTBEE_DEVICE_ID : identifiant du téléphone Android associé ;
+- TEXTBEE_BASE_URL=https://api.textbee.dev/api/v1.
 
-## Limites restantes — aucune intégration SMS réelle
+Ne jamais enregistrer les identifiants dans Git, le navigateur ou les journaux. Ne jamais transmettre la clé API aux administrateurs via l'interface.
 
-Aucun fournisseur n'est encore sélectionné ou connecté. Les variables `SMS_PROVIDER`, `SMS_API_KEY` et `SMS_SENDER_ID` ne constituent pas à elles seules un adaptateur fonctionnel. Il n'y a pas encore :
-- d'envoi réel de SMS ;
-- de réception authentifiée des callbacks fournisseur ;
-- de création automatique des événements de livraison ;
-- de lecture du solde ou du quota fournisseur ;
-- de seuils automatiques d'alerte, de recharge ou de bascule vers un fournisseur secondaire.
+## Inscription client sans adresse e-mail
 
-Les compteurs reflètent donc uniquement les événements réellement présents dans la base, et peuvent rester à zéro tant que l'adaptateur n'est pas branché. Aucun chiffre fictif n'est affiché.
+Les routes ajoutées :
+- POST /api/v1/customers/register-phone : crée un compte client en attente et déclenche l'envoi du code par SMS ;
+- POST /api/v1/customers/resend-phone-verification : demande un nouvel envoi contrôlé ;
+- POST /api/v1/customers/verify-phone : confirme le code et active le compte ;
+- POST /api/v1/customers/login : accepte l'adresse e-mail ou le numéro E.164 comme identifiant.
 
-## Sécurité
+Le numéro doit être au format international E.164, par exemple +242XXXXXXXXX. Les codes sont à six chiffres, expirent après dix minutes, sont limités à cinq tentatives et ne sont jamais stockés en clair. Les demandes de renvoi sont limitées à cinq par jour et espacées d'au moins une minute.
 
-- Les secrets fournisseur restent côté serveur et ne sont jamais renvoyés par l'API.
-- Les OTP et les corps des SMS ne doivent jamais être persistés dans ces tables.
-- Les destinataires sont masqués avant insertion.
-- Les permissions d'administration du fournisseur restent réservées à un processus de validation renforcée.
-- Les opérations de lecture et de prise en compte sont auditées.
+L'inscription e-mail existante continue de fonctionner. Le champ e-mail est désormais nullable pour permettre les comptes créés uniquement avec un numéro de téléphone.
 
-## Prochaine étape de production
+## Suivi administratif
 
-Choisir un fournisseur prenant en charge les SMS OTP vers le Congo-Brazzaville, puis développer son adaptateur (envoi, statut, solde, signature des callbacks), les seuils d'alerte, et le basculement vers un second fournisseur. Cette étape nécessite les identifiants fournisseur et un environnement de test ; elle ne peut pas être déclarée opérationnelle avant un test de livraison réel.
+- GET /api/v1/admin/sms/status : statut Textbee, état de la passerelle et compteurs locaux ;
+- GET /api/v1/admin/sms/events?limit=50 : événements SMS avec destinataire masqué ;
+- GET /api/v1/admin/sms/alerts : alertes opérationnelles ;
+- PATCH /api/v1/admin/sms/alerts/:id/acknowledge : prise en compte d'une alerte.
+
+Les rôles SA, DG, ADM, RS, AG, CI, SEC et AC disposent des droits de consultation. Les permissions de modification restent séparées. Aucun OTP, contenu de message ou secret fournisseur n'est visible dans le Centre SMS.
+
+Les réponses d'envoi Textbee indiquent une acceptation par le fournisseur, pas une livraison finale. Les événements locaux enregistrent donc le statut ACCEPTED et ne le présentent pas comme une livraison confirmée.
+
+## Migration et activation
+
+1. Installer les dépendances et générer le client Prisma : npm ci && npx prisma generate.
+2. Valider le schéma : npx prisma validate.
+3. Appliquer les migrations : npx prisma migrate deploy.
+4. Synchroniser les droits de lecture : npm run db:seed.
+5. Définir les variables Textbee sur l'hébergement, puis vérifier GET /api/v1/admin/sms/status.
+6. Garder SMS_MODE=test jusqu'à ce que le téléphone Android soit associé, actif et qu'un essai contrôlé soit validé.
+
+## Limites qui restent à traiter avant la production
+
+- Aucun téléphone Android Textbee n'a été enregistré ou vérifié dans ce dépôt.
+- Aucun identifiant API Textbee réel n'a été fourni ; aucun SMS réel n'a été envoyé depuis cette intégration.
+- Les callbacks/webhooks signés de livraison et la synchronisation des statuts finaux ne sont pas encore branchés.
+- Le solde et le quota ne sont pas exposés par les compteurs de statistiques ; ils restent affichés comme inconnus.
+- Les seuils d'alerte automatiques, la recharge et le fournisseur secondaire de secours ne sont pas encore implémentés.
+- Le service d'envoi OTP est appelé par le nouveau parcours téléphone, mais nécessite les secrets Textbee et SMS_MODE=live pour expédier réellement.
+
+Les SMS sont financés par MATA-PAY selon le forfait du fournisseur et les coûts opérateur de la SIM ; l'utilisateur final n'a pas de paiement SMS à effectuer dans l'application.
