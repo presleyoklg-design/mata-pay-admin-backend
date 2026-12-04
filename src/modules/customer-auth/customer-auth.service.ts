@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { createHash, pbkdf2 as pbkdf2Callback, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { CustomerGender } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { LoginCustomerDto } from './dto/login-customer.dto';
 import { RegisterCustomerDto } from './dto/register-customer.dto';
@@ -76,7 +77,7 @@ export class CustomerAuthService {
           neighborhood: input.neighborhood?.trim(),
           birthDate: input.birthDate ? new Date(input.birthDate) : undefined,
           birthPlace: input.birthPlace?.trim(),
-          gender: input.gender,
+          gender: input.gender as CustomerGender,
         },
         select: { id: true, fullName: true, phone: true, email: true, status: true, createdAt: true },
       });
