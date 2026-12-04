@@ -300,8 +300,16 @@ export class CustomersService {
   }
 
 
-  async registerWithPhone(input: { phone: string; fullName: string; password: string }, clientIp = 'unknown') {
+  async registerWithPhone(input: { phone: string; fullName: string; password: string; birthDate: string }, clientIp = 'unknown') {
     const phone = input.phone.trim();
+    const birthDate = new Date(`${input.birthDate}T00:00:00.000Z`);
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    if (today.getUTCMonth() < birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() < birthDate.getUTCDate())) age--;
+    if (Number.isNaN(birthDate.getTime()) || age < 18 || age > 120) {
+      throw new HttpException('La création d’un compte est réservée aux personnes majeures.', HttpStatus.BAD_REQUEST);
+    }
     await this.sms.assertReadyToSend(phone);
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const registrationBuckets = await this.checkRegistrationRateLimit(phone, clientIp);
@@ -321,8 +329,8 @@ export class CustomersService {
     try {
       const customer = await this.prisma.$transaction(async tx => {
         const created = await tx.customerAccount.create({
-          data: { email: null, fullName, phone, passwordHash, status: 'PENDING' },
-          select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true },
+          data: { email: null, fullName, birthDate, phone, passwordHash, status: 'PENDING' },
+          select: { id: true, email: true, fullName: true, birthDate: true, phone: true, status: true, createdAt: true },
         });
         await tx.customerPhoneVerification.create({
           data: {
