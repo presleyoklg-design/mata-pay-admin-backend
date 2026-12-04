@@ -28,10 +28,13 @@ export class SmsAdminService {
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
 
-    const [sentThisMonth, failedThisMonth, openAlerts, lastEvent] =
+    const [acceptedThisMonth, sentThisMonth, failedThisMonth, openAlerts, lastEvent] =
       await Promise.all([
         this.prisma.smsDeliveryEvent.count({
-          where: { createdAt: { gte: monthStart }, status: { in: ['ACCEPTED', 'SENT', 'DELIVERED'] } },
+          where: { createdAt: { gte: monthStart }, status: 'ACCEPTED' },
+        }),
+        this.prisma.smsDeliveryEvent.count({
+          where: { createdAt: { gte: monthStart }, status: { in: ['SENT', 'DELIVERED'] } },
         }),
         this.prisma.smsDeliveryEvent.count({
           where: { createdAt: { gte: monthStart }, status: 'FAILED' },
@@ -55,6 +58,7 @@ export class SmsAdminService {
           : 'TEST_CONFIGURED',
       balance: null,
       monthlyQuota: null,
+      acceptedThisMonth,
       sentThisMonth,
       failedThisMonth,
       openAlerts,
