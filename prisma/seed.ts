@@ -6,8 +6,9 @@ const prisma = new PrismaClient();
 
 /**
  * Idempotently registers the approved role names and candidate atomic
- * permission vocabulary. Deliberately creates NO role-permission grants and
- * does not assign privilege levels; those require separate governance approval.
+ * permission vocabulary. Grants only low-risk SMS monitoring read access to
+ * every established admin role, as approved for operational continuity.
+ * Elevated alert/provider controls remain unassigned and require approval.
  */
 async function main(): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -39,6 +40,23 @@ async function main(): Promise<void> {
         },
       });
     }
+
+    // All eight admin profiles may monitor SMS status and delivery metadata.
+    // No OTP content, provider secrets, alert mutation, or provider settings.
+    const monitoringCodes = ['admin.sms.dashboard.read', 'admin.sms.events.read'];
+    for (const roleCode of ['SA', 'DG', 'ADM', 'RS', 'AG', 'CI', 'SEC', 'AC']) {
+      const role = await tx.role.findUnique({ where: { code: roleCode } });
+      if (!role) throw new Error(`SMS_MONITORING_ROLE_MISSING:${roleCode}`);
+      for (const permissionCode of monitoringCodes) {
+        const permission = await tx.permission.findUnique({ where: { code: permissionCode } });
+        if (!permission) throw new Error(`SMS_MONITORING_PERMISSION_MISSING:${permissionCode}`);
+        await tx.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+          create: { roleId: role.id, permissionId: permission.id },
+          update: {},
+        });
+      }
+    }
   });
 
   const [roles, permissions, grants] = await Promise.all([
@@ -50,7 +68,7 @@ async function main(): Promise<void> {
   console.info(
     `Catalogue synchronisé : ${roles} rôles, ${permissions} permissions, ${grants} attribution(s) de permission existante(s).`,
   );
-  console.info('Aucune nouvelle attribution de permission ni de niveau P1-P4 n’a été créée.');
+  console.info('Accès de lecture SMS attribué aux huit profils administratifs. Aucun droit de modification des alertes ou du fournisseur n’a été attribué.');
 }
 
 main()
