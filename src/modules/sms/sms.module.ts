@@ -3,10 +3,12 @@ import { PrismaModule } from '../../database/prisma.module';
 import { AuditModule } from '../audit/audit.module';
 import { SmsAdminController } from './sms-admin.controller';
 import { SmsAdminService } from './sms-admin.service';
+import { TextbeeProvider } from './textbee.provider';
 
 @Module({
   imports: [PrismaModule, AuditModule],
   controllers: [SmsAdminController],
-  providers: [SmsAdminService],
+  providers: [SmsAdminService, TextbeeProvider],
+  exports: [SmsAdminService],
 })
 export class SmsModule {}
