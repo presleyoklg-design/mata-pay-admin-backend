@@ -97,7 +97,7 @@ export class TextbeeProvider {
       const device = devices.find((item) => item._id === this.deviceId);
       const heartbeatAt = device?.lastHeartbeat ? Date.parse(device.lastHeartbeat) : Number.NaN;
       const heartbeatWindowMs = (device?.heartbeatIntervalMinutes ?? 30) * 2 * 60_000;
-      const heartbeatFresh = Number.isFinite(heartbeatAt) && Date.now() - heartbeatAt <= heartbeatWindowMs;
+      const heartbeatFresh = Number.isFinite(heartbeatAt) && heartbeatAt <= Date.now() && Date.now() - heartbeatAt <= heartbeatWindowMs;
       const deviceReady = Boolean(device?.enabled && heartbeatFresh);
 
       return {
