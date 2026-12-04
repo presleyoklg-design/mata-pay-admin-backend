@@ -17,7 +17,8 @@ export class SmsAdminService {
 
   async getStatus() {
     const provider = this.config.get<string>('SMS_PROVIDER')?.trim() || 'textbee';
-    const liveMode = this.config.get<string>('SMS_MODE') === 'live';
+    const modeSetting = this.config.get<string>('SMS_MODE') || 'test';
+    const liveMode = modeSetting === 'live';
     const textbeeStatus = provider.toLowerCase() === 'textbee'
       ? await this.textbee.checkConnection()
       : null;
@@ -86,7 +87,7 @@ export class SmsAdminService {
             ? 'Le téléphone Android Textbee est absent ou désactivé. Vérifiez son état dans Textbee.'
             : liveMode
               ? 'Passerelle Textbee prête. Les envois réels sont activés par SMS_MODE=live.'
-              : 'Passerelle Textbee vérifiée. Le mode test reste actif ; aucun SMS réel ne sera envoyé.',
+              : 'Passerelle Textbee vérifiée. En mode test, seuls les numéros autorisés dans TEXTBEE_TEST_RECIPIENTS peuvent recevoir un SMS réel.',
       security: {
         otpCodesVisible: false,
         apiSecretsExposed: false,
@@ -95,9 +96,16 @@ export class SmsAdminService {
     };
   }
 
-  async assertReadyToSend(): Promise<void> {
-    if (this.config.get<string>('SMS_MODE') !== 'live') {
-      throw new ServiceUnavailableException('SMS_LIVE_MODE_DISABLED');
+  async assertReadyToSend(recipient: string): Promise<void> {
+    const mode = this.config.get<string>('SMS_MODE') || 'test';
+    if (mode !== 'live') {
+      const testRecipients = (this.config.get<string>('TEXTBEE_TEST_RECIPIENTS') || '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (mode !== 'test' || !testRecipients.includes(recipient)) {
+        throw new ServiceUnavailableException('SMS_TEST_RECIPIENT_NOT_ALLOWED');
+      }
     }
     const health = await this.textbee.checkConnection();
     if (!health.configured || !health.connected || !health.deviceReady) {
