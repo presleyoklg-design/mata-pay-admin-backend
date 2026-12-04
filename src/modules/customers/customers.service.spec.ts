@@ -31,6 +31,35 @@ describe('CustomersService profile and session rules', () => {
     audit.recordWithinTransaction.mockResolvedValue({});
   });
 
+  it('rejects a customer registration for a person under 18 before database access', async () => {
+    await expect(service.register({
+      email: 'minor@example.test',
+      fullName: 'Test Minor',
+      password: 'StrongPass123!',
+      birthDate: '2010-01-01',
+      birthPlace: 'Brazzaville',
+      gender: 'MAN' as never,
+      country: 'Congo',
+      city: 'Brazzaville',
+    })).rejects.toThrow('La création d’un compte est réservée aux personnes majeures.');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.customerAccount.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects a future birth date before database access', async () => {
+    await expect(service.register({
+      email: 'future@example.test',
+      fullName: 'Test Future',
+      password: 'StrongPass123!',
+      birthDate: '2099-01-01',
+      birthPlace: 'Brazzaville',
+      gender: 'MAN' as never,
+      country: 'Congo',
+      city: 'Brazzaville',
+    })).rejects.toThrow('Date de naissance invalide.');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('returns only the active customer profile fields', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
