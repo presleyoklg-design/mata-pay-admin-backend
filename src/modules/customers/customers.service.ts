@@ -110,7 +110,7 @@ export class CustomersService {
   private async sendVerification(customerId: string, email: string, fullName: string) {
     const apiKey = this.config.get<string>('BREVO_API_KEY');
     const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL');
-    const senderName = this.config.get<string>('BREVO_SENDER_NAME') || 'MATA-PAY';
+    const senderName = this.config.get<string>('CUSTOMER_BREVO_SENDER_NAME') || 'MATA-PAY';
     if (!apiKey || !senderEmail || !/^\S+@\S+\.\S+$/.test(senderEmail)) {
       throw new ServiceUnavailableException('Le service e-mail MATA-PAY n’est pas configuré.');
     }
