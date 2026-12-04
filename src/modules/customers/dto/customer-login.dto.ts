@@ -1,12 +1,12 @@
 import { IsEmail, IsString, Length, MaxLength, Matches, ValidateIf } from 'class-validator';
 
 export class CustomerLoginDto {
-  @ValidateIf((value: CustomerLoginDto) => !value.phone)
+  @ValidateIf((value: any) => !value.phone)
   @IsEmail()
   @MaxLength(254)
   email?: string;
 
-  @ValidateIf((value: CustomerLoginDto) => !value.email)
+  @ValidateIf((value: any) => !value.email)
   @IsString()
   @Matches(/^\+[1-9]\d{7,14}$/)
   phone?: string;
