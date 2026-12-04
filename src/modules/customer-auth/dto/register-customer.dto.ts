@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsISO8601, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsISO8601, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export enum CustomerGenderInput {
   MAN = 'MAN',
@@ -16,46 +16,41 @@ export class RegisterCustomerDto {
   @Matches(/^\+[1-9]\d{7,14}$/, { message: 'Le téléphone doit être au format international, par exemple +24206XXXXXXX.' })
   phone!: string;
 
-  @IsOptional()
   @IsEmail()
   @MaxLength(160)
-  email?: string;
+  email!: string;
 
   @IsString()
   @MinLength(12)
   @MaxLength(128)
   password!: string;
 
-  @IsOptional()
   @IsString()
+  @MinLength(2)
   @MaxLength(80)
-  country?: string;
+  country!: string;
 
-  @IsOptional()
   @IsString()
+  @MinLength(2)
   @MaxLength(100)
-  city?: string;
+  city!: string;
 
-  @IsOptional()
   @IsString()
   @MaxLength(100)
   district?: string;
 
-  @IsOptional()
   @IsString()
   @MaxLength(100)
   neighborhood?: string;
 
-  @IsOptional()
   @IsISO8601()
-  birthDate?: string;
+  birthDate!: string;
 
-  @IsOptional()
   @IsString()
+  @MinLength(2)
   @MaxLength(120)
-  birthPlace?: string;
+  birthPlace!: string;
 
-  @IsOptional()
   @IsEnum(CustomerGenderInput)
-  gender?: CustomerGenderInput;
+  gender!: CustomerGenderInput;
 }
