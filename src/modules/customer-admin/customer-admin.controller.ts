@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   Headers,
@@ -7,6 +6,7 @@ import {
   Patch,
   Body,
   UnauthorizedException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { CustomerAdminService } from './customer-admin.service';
@@ -37,11 +37,10 @@ export class CustomerAdminController {
   @Patch(':id/status')
   updateStatus(
     @Headers('x-admin-api-key') key: string | undefined,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: UpdateCustomerStatusDto,
   ) {
     this.authorize(key);
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('Identifiant client invalide.');
     return this.customers.updateStatus(id, body);
   }
 }
