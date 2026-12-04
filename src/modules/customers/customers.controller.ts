@@ -7,6 +7,9 @@ import { CustomerConfirmEmailDto } from './dto/customer-confirm-email.dto';
 import { CustomerEmailDto } from './dto/customer-email.dto';
 import { UpdateCustomerProfileDto } from './dto/update-customer-profile.dto';
 import { CustomerRegisterDto } from './dto/customer-register.dto';
+import { CustomerPhoneRegisterDto } from './dto/customer-phone-register.dto';
+import { CustomerPhoneDto } from './dto/customer-phone.dto';
+import { CustomerConfirmPhoneDto } from './dto/customer-confirm-phone.dto';
 import { CustomersService } from './customers.service';
 
 @Public()
@@ -18,6 +21,24 @@ export class CustomersController {
   @HttpCode(HttpStatus.CREATED)
   register(@Body() body: CustomerRegisterDto, @Req() request: CustomerAuthenticatedRequest) {
     return this.customers.register(body, request.ip ?? 'unknown');
+  }
+
+  @Post('register-phone')
+  @HttpCode(HttpStatus.CREATED)
+  registerWithPhone(@Body() body: CustomerPhoneRegisterDto, @Req() request: CustomerAuthenticatedRequest) {
+    return this.customers.registerWithPhone(body, request.ip ?? 'unknown');
+  }
+
+  @Post('resend-phone-verification')
+  @HttpCode(HttpStatus.OK)
+  resendPhoneVerification(@Body() body: CustomerPhoneDto) {
+    return this.customers.resendPhoneVerification(body.phone);
+  }
+
+  @Post('verify-phone')
+  @HttpCode(HttpStatus.OK)
+  confirmPhone(@Body() body: CustomerConfirmPhoneDto) {
+    return this.customers.confirmPhone(body.phone, body.code);
   }
 
   @Post('resend-verification')
@@ -35,7 +56,7 @@ export class CustomersController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() body: CustomerLoginDto, @Req() request: CustomerAuthenticatedRequest) {
-    return this.customers.login(body.email, body.password, request.ip ?? 'unknown');
+    return this.customers.login(body.email ?? body.phone ?? '', body.password, request.ip ?? 'unknown');
   }
 
   @UseGuards(CustomerAuthGuard)
