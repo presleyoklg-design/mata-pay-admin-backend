@@ -42,10 +42,11 @@ describe('first Super Admin bootstrap safety contract', () => {
     expect(source).toContain('existingRoleGrants > 0');
   });
 
-  it('limits the initial role grant to the account own-profile permission', () => {
-    expect(source).toContain("where: { code: 'admin.profile.read' }");
+  it('limits the initial role grants to own profile and the read-only SA overview', () => {
+    expect(source).toContain("'admin.profile.read', 'admin.sa.overview.read'");
+    expect(source).toContain('initialPermissions.length !== 2');
     expect(source).toContain('tx.rolePermission.create');
-    expect(source).toContain('permission: { connect: { id: profilePermission.id } }');
+    expect(source).toContain('permission: { connect: { id: permission.id } }');
     expect(source).not.toContain("where: { code: 'admin.accounts.read' }");
   });
 

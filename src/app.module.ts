@@ -10,6 +10,8 @@ import { AdminAuthGuard } from './modules/auth/admin-auth.guard';
 import { AdminPermissionGuard } from './modules/access-control/admin-permission.guard';
 import { SecurityIncidentsModule } from './modules/security-incidents/security-incidents.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { CashModule } from './modules/cash/cash.module';
+import { SuperAdminModule } from './modules/super-admin/super-admin.module';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { CustomersModule } from './modules/customers/customers.module';
     AdminAccountsModule,
     SecurityIncidentsModule,
     CustomersModule,
+    CashModule,
+    SuperAdminModule,
   ],
   controllers: [AppController],
   providers: [
