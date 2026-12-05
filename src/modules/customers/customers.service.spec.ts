@@ -1,4 +1,5 @@
 import { HttpException, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { CustomersService } from './customers.service';
 
 describe('CustomersService profile and session rules', () => {
@@ -11,6 +12,7 @@ describe('CustomersService profile and session rules', () => {
       updateMany: jest.fn(),
     },
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
   };
   const audit = { recordWithinTransaction: jest.fn() };
   const config = { get: jest.fn() };
@@ -41,6 +43,44 @@ describe('CustomersService profile and session rules', () => {
     country: 'Congo',
     city: 'Brazzaville',
   };
+
+  it('atomically rejects registration attempts above the per-email quota', async () => {
+    const windowStart = Math.floor(Date.now() / (15 * 60 * 1000)) * (15 * 60 * 1000);
+    const emailId = createHash('sha256')
+      .update(`customer-registration-email:client@example.test:${windowStart}`)
+      .digest('hex');
+    const ipId = createHash('sha256')
+      .update(`customer-registration-ip:203.0.113.10:${windowStart}`)
+      .digest('hex');
+    prisma.$queryRaw.mockResolvedValue([
+      { id: emailId, failures: 4 },
+      { id: ipId, failures: 1 },
+    ]);
+
+    await expect(
+      service['consumeRegistrationQuota']('client@example.test', '203.0.113.10'),
+    ).rejects.toThrow('Trop de demandes de création.');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('atomically rejects registration attempts above the per-IP quota', async () => {
+    const windowStart = Math.floor(Date.now() / (15 * 60 * 1000)) * (15 * 60 * 1000);
+    const emailId = createHash('sha256')
+      .update(`customer-registration-email:client@example.test:${windowStart}`)
+      .digest('hex');
+    const ipId = createHash('sha256')
+      .update(`customer-registration-ip:203.0.113.10:${windowStart}`)
+      .digest('hex');
+    prisma.$queryRaw.mockResolvedValue([
+      { id: emailId, failures: 1 },
+      { id: ipId, failures: 16 },
+    ]);
+
+    await expect(
+      service['consumeRegistrationQuota']('client@example.test', '203.0.113.10'),
+    ).rejects.toThrow('Trop de demandes de création.');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
 
   it('rejects an impossible calendar date before accessing persistence', async () => {
     const error = await service.register({
