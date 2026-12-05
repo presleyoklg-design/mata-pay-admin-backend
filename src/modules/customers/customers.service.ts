@@ -111,6 +111,11 @@ export class CustomersService {
       RETURNING "id", "failures"
     `);
 
+    // Reclaim expired login and registration buckets so this shared table stays bounded.
+    await this.prisma.customerLoginAttemptBucket.deleteMany({
+      where: { expiresAt: { lt: new Date(now) } },
+    });
+
     if (rows.some(row =>
       (row.id === ids[0] && row.failures > 3) ||
       (row.id === ids[1] && row.failures > 15))) {
