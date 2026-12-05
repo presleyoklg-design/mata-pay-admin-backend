@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseEnumPipe, Patch, Post, Body, Query, Req } from '@nestjs/common';
+import { Controller, Get, Param, ParseEnumPipe, Patch, Post, Body, Query, Req, NotImplementedException } from '@nestjs/common';
 import { AdminTaskStatus } from '@prisma/client';
 import { AdminAuthenticatedRequest } from '../auth/admin-authenticated-principal';
 import { RequireAdminPermissions } from '../access-control/require-admin-permissions.decorator';
@@ -27,12 +27,10 @@ export class AdminTasksController {
 
   @Get('team')
   @RequireAdminPermissions('admin.tasks.read.all')
-  listTeam(
-    @Query('from') from: string | undefined,
-    @Query('to') to: string | undefined,
-    @Query('status', new ParseEnumPipe(AdminTaskStatus, { optional: true })) status: AdminTaskStatus | undefined,
-  ) {
-    return this.tasks.listTeam(from, to, status);
+  listTeam(): never {
+    throw new NotImplementedException(
+      'La consultation des tâches d’équipe sera activée après configuration des unités organisationnelles et des périmètres.',
+    );
   }
 
   @Post()
