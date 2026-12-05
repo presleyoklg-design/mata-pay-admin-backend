@@ -29,11 +29,19 @@ Les permissions et rôles sont rechargés depuis les relations PostgreSQL à cha
 
 Générer une clé avec `openssl rand -base64 32` et la conserver dans le gestionnaire de secrets du serveur. Ne jamais la committer ni la transmettre dans un message ou un ticket.
 
-## Provisionnement initial des comptes
+## Provisionnement initial du premier Super Admin
 
-Aucune route publique d'inscription ou de création de compte n'existe. Une commande locale interactive est disponible : `npm run provision:admin`. Elle exige un terminal interactif, demande l'identifiant et le mot de passe sans afficher ce dernier, confirme la saisie, puis exige le mot `PROVISIONNER`. Le mot de passe est dérivé avec scrypt et un sel aléatoire ; il n'est ni passé en argument, ni affiché, ni écrit dans les journaux.
+Aucune route publique d'inscription ou de création de compte n'existe. La commande locale interactive `npm run provision:admin` est réservée au premier provisionnement contrôlé. Elle exige :
+- un terminal réellement interactif (le mot de passe n'est pas affiché) ;
+- `DATABASE_URL` pointant vers la base PostgreSQL autorisée ;
+- `MFA_REQUIRED=true` ;
+- `MFA_ENCRYPTION_KEY` contenant en base64 une clé de 32 octets ;
+- `MATA_PAY_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN` défini uniquement pour cette opération ;
+- un identifiant professionnel valide, un mot de passe initial fort saisi deux fois et la confirmation interactive `PREMIER-SA-CONFIRME`.
 
-**La commande crée uniquement un compte au statut `PENDING`, sans rôle et sans permission.** Elle ne crée aucun compte actif, ne confère pas le rôle SA et ne contourne pas les validations indépendantes. L'activation et l'attribution du rôle SA restent bloquées jusqu'à approbation formelle et procédure séparée. Ne pas exécuter cette commande sur une base de production avant revue et validation de la procédure.
+Le script refuse les doublons et toute base où un compte SA ou des permissions ont déjà été attribués au rôle SA. Il crée le premier compte actif avec le rôle SA, puis lui accorde uniquement deux permissions initiales : `admin.profile.read` et `admin.sa.overview.read`. La seconde permet d'ouvrir le tableau de bord SA en lecture seule, limité aux indicateurs agrégés. Aucun droit de création de comptes, d'attribution de rôles, de modification des permissions ou d'opération financière n'est accordé par ce bootstrap.
+
+La création du compte, les deux permissions et l'événement de journalisation sont réalisés dans une transaction PostgreSQL sérialisable. Le compte doit ensuite effectuer sa première connexion, enrôler TOTP et conserver les codes de récupération hors ligne. Ne jamais transmettre le mot de passe, la clé MFA, le jeton ou les codes de récupération dans un message ou un ticket.
 
 ## Catalogue initial des rôles et permissions
 
