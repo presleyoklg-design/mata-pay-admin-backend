@@ -2,7 +2,8 @@
 
 ## Avant fusion de la branche déployée
 
-- [ ] CI verte : validation Prisma, génération Prisma, migration PostgreSQL de test, compilation et tests unitaires.
+- [ ] CI verte : validation Prisma, génération Prisma, migration PostgreSQL de test, compilation, tests HTTP e2e et tests unitaires.
+- [ ] Les tests HTTP e2e vérifient le contrat de la route d'inscription et la validation DTO ; ils utilisent un service simulé et ne remplacent pas les tests réels PostgreSQL/Brevo.
 - [ ] Revue du diff de migration `20261204120000_add_customer_profile_fields`.
 - [ ] Sauvegarde Neon confirmée avant migration de production.
 - [ ] Vérifier côté Render les variables privées `DATABASE_URL`, `EMAIL_VERIFICATION_PEPPER`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `CORS_ALLOWED_ORIGINS`.
