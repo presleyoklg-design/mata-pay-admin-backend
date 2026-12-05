@@ -59,6 +59,11 @@ model AdminAccount {
   receivedSlaDeliveries SecurityIncidentSlaDelivery[]
   emailVerifications AdminEmailVerification[]
   invitationsCreated AdminInvitation[] @relation("AdminInvitationInviter")
+  openedCashRegisters CashRegister[] @relation("CashRegisterOpenedBy")
+  closedCashRegisters CashRegister[] @relation("CashRegisterClosedBy")
+  cashOperationsReceived CashOperation[] @relation("CashOperationReceivedBy")
+  cashOperationsConfirmed CashOperation[] @relation("CashOperationConfirmedBy")
+  ledgerEntriesRecorded LedgerEntry[] @relation("LedgerEntryRecordedBy")
 
   @@map("admin_accounts")
 }
@@ -484,6 +489,7 @@ model CustomerAccount {
   updatedAt    DateTime              @updatedAt @map("updated_at")
   sessions     CustomerSession[]
   emailVerifications CustomerEmailVerification[]
+  savingsAccounts SavingsAccount[]
 
   @@index([status, createdAt])
   @@map("customer_accounts")
