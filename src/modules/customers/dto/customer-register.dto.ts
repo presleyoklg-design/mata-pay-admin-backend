@@ -11,7 +11,7 @@ export class CustomerRegisterDto {
   fullName!: string;
 
   @IsString()
-  @Length(12, 128)
+  @Length(7, 128)
   password!: string;
 
   @IsOptional()
