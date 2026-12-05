@@ -1,7 +1,7 @@
 import {
   ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CustomerGender, Prisma } from '@prisma/client';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
@@ -119,7 +119,31 @@ export class CustomersService {
     });
   }
 
-  async register(input: { email: string; fullName: string; password: string; phone?: string }, clientIp = 'unknown') {
+  async register(input: {
+    email: string;
+    fullName: string;
+    password: string;
+    phone?: string;
+    birthDate: string;
+    birthPlace: string;
+    gender: CustomerGender;
+    country: string;
+    city: string;
+    district?: string;
+    neighborhood?: string;
+  }, clientIp = 'unknown') {
+    const birthDate = new Date(input.birthDate + 'T00:00:00.000Z');
+    if (!Number.isFinite(birthDate.getTime()) || birthDate.getTime() > Date.now()) {
+      throw new HttpException('Date de naissance invalide.', HttpStatus.BAD_REQUEST);
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    if (today.getUTCMonth() < birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() < birthDate.getUTCDate())) age--;
+    if (age < 18 || age > 120) {
+      throw new HttpException('La création d’un compte est réservée aux personnes majeures.', HttpStatus.BAD_REQUEST);
+    }
+
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
     const registrationBuckets = await this.checkRegistrationRateLimit(email, clientIp);
@@ -132,8 +156,25 @@ export class CustomersService {
     try {
       const customer = await this.prisma.$transaction(async tx => {
         const created = await tx.customerAccount.create({
-          data: { email, fullName, phone: input.phone?.trim() || null, passwordHash, status: 'PENDING' },
-          select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true },
+          data: {
+            email,
+            fullName,
+            phone: input.phone?.trim() || null,
+            passwordHash,
+            status: 'PENDING',
+            birthDate,
+            birthPlace: input.birthPlace.trim(),
+            gender: input.gender,
+            country: input.country.trim(),
+            city: input.city.trim(),
+            district: input.district?.trim() || null,
+            neighborhood: input.neighborhood?.trim() || null,
+          },
+          select: {
+            id: true, email: true, fullName: true, phone: true, status: true, createdAt: true,
+            birthDate: true, birthPlace: true, gender: true, country: true, city: true,
+            district: true, neighborhood: true,
+          },
         });
         await tx.customerEmailVerification.create({
           data: {
@@ -341,7 +382,7 @@ export class CustomersService {
   async getProfile(customerId: string) {
     const customer = await this.prisma.customerAccount.findUnique({
       where: { id: customerId },
-      select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true, updatedAt: true },
+      select: { id: true, email: true, fullName: true, phone: true, birthDate: true, birthPlace: true, gender: true, country: true, city: true, district: true, neighborhood: true, status: true, createdAt: true, updatedAt: true },
     });
     if (!customer || customer.status !== 'ACTIVE') throw new UnauthorizedException('Compte client indisponible.');
     return customer;
