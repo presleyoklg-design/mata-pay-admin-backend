@@ -598,7 +598,7 @@ model AdminOrgMembership {
   adminAccount   AdminAccount             @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
   orgUnit        OrgUnit                  @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
 
-  @@unique([adminAccountId, orgUnitId])
+  @@index([adminAccountId, orgUnitId, endsAt])
   @@index([orgUnitId, role, endsAt])
   @@index([adminAccountId, endsAt])
   @@map("admin_org_memberships")

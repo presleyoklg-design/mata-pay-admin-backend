@@ -46,18 +46,16 @@ export class OrganizationUnitsService {
    if(!unit) throw new NotFoundException('Unité active introuvable.');
    const admin=await tx.adminAccount.findFirst({where:{id:adminId,status:'ACTIVE'},select:{id:true}});
    if(!admin) throw new BadRequestException('Compte administrateur introuvable ou inactif.');
-   const old=await tx.adminOrgMembership.findUnique({where:{adminAccountId_orgUnitId:{adminAccountId:adminId,orgUnitId:unitId}}});
-   if(old?.endsAt===null) throw new ConflictException('Administrateur déjà membre de cette unité.');
-   const membership=old
-    ? await tx.adminOrgMembership.update({where:{id:old.id},data:{role,startsAt:new Date(),endsAt:null}})
-    : await tx.adminOrgMembership.create({data:{adminAccountId:adminId,orgUnitId:unitId,role}});
+   const active=await tx.adminOrgMembership.findFirst({where:{adminAccountId:adminId,orgUnitId:unitId,endsAt:null}});
+   if(active) throw new ConflictException('Administrateur déjà membre de cette unité.');
+   const membership=await tx.adminOrgMembership.create({data:{adminAccountId:adminId,orgUnitId:unitId,role}});
    await this.audit.recordWithinTransaction(tx,{actorAccountId:actor,actorType:'HUMAN',action:role==='MANAGER'?'ORG_UNIT_MANAGER_DESIGNATED':'ORG_UNIT_MEMBER_ASSIGNED',targetAccountId:adminId,scope:`ORGANIZATION_UNIT:${unitId}`,requestId:randomUUID(),reason:`Affectation à ${unit.code} avec le rôle ${role}.`,outcome:'SUCCESS'});
    return membership;
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
  }
  async remove(unitId:string,adminId:string,actor:string) {
   return this.prisma.$transaction(async tx=>{
-   const old=await tx.adminOrgMembership.findUnique({where:{adminAccountId_orgUnitId:{adminAccountId:adminId,orgUnitId:unitId}},include:{orgUnit:{select:{code:true}}}});
+   const old=await tx.adminOrgMembership.findFirst({where:{adminAccountId:adminId,orgUnitId:unitId,endsAt:null},include:{orgUnit:{select:{code:true}}}});
    if(!old||old.endsAt) throw new NotFoundException('Affectation active introuvable.');
    const result=await tx.adminOrgMembership.update({where:{id:old.id},data:{endsAt:new Date()}});
    await this.audit.recordWithinTransaction(tx,{actorAccountId:actor,actorType:'HUMAN',action:'ORG_UNIT_MEMBER_REMOVED',targetAccountId:adminId,scope:`ORGANIZATION_UNIT:${unitId}`,requestId:randomUUID(),reason:`Retrait de l’unité ${old.orgUnit.code}.`,outcome:'SUCCESS'});
