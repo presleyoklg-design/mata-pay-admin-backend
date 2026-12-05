@@ -42,6 +42,19 @@ describe('CustomersService profile and session rules', () => {
     city: 'Brazzaville',
   };
 
+  it('rejects an impossible calendar date before accessing persistence', async () => {
+    const error = await service.register({
+      ...validRegistration,
+      birthDate: '2026-02-31',
+    }).catch(reason => reason);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect(error.getStatus()).toBe(400);
+    expect(error.message).toBe('Date de naissance invalide.');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.customerAccount.findUnique).not.toHaveBeenCalled();
+  });
+
   it('rejects a future birth date before accessing persistence', async () => {
     const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     await expect(service.register({ ...validRegistration, birthDate: future })).rejects.toThrow(
