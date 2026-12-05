@@ -1,0 +1,63 @@
+name: Provision first MATA-PAY Super Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Saisir PREMIER-SA-CONFIRME pour autoriser la création du premier SA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mata-pay-first-sa-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  provision-first-sa:
+    if: github.ref == 'refs/heads/stabilisation-pwa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: mata-pay-sa-bootstrap
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      MFA_ENCRYPTION_KEY: ${{ secrets.MFA_ENCRYPTION_KEY }}
+      MFA_REQUIRED: "true"
+      MATA_PAY_SA_IDENTIFIER: ${{ secrets.MATA_PAY_SA_IDENTIFIER }}
+      MATA_PAY_SA_INITIAL_PASSWORD: ${{ secrets.MATA_PAY_SA_INITIAL_PASSWORD }}
+      MATA_PAY_BOOTSTRAP_CONFIRM: CREATE_FIRST_SUPER_ADMIN
+      MATA_PAY_BOOTSTRAP_APPROVAL: ${{ inputs.confirmation }}
+    steps:
+      - name: Refuser les paramètres incomplets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL"
+          test -n "$MFA_ENCRYPTION_KEY"
+          test -n "$MATA_PAY_SA_IDENTIFIER"
+          test -n "$MATA_PAY_SA_INITIAL_PASSWORD"
+          test "$MATA_PAY_BOOTSTRAP_APPROVAL" = "PREMIER-SA-CONFIRME"
+          echo "Contrôles préalables validés; aucune valeur secrète n'est affichée."
+
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Vérifier le script de provisionnement
+        run: npm run check:bootstrap
+
+      - name: Créer le premier compte SA
+        run: npm run provision:admin
