@@ -22,11 +22,13 @@ export class CashService {
   private async balanceInTransaction(tx: Prisma.TransactionClient, savingsAccountId: string) {
     const entries = await tx.ledgerEntry.findMany({
       where: { savingsAccountId },
-      select: { type: true, amount: true },
+      select: { type: true, amount: true, reversalOf: { select: { type: true } } },
     });
     return entries.reduce((total, entry) => {
       if (entry.type === LedgerEntryType.CREDIT) return total.plus(entry.amount);
       if (entry.type === LedgerEntryType.DEBIT) return total.minus(entry.amount);
+      if (entry.type === LedgerEntryType.REVERSAL && entry.reversalOf?.type === LedgerEntryType.CREDIT) return total.minus(entry.amount);
+      if (entry.type === LedgerEntryType.REVERSAL && entry.reversalOf?.type === LedgerEntryType.DEBIT) return total.plus(entry.amount);
       return total;
     }, new Prisma.Decimal(0));
   }
@@ -34,8 +36,8 @@ export class CashService {
   async openRegister(dto: OpenCashRegisterDto, actorId: string) {
     return this.prisma.$transaction(async tx => {
       const existing = await tx.cashRegister.findUnique({ where: { registerCode: dto.registerCode } });
-      if (existing && existing.status !== 'CLOSED') {
-        throw new ConflictException('Cette caisse est déjà ouverte ou suspendue.');
+      if (existing) {
+        throw new ConflictException('Ce code de caisse a déjà été utilisé. Chaque ouverture doit recevoir un nouveau code de session de caisse afin de préserver l’historique.');
       }
       const register = await tx.cashRegister.create({
         data: {
@@ -100,6 +102,7 @@ export class CashService {
       ]);
       if (!account || account.status !== 'ACTIVE') throw new NotFoundException('Compte d’épargne actif introuvable.');
       if (!register || register.status !== 'OPEN') throw new BadRequestException('Aucune caisse ouverte correspondante.');
+      if (register.openedByAccountId !== actorId) throw new ForbiddenException('Seul l’agent responsable de cette caisse peut y enregistrer des opérations.');
       if (dto.type === CashOperationType.WITHDRAWAL) {
         const balance = await this.balanceInTransaction(tx, account.id);
         if (balance.lessThan(decimal(dto.amount))) throw new BadRequestException('Solde disponible insuffisant.');
