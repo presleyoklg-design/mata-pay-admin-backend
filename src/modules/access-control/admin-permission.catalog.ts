@@ -324,6 +324,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.sa.overview.read',
+    description: 'Consulter les indicateurs techniques et de gouvernance du système sans accès automatique aux dossiers individuels.',
+    risk: 'ELEVATED',
+    scope: 'SYSTEM',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
     code: 'admin.cash.register.open',
     description: 'Ouvrir une caisse physique dans le périmètre autorisé.',
     risk: 'HIGH',
