@@ -214,6 +214,40 @@ export class CashService {
     });
   }
 
+  async reverseLedgerEntry(entryId: string, reason: string, actorId: string) {
+    if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
+      throw new BadRequestException('Un motif de contre-écriture de 5 à 500 caractères est obligatoire.');
+    }
+    return this.prisma.$transaction(async tx => {
+      const original = await tx.ledgerEntry.findUnique({ where: { id: entryId } });
+      if (!original) throw new NotFoundException('Écriture comptable introuvable.');
+      if (original.type === LedgerEntryType.REVERSAL) {
+        throw new BadRequestException('Une contre-écriture ne peut pas être annulée directement.');
+      }
+      const existing = await tx.ledgerEntry.findUnique({ where: { reversalOfId: entryId } });
+      if (existing) throw new ConflictException('Cette écriture a déjà fait l’objet d’une contre-écriture.');
+      const reversal = await tx.ledgerEntry.create({
+        data: {
+          savingsAccountId: original.savingsAccountId,
+          type: LedgerEntryType.REVERSAL,
+          amount: original.amount,
+          currency: original.currency,
+          reason: reason.trim(),
+          recordedById: actorId,
+          reversalOfId: original.id,
+        },
+      });
+      await this.audit.recordWithinTransaction(tx, {
+        actorAccountId: actorId, actorType: 'HUMAN', action: 'CASH_LEDGER_ENTRY_REVERSED',
+        targetAccountId: original.id, scope: 'CASH_LEDGER', requestId: randomUUID(),
+        reason: `Contre-écriture ajoutée sans modifier l’écriture initiale : ${reason.trim()}`,
+        outcome: 'SUCCESS',
+      });
+      const balance = await this.balanceInTransaction(tx, original.savingsAccountId);
+      return { originalEntryId: original.id, reversalEntryId: reversal.id, balance, currency: original.currency };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   async getBalance(accountNumber: string) {
     const account = await this.prisma.savingsAccount.findUnique({
       where: { accountNumber }, select: { id: true, accountNumber: true, currency: true, status: true },
