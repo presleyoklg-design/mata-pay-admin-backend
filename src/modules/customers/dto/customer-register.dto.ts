@@ -23,7 +23,8 @@ export class CustomerRegisterDto {
   @Matches(/^\+?[0-9 ()-]{7,24}$/)
   phone?: string;
 
-  @IsISO8601()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
   birthDate!: string;
 
   @IsString()
