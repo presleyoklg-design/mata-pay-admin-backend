@@ -528,3 +528,138 @@ model CustomerEmailVerification {
   @@index([expiresAt])
   @@map("customer_email_verifications")
 }
+
+
+// Cash operations foundation. These records support a controlled simulation only.
+// Account balances must be derived from confirmed ledger entries, never edited directly.
+enum SavingsProductType {
+  SIMPLE
+  BLOCKED
+  MOBIKISI
+}
+
+enum SavingsAccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum CashRegisterStatus {
+  OPEN
+  CLOSED
+  SUSPENDED
+}
+
+enum CashOperationType {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+enum CashOperationStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+enum LedgerEntryType {
+  CREDIT
+  DEBIT
+  REVERSAL
+}
+
+model SavingsAccount {
+  id                String               @id @default(uuid()) @db.Uuid
+  accountNumber     String               @unique @map("account_number")
+  customerAccountId String               @db.Uuid @map("customer_account_id")
+  productType       SavingsProductType   @map("product_type")
+  status            SavingsAccountStatus @default(ACTIVE)
+  currency          String               @default("XAF") @db.VarChar(3)
+  openedAt          DateTime             @default(now()) @map("opened_at")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+  customerAccount   CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  cashOperations    CashOperation[]
+  ledgerEntries     LedgerEntry[]
+
+  @@index([customerAccountId, status])
+  @@index([productType, status])
+  @@map("savings_accounts")
+}
+
+model CashRegister {
+  id                    String             @id @default(uuid()) @db.Uuid
+  registerCode          String             @unique @map("register_code")
+  branchCode            String             @map("branch_code")
+  status                CashRegisterStatus @default(OPEN)
+  openingFloat          Decimal            @default(0) @db.Decimal(18, 2) @map("opening_float")
+  closingDeclaredAmount Decimal?           @db.Decimal(18, 2) @map("closing_declared_amount")
+  openedByAccountId     String             @db.Uuid @map("opened_by_account_id")
+  closedByAccountId     String?            @db.Uuid @map("closed_by_account_id")
+  openedAt              DateTime           @default(now()) @map("opened_at")
+  closedAt              DateTime?          @map("closed_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+  openedBy              AdminAccount       @relation("CashRegisterOpenedBy", fields: [openedByAccountId], references: [id], onDelete: Restrict)
+  closedBy              AdminAccount?      @relation("CashRegisterClosedBy", fields: [closedByAccountId], references: [id], onDelete: Restrict)
+  cashOperations        CashOperation[]
+
+  @@index([branchCode, status])
+  @@index([openedByAccountId, openedAt])
+  @@map("cash_registers")
+}
+
+model CashOperation {
+  id                   String              @id @default(uuid()) @db.Uuid
+  reference            String              @unique
+  savingsAccountId     String              @db.Uuid @map("savings_account_id")
+  cashRegisterId       String              @db.Uuid @map("cash_register_id")
+  type                 CashOperationType
+  status               CashOperationStatus @default(PENDING_CONFIRMATION)
+  amount               Decimal             @db.Decimal(18, 2)
+  currency             String              @default("XAF") @db.VarChar(3)
+  description          String?
+  receivedByAccountId  String              @db.Uuid @map("received_by_account_id")
+  confirmedByAccountId String?             @db.Uuid @map("confirmed_by_account_id")
+  receivedAt           DateTime            @default(now()) @map("received_at")
+  confirmedAt          DateTime?           @map("confirmed_at")
+  rejectedAt           DateTime?           @map("rejected_at")
+  rejectionReason      String?             @map("rejection_reason")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  savingsAccount       SavingsAccount      @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
+  cashRegister         CashRegister        @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  receivedBy           AdminAccount        @relation("CashOperationReceivedBy", fields: [receivedByAccountId], references: [id], onDelete: Restrict)
+  confirmedBy          AdminAccount?       @relation("CashOperationConfirmedBy", fields: [confirmedByAccountId], references: [id], onDelete: Restrict)
+  ledgerEntry          LedgerEntry?
+
+  @@index([savingsAccountId, createdAt])
+  @@index([cashRegisterId, status, receivedAt])
+  @@index([receivedByAccountId, createdAt])
+  @@index([status, createdAt])
+  @@map("cash_operations")
+}
+
+// Append-only accounting records. A correction is represented by a reversal entry;
+// existing ledger rows must never be overwritten or deleted.
+model LedgerEntry {
+  id               String          @id @default(uuid()) @db.Uuid
+  savingsAccountId String          @db.Uuid @map("savings_account_id")
+  cashOperationId  String?         @unique @db.Uuid @map("cash_operation_id")
+  type             LedgerEntryType
+  amount           Decimal         @db.Decimal(18, 2)
+  currency         String          @default("XAF") @db.VarChar(3)
+  reason           String
+  recordedById     String          @db.Uuid @map("recorded_by_id")
+  reversalOfId     String?         @unique @db.Uuid @map("reversal_of_id")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  savingsAccount   SavingsAccount  @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
+  cashOperation    CashOperation?  @relation(fields: [cashOperationId], references: [id], onDelete: Restrict)
+  recordedBy       AdminAccount    @relation("LedgerEntryRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  reversalOf       LedgerEntry?    @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy       LedgerEntry?    @relation("LedgerReversal")
+
+  @@index([savingsAccountId, createdAt])
+  @@index([recordedById, createdAt])
+  @@map("ledger_entries")
+}
