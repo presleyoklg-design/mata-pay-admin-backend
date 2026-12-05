@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'node:net';
 import { CustomersController } from '../src/modules/customers/customers.controller';
 import { CustomersService } from '../src/modules/customers/customers.service';
+import { CustomerAuthGuard } from '../src/modules/customers/customer-auth.guard';
 
 describe('Customers registration HTTP contract (e2e)', () => {
   let app: INestApplication;
@@ -18,6 +19,9 @@ describe('Customers registration HTTP contract (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [CustomersController],
       providers: [{
+        provide: CustomerAuthGuard,
+        useValue: { canActivate: jest.fn().mockReturnValue(false) },
+      }, {
         provide: CustomersService,
         useValue: {
           register,
@@ -44,7 +48,7 @@ describe('Customers registration HTTP contract (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) await app.close();
   });
 
   beforeEach(() => register.mockClear());
