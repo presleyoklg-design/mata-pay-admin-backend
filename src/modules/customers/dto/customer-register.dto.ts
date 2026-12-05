@@ -1,6 +1,6 @@
 import { CustomerGender } from '@prisma/client';
 import {
-  IsEmail, IsEnum, IsISO8601, IsOptional, IsString, Length, Matches, MaxLength,
+  IsEmail, IsEnum, IsISO8601, IsOptional, IsString, Length, Matches, MaxLength, MinLength,
 } from 'class-validator';
 
 export class CustomerRegisterDto {
@@ -14,7 +14,8 @@ export class CustomerRegisterDto {
   fullName!: string;
 
   @IsString()
-  @Length(12, 128)
+  @MinLength(12)
+  @MaxLength(128)
   password!: string;
 
   @IsOptional()
