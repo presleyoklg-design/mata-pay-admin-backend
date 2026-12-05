@@ -21,19 +21,59 @@ export interface PermissionDefinition {
 export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     code: 'admin.dashboard.read',
-    description: 'Consulter les indicateurs du tableau de bord autorisés.',
+    description: 'Consulter les indicateurs globaux du tableau de bord après attribution explicite.',
+    risk: 'ELEVATED',
+    scope: 'SYSTEM',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.statistics.read',
+    description: 'Consulter les statistiques globales consolidées après attribution explicite.',
+    risk: 'ELEVATED',
+    scope: 'SYSTEM',
+    readOnly: true,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.tasks.manage',
+    description: 'Créer et attribuer des tâches administratives dans un périmètre autorisé.',
+    risk: 'ELEVATED',
+    scope: 'ASSIGNED_ORGANIZATION',
+    readOnly: false,
+    requiresApproval: false,
+  },
+  {
+    code: 'admin.tasks.read.all',
+    description: 'Consulter les tâches administratives de tous les comptes dans un périmètre autorisé.',
     risk: 'LOW',
     scope: 'ASSIGNED_ORGANIZATION',
     readOnly: true,
     requiresApproval: false,
   },
   {
-    code: 'admin.statistics.read',
-    description: 'Consulter les statistiques consolidées autorisées.',
-    risk: 'LOW',
-    scope: 'ASSIGNED_ORGANIZATION',
-    readOnly: true,
-    requiresApproval: false,
+    code: 'admin.org.units.read', description: 'Consulter les unités organisationnelles et leurs membres.',
+    risk: 'ELEVATED', scope: 'SYSTEM', readOnly: true, requiresApproval: false,
+  },
+  {
+    code: 'admin.org.units.create', description: 'Créer une unité organisationnelle.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.units.archive', description: 'Archiver une unité organisationnelle.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.memberships.read', description: 'Consulter les affectations organisationnelles.',
+    risk: 'ELEVATED', scope: 'SYSTEM', readOnly: true, requiresApproval: false,
+  },
+  {
+    code: 'admin.org.memberships.manage', description: 'Affecter ou retirer un membre d’une unité.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.memberships.designate_manager', description: 'Désigner un responsable par un administrateur distinct.',
+    risk: 'CRITICAL', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
   },
   {
     code: 'admin.profile.read',

@@ -2,7 +2,7 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle, stabilisation-preproduction, feature/authentification-client]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction, feature/authentification-client, feature/admin-tasks-analytics]
   pull_request:
     branches: [main, feature/authentification-client]
 
