@@ -1,8 +1,10 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class BrevoEmailService {
+  private readonly logger = new Logger(BrevoEmailService.name);
+
   constructor(private readonly config: ConfigService) {}
 
   async sendCustomerVerificationCode(to: string, code: string): Promise<string> {
@@ -27,10 +29,15 @@ export class BrevoEmailService {
         }),
         signal: AbortSignal.timeout(10_000),
       });
-    } catch {
+    } catch (error) {
+      const errorType = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.error(`Échec de connexion à Brevo pour un code client (type: ${errorType}).`);
       throw new ServiceUnavailableException('Envoi du message de vérification indisponible.');
     }
-    if (!response.ok) throw new ServiceUnavailableException('Le fournisseur e-mail a refusé la demande.');
+    if (!response.ok) {
+      this.logger.error(`Brevo a refusé l’envoi du code client (HTTP ${response.status}).`);
+      throw new ServiceUnavailableException('Le fournisseur e-mail a refusé la demande.');
+    }
     const payload = (await response.json().catch(() => null)) as { messageId?: unknown } | null;
     if (!payload || typeof payload.messageId !== 'string' || !payload.messageId.trim()) {
       throw new ServiceUnavailableException('Réponse du fournisseur e-mail invalide.');
