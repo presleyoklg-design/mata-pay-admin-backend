@@ -25,12 +25,21 @@ export class AdminTasksController {
     return this.tasks.calendar(request.adminPrincipal!.accountId, month);
   }
 
+  @Get('team/summary')
+  @RequireAdminPermissions('admin.tasks.read.all')
+  teamSummary(@Query('from') from: string | undefined, @Query('to') to: string | undefined, @Req() request: AdminAuthenticatedRequest) {
+    return this.tasks.teamSummary(request.adminPrincipal!.accountId, from, to);
+  }
+
   @Get('team')
   @RequireAdminPermissions('admin.tasks.read.all')
-  listTeam(): never {
-    throw new NotImplementedException(
-      'La consultation des tâches d’équipe sera activée après configuration des unités organisationnelles et des périmètres.',
-    );
+  listTeam(
+    @Query('from') from: string | undefined,
+    @Query('to') to: string | undefined,
+    @Query('status', new ParseEnumPipe(AdminTaskStatus, { optional: true })) status: AdminTaskStatus | undefined,
+    @Req() request: AdminAuthenticatedRequest,
+  ) {
+    return this.tasks.listTeam(request.adminPrincipal!.accountId, from, to, status);
   }
 
   @Post()
@@ -46,12 +55,12 @@ export class AdminTasksController {
     @Req() request: AdminAuthenticatedRequest,
   ) {
     const principal = request.adminPrincipal!;
-    return this.tasks.updateStatus(id, dto.status, dto.note, principal.accountId, principal.permissions);
+    return this.tasks.updateStatus(id, dto.status, dto.note, principal.accountId);
   }
 
   @Get(':id/history')
   history(@Param('id') id: string, @Req() request: AdminAuthenticatedRequest) {
     const principal = request.adminPrincipal!;
-    return this.tasks.history(id, principal.accountId, principal.permissions);
+    return this.tasks.history(id, principal.accountId);
   }
 }

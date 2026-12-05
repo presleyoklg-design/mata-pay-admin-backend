@@ -88,7 +88,7 @@ export class AdminTasksService {
   for(const task of tasks){const date=(task.dueAt??task.createdAt).toISOString().slice(0,10);grouped.set(date,[...(grouped.get(date)??[]),task]);}
   return {month,timezone:'UTC',days:[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,items])=>({date,total:items.length,completed:items.filter(x=>x.status==='COMPLETED').length,tasks:items}))};
  }
- async updateStatus(id:string,status:AdminTaskStatus,note:string|undefined,actor:string,permissions:readonly string[]){
+ async updateStatus(id:string,status:AdminTaskStatus,note:string|undefined,actor:string){
   return this.prisma.$transaction(async tx=>{
    const task=await tx.adminTask.findUnique({where:{id}});
    if(!task) throw new NotFoundException('Tâche introuvable.');
@@ -104,7 +104,7 @@ export class AdminTasksService {
    return updated;
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
  }
- async history(id:string,actor:string,permissions:readonly string[]){
+ async history(id:string,actor:string){
   const task=await this.prisma.adminTask.findUnique({where:{id},select:{id:true,assignedToAccountId:true,createdByAccountId:true,orgUnitId:true}});
   if(!task) throw new NotFoundException('Tâche introuvable.');
   if(task.assignedToAccountId!==actor&&task.createdByAccountId!==actor){
