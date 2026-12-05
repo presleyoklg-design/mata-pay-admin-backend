@@ -470,6 +470,12 @@ model LoginAttemptBucket {
 }
 
 // Customer identities are intentionally isolated from administrative identities.
+enum CustomerGender {
+  MAN
+  WOMAN
+  BUSINESS
+}
+
 enum CustomerAccountStatus {
   PENDING
   ACTIVE
@@ -482,6 +488,13 @@ model CustomerAccount {
   email        String                @unique
   fullName     String                @map("full_name")
   phone        String?
+  birthDate    DateTime?             @map("birth_date") @db.Date
+  birthPlace   String?               @map("birth_place")
+  gender       CustomerGender?
+  country      String?
+  city         String?
+  district     String?
+  neighborhood String?
   passwordHash String                @map("password_hash")
   status       CustomerAccountStatus @default(PENDING)
   emailVerifiedAt DateTime? @map("email_verified_at")
