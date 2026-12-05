@@ -11,6 +11,12 @@ describe('CustomersService profile and session rules', () => {
     customerSession: {
       updateMany: jest.fn(),
     },
+    customerEmailVerification: {
+      count: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+      create: jest.fn(),
+    },
     customerLoginAttemptBucket: {
       deleteMany: jest.fn(),
     },
@@ -83,6 +89,29 @@ describe('CustomersService profile and session rules', () => {
       service['consumeRegistrationQuota']('client@example.test', '203.0.113.10'),
     ).rejects.toThrow('Trop de demandes de création.');
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('serializes resend quota checks and refuses a sixth daily verification email', async () => {
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-1',
+      status: 'PENDING',
+    });
+    prisma.customerEmailVerification.count.mockResolvedValue(5);
+    prisma.customerEmailVerification.findFirst.mockResolvedValue(null);
+
+    await expect(service.resendVerification(' Client@Example.Test ')).resolves.toEqual({
+      status: 'PENDING_IF_ACCOUNT_EXISTS',
+    });
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.customerEmailVerification.count).toHaveBeenCalledWith({
+      where: {
+        customerAccountId: 'customer-1',
+        createdAt: { gt: expect.any(Date) },
+      },
+    });
+    expect(prisma.customerEmailVerification.create).not.toHaveBeenCalled();
+    expect(brevo.sendCustomerVerificationCode).not.toHaveBeenCalled();
   });
 
   it('rejects an impossible calendar date before accessing persistence', async () => {
