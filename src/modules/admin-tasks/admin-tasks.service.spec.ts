@@ -6,7 +6,9 @@ import { AdminTasksService } from './admin-tasks.service';
 describe('AdminTasksService security boundaries', () => {
   const prisma = {
     adminAccount: { findFirst: jest.fn() },
-    adminTask: { findMany: jest.fn() },
+    adminOrgMembership: { findMany: jest.fn() },
+    orgUnit: { findMany: jest.fn() },
+    adminTask: { findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn() },
   } as unknown as PrismaService;
   const audit = {} as AuditService;
   const service = new AdminTasksService(prisma, audit);
