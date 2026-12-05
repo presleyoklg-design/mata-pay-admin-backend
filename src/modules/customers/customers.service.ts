@@ -132,8 +132,12 @@ export class CustomersService {
     district?: string;
     neighborhood?: string;
   }, clientIp = 'unknown') {
-    const birthDate = new Date(input.birthDate + 'T00:00:00.000Z');
-    if (!Number.isFinite(birthDate.getTime()) || birthDate.getTime() > Date.now()) {
+    const birthDateInput = input.birthDate;
+    const birthDate = new Date(`${birthDateInput}T00:00:00.000Z`);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDateInput) ||
+      !Number.isFinite(birthDate.getTime()) ||
+      birthDate.toISOString().slice(0, 10) !== birthDateInput ||
+      birthDate.getTime() > Date.now()) {
       throw new HttpException('Date de naissance invalide.', HttpStatus.BAD_REQUEST);
     }
     const today = new Date();
