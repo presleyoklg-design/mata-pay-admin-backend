@@ -51,7 +51,7 @@ jobs:
           cache: npm
 
       - name: Installer les dépendances
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Générer le client Prisma
         run: npx prisma generate
