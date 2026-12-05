@@ -62,6 +62,7 @@ model AdminAccount {
   tasksAssigned AdminTask[] @relation("AdminTaskAssignee")
   tasksCompleted AdminTask[] @relation("AdminTaskCompleter")
   taskEvents AdminTaskEvent[] @relation("AdminTaskEventActor")
+  organizationMemberships AdminOrgMembership[]
 
   @@map("admin_accounts")
 }
