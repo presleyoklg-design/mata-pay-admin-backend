@@ -105,21 +105,35 @@ async function main(): Promise<void> {
   console.info('Le compte sera actif avec le rôle SA et des droits initiaux limités au profil personnel et au tableau de bord SA en lecture seule.');
   console.info('Aucun droit de gestion globale, de modification de permissions ou d’opération financière ne sera accordé.');
 
-  const professionalIdentifier = await askVisible('Identifiant professionnel : ');
+  let professionalIdentifier: string;
+  let password: string;
+
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    // Non-interactive mode is restricted to a manually dispatched, protected GitHub Environment.
+    professionalIdentifier = (process.env.MATA_PAY_SA_IDENTIFIER ?? '').trim();
+    password = process.env.MATA_PAY_SA_INITIAL_PASSWORD ?? '';
+    if (process.env.MATA_PAY_BOOTSTRAP_APPROVAL !== 'PREMIER-SA-CONFIRME') {
+      throw new Error('Confirmation explicite absente : aucun compte créé.');
+    }
+    if (!professionalIdentifier || !password) {
+      throw new Error('Identifiant ou mot de passe initial absent des secrets de l’environnement GitHub.');
+    }
+  } else {
+    professionalIdentifier = await askVisible('Identifiant professionnel : ');
+    password = await askHidden('Mot de passe initial (16 à 128 caractères) : ');
+    const confirmation = await askHidden('Confirmer le mot de passe : ');
+    if (password !== confirmation) throw new Error('Les deux saisies ne correspondent pas.');
+    const approval = await askVisible('Pour créer le premier SA, saisir PREMIER-SA-CONFIRME : ');
+    if (approval !== 'PREMIER-SA-CONFIRME') {
+      throw new Error('Confirmation absente : aucun compte créé.');
+    }
+  }
+
   if (professionalIdentifier.length < 3 || professionalIdentifier.length > 80) {
     throw new Error('Identifiant invalide : 3 à 80 caractères requis.');
   }
-
-  const password = await askHidden('Mot de passe initial (16 à 128 caractères) : ');
   if (password.length < 16 || password.length > 128) {
     throw new Error('Le mot de passe doit contenir entre 16 et 128 caractères.');
-  }
-  const confirmation = await askHidden('Confirmer le mot de passe : ');
-  if (password !== confirmation) throw new Error('Les deux saisies ne correspondent pas.');
-
-  const approval = await askVisible('Pour créer le premier SA, saisir PREMIER-SA-CONFIRME : ');
-  if (approval !== 'PREMIER-SA-CONFIRME') {
-    throw new Error('Confirmation absente : aucun compte créé.');
   }
 
   const passwordHash = await hashPassword(password);
