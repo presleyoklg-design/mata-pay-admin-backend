@@ -37,7 +37,6 @@ export class AdminTasksService {
  async create(dto:CreateAdminTaskDto,actor:string){
   const assigneeId=dto.assignedToAccountId??actor;
   if(assigneeId!==actor&&!dto.orgUnitId) throw new ForbiddenException('Une affectation à un autre administrateur exige une unité organisationnelle autorisée.');
-  if(dto.orgUnitId&&!dto.orgUnitId) throw new BadRequestException('Unité invalide.');
   const dueAt=dto.dueAt?new Date(dto.dueAt):null;
   if(dueAt&&Number.isNaN(dueAt.getTime())) throw new BadRequestException('Échéance invalide.');
   return this.prisma.$transaction(async tx=>{
@@ -71,12 +70,28 @@ export class AdminTasksService {
   const range=this.dateRange(from,to);
   const units=await this.prisma.orgUnit.findMany({where:{id:{in:ids},status:'ACTIVE'},select:{id:true,code:true,name:true}});
   const summaries=await Promise.all(units.map(async unit=>{
-   const [total,completed,groups]=await Promise.all([
+   const [total,completed,groups,members]=await Promise.all([
     this.prisma.adminTask.count({where:{orgUnitId:unit.id,...range}}),
     this.prisma.adminTask.count({where:{orgUnitId:unit.id,status:'COMPLETED',...range}}),
     this.prisma.adminTask.groupBy({by:['status'],where:{orgUnitId:unit.id,...range},_count:{_all:true}}),
+    this.prisma.adminOrgMembership.findMany({
+     where:{orgUnitId:unit.id,endsAt:null,adminAccount:{status:'ACTIVE'}},
+     select:{adminAccount:{select:{id:true,professionalIdentifier:true}}},
+    }),
    ]);
-   return {unit,total,completed,byStatus:Object.fromEntries(groups.map(g=>[g.status,g._count._all]))};
+   const memberIds=[...new Set(members.map(m=>m.adminAccount.id))];
+   const memberGroups=memberIds.length?await this.prisma.adminTask.groupBy({
+    by:['assignedToAccountId','status'],
+    where:{orgUnitId:unit.id,assignedToAccountId:{in:memberIds},...range},
+    _count:{_all:true},
+   }):[];
+   const memberStats=memberIds.map(id=>{
+    const account=members.find(m=>m.adminAccount.id===id)?.adminAccount;
+    const rows=memberGroups.filter(g=>g.assignedToAccountId===id);
+    const byStatus=Object.fromEntries(rows.map(g=>[g.status,g._count._all]));
+    return {adminAccountId:id,professionalIdentifier:account?.professionalIdentifier??null,total:rows.reduce((sum,g)=>sum+g._count._all,0),completed:byStatus.COMPLETED??0,byStatus};
+   });
+   return {unit,total,completed,byStatus:Object.fromEntries(groups.map(g=>[g.status,g._count._all])),members:memberStats};
   }));
   return {generatedAt:new Date().toISOString(),period:{from:from??null,to:to??null},units:summaries};
  }
