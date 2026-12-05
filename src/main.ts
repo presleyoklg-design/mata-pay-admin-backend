@@ -38,6 +38,15 @@ async function bootstrap(): Promise<void> {
   });
 
   const express = app.getHttpAdapter().getInstance();
+  // Render terminates the public connection at one trusted proxy hop.
+  // Override TRUST_PROXY_HOPS only when the deployment topology has been verified.
+  const trustProxyHops = Number(
+    process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? '1' : '0'),
+  );
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS doit être un entier positif ou nul.');
+  }
+  express.set('trust proxy', trustProxyHops);
   express.disable('x-powered-by');
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
