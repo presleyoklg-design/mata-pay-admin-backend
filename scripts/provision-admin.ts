@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   }
 
   console.info('Provisionnement contrôlé du premier Super Admin MATA-PAY ADMIN');
-  console.info('Le compte sera actif avec le rôle SA et une permission initiale limitée à son propre profil.');
+  console.info('Le compte sera actif avec le rôle SA et des droits initiaux limités au profil personnel et au tableau de bord SA en lecture seule.');
   console.info('Aucun droit de gestion globale, de modification de permissions ou d’opération financière ne sera accordé.');
 
   const professionalIdentifier = await askVisible('Identifiant professionnel : ');
@@ -125,10 +125,10 @@ async function main(): Promise<void> {
   const passwordHash = await hashPassword(password);
   const account = await prisma.$transaction(async (tx) => {
     const role = await tx.role.findUnique({ where: { code: 'SA' } });
-    const profilePermission = await tx.permission.findUnique({
-      where: { code: 'admin.profile.read' },
+    const initialPermissions = await tx.permission.findMany({
+      where: { code: { in: ['admin.profile.read', 'admin.sa.overview.read'] } },
     });
-    if (!role || !profilePermission) {
+    if (!role || initialPermissions.length !== 2) {
       throw new Error('Catalogue absent : exécuter le seed approuvé avant le provisionnement.');
     }
 
@@ -156,12 +156,14 @@ async function main(): Promise<void> {
       select: { id: true, professionalIdentifier: true, status: true, createdAt: true },
     });
 
-    await tx.rolePermission.create({
-      data: {
-        role: { connect: { id: role.id } },
-        permission: { connect: { id: profilePermission.id } },
-      },
-    });
+    for (const permission of initialPermissions) {
+      await tx.rolePermission.create({
+        data: {
+          role: { connect: { id: role.id } },
+          permission: { connect: { id: permission.id } },
+        },
+      });
+    }
 
     const head = await tx.auditChainHead.findUnique({
       where: { id: 'global' },
@@ -177,7 +179,7 @@ async function main(): Promise<void> {
       targetAccountId: created.id,
       scope: 'SYSTEM_BOOTSTRAP',
       requestId: randomUUID(),
-      reason: 'Création hors bande du premier SA ; droits initiaux limités à admin.profile.read.',
+      reason: 'Création hors bande du premier SA ; droits initiaux limités au profil personnel et au tableau de bord SA en lecture seule.',
       outcome: 'SUCCESS',
       previousEventHash,
     });
@@ -210,7 +212,7 @@ async function main(): Promise<void> {
   console.info('Premier compte SA créé et journalisé.');
   console.info(JSON.stringify(account, null, 2));
   console.info('Prochaine étape obligatoire : connexion, enrôlement TOTP et conservation des codes de récupération hors ligne.');
-  console.info('Le compte ne reçoit aucun droit d’administration globale tant que la matrice de permissions n’est pas approuvée.');
+  console.info('Le compte reçoit uniquement admin.profile.read et admin.sa.overview.read (lecture seule). Les droits de gestion restent bloqués tant que la matrice de permissions n’est pas approuvée.');
 }
 
 main()
