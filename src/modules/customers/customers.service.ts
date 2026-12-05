@@ -90,20 +90,32 @@ export class CustomersService {
     ];
   }
 
-  private async checkRegistrationRateLimit(email: string, ip: string): Promise<string[]> {
+  private async consumeRegistrationQuota(email: string, ip: string): Promise<void> {
     const now = Date.now();
     const windowStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
+    const expiresAt = new Date(windowStart + WINDOW_MS);
     const ids = this.registrationBucketIds(email, ip, windowStart);
-    const rows = await this.prisma.customerLoginAttemptBucket.findMany({
-      where: { id: { in: ids }, expiresAt: { gt: new Date(now) } },
-      select: { id: true, failures: true },
-    });
+
+    // One PostgreSQL upsert statement increments both counters atomically.
+    // Concurrent requests therefore cannot all pass a separate read-then-write check.
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; failures: number }>>(Prisma.sql`
+      INSERT INTO "customer_login_attempt_buckets"
+        ("id", "failures", "expires_at", "updated_at")
+      VALUES
+        (${ids[0]}, 1, ${expiresAt}, CURRENT_TIMESTAMP),
+        (${ids[1]}, 1, ${expiresAt}, CURRENT_TIMESTAMP)
+      ON CONFLICT ("id") DO UPDATE SET
+        "failures" = "customer_login_attempt_buckets"."failures" + 1,
+        "expires_at" = EXCLUDED."expires_at",
+        "updated_at" = CURRENT_TIMESTAMP
+      RETURNING "id", "failures"
+    `);
+
     if (rows.some(row =>
-      (row.id === ids[0] && row.failures >= 3) ||
-      (row.id === ids[1] && row.failures >= 15))) {
+      (row.id === ids[0] && row.failures > 3) ||
+      (row.id === ids[1] && row.failures > 15))) {
       throw new HttpException('Trop de demandes de création. Réessayez après la période de sécurité.', HttpStatus.TOO_MANY_REQUESTS);
     }
-    return ids;
   }
 
   private async recordFailure(ids: string[]): Promise<void> {
@@ -150,8 +162,7 @@ export class CustomersService {
 
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
-    const registrationBuckets = await this.checkRegistrationRateLimit(email, clientIp);
-    await this.recordFailure(registrationBuckets);
+    await this.consumeRegistrationQuota(email, clientIp);
     const passwordHash = await this.hashPassword(input.password);
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
