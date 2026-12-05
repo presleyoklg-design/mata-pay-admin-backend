@@ -90,4 +90,34 @@ describe('AdminTasksService security boundaries', () => {
       }),
     );
   });
+
+  it('returns per-member statistics limited to the manager active units', async () => {
+    const memberships = prisma.adminOrgMembership.findMany as jest.Mock;
+    const units = prisma.orgUnit.findMany as jest.Mock;
+    const count = prisma.adminTask.count as jest.Mock;
+    const groupBy = prisma.adminTask.groupBy as jest.Mock;
+    memberships
+      .mockResolvedValueOnce([{ orgUnitId: 'unit-1' }])
+      .mockResolvedValueOnce([{ adminAccount: { id: 'admin-1', professionalIdentifier: 'ADM-001' } }]);
+    units.mockResolvedValue([{ id: 'unit-1', code: 'OPS', name: 'Opérations' }]);
+    count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+    groupBy
+      .mockResolvedValueOnce([{ status: 'TODO', _count: { _all: 2 } }, { status: 'COMPLETED', _count: { _all: 2 } }])
+      .mockResolvedValueOnce([{ assignedToAccountId: 'admin-1', status: 'COMPLETED', _count: { _all: 2 } }]);
+
+    const result = await service.teamSummary('manager-1');
+
+    expect(result.units[0].members).toEqual([{
+      adminAccountId: 'admin-1',
+      professionalIdentifier: 'ADM-001',
+      total: 2,
+      completed: 2,
+      byStatus: { COMPLETED: 2 },
+    }]);
+    expect(groupBy).toHaveBeenLastCalledWith(expect.objectContaining({
+      by: ['assignedToAccountId', 'status'],
+      where: expect.objectContaining({ orgUnitId: 'unit-1', assignedToAccountId: { in: ['admin-1'] } }),
+    }));
+  });
+
 });
