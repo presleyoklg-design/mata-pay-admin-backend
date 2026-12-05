@@ -45,6 +45,13 @@ export class AdminTasksService {
 
   async create(dto: CreateAdminTaskDto, actorAccountId: string) {
     const assignedToAccountId = dto.assignedToAccountId ?? actorAccountId;
+    // Cross-account assignment is intentionally blocked until administrator
+    // organizational units and their server-side membership scopes exist.
+    if (assignedToAccountId !== actorAccountId) {
+      throw new ForbiddenException(
+        'L’affectation à un autre administrateur sera activée après configuration des unités organisationnelles et de leurs périmètres.',
+      );
+    }
     const assignee = await this.prisma.adminAccount.findFirst({
       where: { id: assignedToAccountId, status: 'ACTIVE' },
       select: { id: true },
