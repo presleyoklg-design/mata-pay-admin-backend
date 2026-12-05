@@ -18,7 +18,7 @@ export class BrevoEmailService {
     try {
       response = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey! },
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
           to: [{ email: to }],
@@ -54,7 +54,7 @@ export class BrevoEmailService {
         headers: {
           accept: 'application/json',
           'content-type': 'application/json',
-          'api-key': apiKey,
+          'api-key': apiKey!,
         },
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
@@ -92,7 +92,7 @@ export class BrevoEmailService {
     try {
       response = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey! },
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
           to: [{ email: to }],
