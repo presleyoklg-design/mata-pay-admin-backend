@@ -13,6 +13,7 @@ export class BrevoEmailService {
     const senderName = this.config.get<string>('BREVO_SENDER_NAME') || 'MATA-PAY';
 
     if (!apiKey || !senderEmail || !/^\S+@\S+\.\S+$/.test(senderEmail)) {
+      this.logger.error('Configuration Brevo client incomplète : clé API ou adresse expéditeur absente/invalide.');
       throw new ServiceUnavailableException('Le service e-mail n’est pas configuré.');
     }
 
