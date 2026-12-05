@@ -37,6 +37,8 @@ describe('CustomersService profile and session rules', () => {
       email: 'client@example.test',
       fullName: 'Client Test',
       phone: null,
+      birthDate: new Date('1990-01-01T00:00:00.000Z'),
+      birthPlace: 'Brazzaville', gender: 'MAN', country: 'Congo', city: 'Brazzaville', district: null, neighborhood: null,
       status: 'ACTIVE',
       createdAt: new Date('2026-12-01T10:00:00.000Z'),
       updatedAt: new Date('2026-12-02T10:00:00.000Z'),
@@ -47,7 +49,8 @@ describe('CustomersService profile and session rules', () => {
     expect(prisma.customerAccount.findUnique).toHaveBeenCalledWith({
       where: { id: 'customer-1' },
       select: {
-        id: true, email: true, fullName: true, phone: true,
+        id: true, email: true, fullName: true, phone: true, birthDate: true, birthPlace: true,
+        gender: true, country: true, city: true, district: true, neighborhood: true,
         status: true, createdAt: true, updatedAt: true,
       },
     });
