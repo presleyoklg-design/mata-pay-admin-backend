@@ -52,6 +52,30 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.org.units.read', description: 'Consulter les unités organisationnelles et leurs membres.',
+    risk: 'ELEVATED', scope: 'SYSTEM', readOnly: true, requiresApproval: false,
+  },
+  {
+    code: 'admin.org.units.create', description: 'Créer une unité organisationnelle.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.units.archive', description: 'Archiver une unité organisationnelle.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.memberships.read', description: 'Consulter les affectations organisationnelles.',
+    risk: 'ELEVATED', scope: 'SYSTEM', readOnly: true, requiresApproval: false,
+  },
+  {
+    code: 'admin.org.memberships.manage', description: 'Affecter ou retirer un membre d’une unité.',
+    risk: 'HIGH', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
+    code: 'admin.org.memberships.designate_manager', description: 'Désigner un responsable par un administrateur distinct.',
+    risk: 'CRITICAL', scope: 'SYSTEM', readOnly: false, requiresApproval: true,
+  },
+  {
     code: 'admin.profile.read',
     description: 'Consulter uniquement son propre profil administrateur.',
     risk: 'LOW',

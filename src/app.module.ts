@@ -12,6 +12,7 @@ import { SecurityIncidentsModule } from './modules/security-incidents/security-i
 import { CustomersModule } from './modules/customers/customers.module';
 import { AdminTasksModule } from './modules/admin-tasks/admin-tasks.module';
 import { AdminAnalyticsModule } from './modules/admin-analytics/admin-analytics.module';
+import { OrganizationUnitsModule } from './modules/organization-units/organization-units.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AdminAnalyticsModule } from './modules/admin-analytics/admin-analytics.
     CustomersModule,
     AdminTasksModule,
     AdminAnalyticsModule,
+    OrganizationUnitsModule,
   ],
   controllers: [AppController],
   providers: [
