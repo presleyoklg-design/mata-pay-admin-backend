@@ -11,6 +11,9 @@ describe('CustomersService profile and session rules', () => {
     customerSession: {
       updateMany: jest.fn(),
     },
+    customerLoginAttemptBucket: {
+      deleteMany: jest.fn(),
+    },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
   };
