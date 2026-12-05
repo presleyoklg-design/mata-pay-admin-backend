@@ -35,6 +35,13 @@ describe('AdminTasksService security boundaries', () => {
     expect(prisma.adminTask.findMany).not.toHaveBeenCalled();
   });
 
+  it('accepts a valid calendar month', async () => {
+    const findMany = prisma.adminTask.findMany as jest.Mock;
+    findMany.mockResolvedValue([]);
+    await expect(service.calendar('00000000-0000-4000-8000-000000000001', '2026-12'))
+      .resolves.toEqual({ month: '2026-12', timezone: 'UTC', days: [] });
+  });
+
   it('rejects malformed date filters before querying the database', async () => {
     await expect(
       service.listOwn(

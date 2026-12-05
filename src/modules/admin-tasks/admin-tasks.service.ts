@@ -81,7 +81,7 @@ export class AdminTasksService {
   return {generatedAt:new Date().toISOString(),period:{from:from??null,to:to??null},units:summaries};
  }
  async calendar(actor:string,month:string){
-  if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('Le mois doit respecter le format YYYY-MM.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('Le mois doit respecter le format YYYY-MM.');
   const start=new Date(`${month}-01T00:00:00.000Z`),end=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
   const tasks=await this.prisma.adminTask.findMany({where:{assignedToAccountId:actor,OR:[{dueAt:{gte:start,lt:end}},{dueAt:null,createdAt:{gte:start,lt:end}}]},orderBy:[{dueAt:'asc'},{createdAt:'asc'}],include:{events:{orderBy:{createdAt:'asc'}}}});
   const grouped=new Map<string,typeof tasks>();
