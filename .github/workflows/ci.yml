@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, refonte-professionnelle, stabilisation-preproduction, stabilisation-pwa]
   pull_request:
-    branches: [main, stabilisation-pwa]
+    branches: [main, stabilisation-pwa, feature/cash-operations-foundation]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
