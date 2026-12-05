@@ -90,5 +90,8 @@ jobs:
       - name: Type-check first Super Admin bootstrap
         run: npm run check:bootstrap
 
+      - name: Run customer HTTP e2e tests
+        run: npm run test:e2e -- --runInBand
+
       - name: Run unit tests
         run: npm test -- --runInBand
