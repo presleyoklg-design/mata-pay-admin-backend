@@ -5,6 +5,6 @@ export class CustomerConfirmEmailDto {
   @MaxLength(254)
   email!: string;
 
-  @Matches(/^\\d{6}$/)
+  @Matches(/^\d{6}$/)
   code!: string;
 }

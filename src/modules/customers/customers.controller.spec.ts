@@ -28,7 +28,7 @@ describe('CustomersController API contract', () => {
   });
 
   it('forwards registration fields and the request IP', async () => {
-    const body = { email: 'client@example.test', fullName: 'Client Test', password: 'StrongPass123!', phone: '+242060000000' };
+    const body = { email: 'client@example.test', fullName: 'Client Test', password: 'StrongPass123!', phone: '+242060000000', birthDate: '1990-01-01', birthPlace: 'Brazzaville', gender: 'MAN' as never, country: 'Congo', city: 'Brazzaville' };
     const request = { ip: '192.0.2.10' } as CustomerAuthenticatedRequest;
     customers.register.mockResolvedValue({ status: 'PENDING_EMAIL_VERIFICATION' });
 
@@ -37,7 +37,7 @@ describe('CustomersController API contract', () => {
   });
 
   it('uses a safe fallback IP when the request has no IP', async () => {
-    const body = { email: 'client@example.test', fullName: 'Client Test', password: 'StrongPass123!' };
+    const body = { email: 'client@example.test', fullName: 'Client Test', password: 'StrongPass123!', birthDate: '1990-01-01', birthPlace: 'Brazzaville', gender: 'MAN' as never, country: 'Congo', city: 'Brazzaville' };
     customers.register.mockResolvedValue({ status: 'PENDING_EMAIL_VERIFICATION' });
 
     await controller.register(body, {} as CustomerAuthenticatedRequest);
