@@ -527,13 +527,16 @@ model AdminTask {
   createdByAccountId String          @db.Uuid @map("created_by_account_id")
   assignedToAccountId String         @db.Uuid @map("assigned_to_account_id")
   completedByAccountId String?       @db.Uuid @map("completed_by_account_id")
+  orgUnitId           String?         @db.Uuid @map("org_unit_id")
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime        @updatedAt @map("updated_at")
   creator            AdminAccount    @relation("AdminTaskCreator", fields: [createdByAccountId], references: [id], onDelete: Restrict)
   assignee           AdminAccount    @relation("AdminTaskAssignee", fields: [assignedToAccountId], references: [id], onDelete: Restrict)
   completer          AdminAccount?   @relation("AdminTaskCompleter", fields: [completedByAccountId], references: [id], onDelete: Restrict)
   events             AdminTaskEvent[]
+  orgUnit            OrgUnit?        @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
 
+  @@index([orgUnitId, status, dueAt])
   @@index([assignedToAccountId, status, dueAt])
   @@index([createdByAccountId, createdAt])
   @@index([status, dueAt])
@@ -581,6 +584,7 @@ model OrgUnit {
   parent      OrgUnit?      @relation("OrgUnitHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children    OrgUnit[]     @relation("OrgUnitHierarchy")
   memberships AdminOrgMembership[]
+  tasks       AdminTask[]
 
   @@index([parentId, status])
   @@map("org_units")

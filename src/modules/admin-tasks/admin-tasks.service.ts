@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AdminTaskStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -11,217 +6,111 @@ import { AuditService } from '../audit/audit.service';
 import { CreateAdminTaskDto } from './dto/create-admin-task.dto';
 
 const TASK_TRANSITIONS: Record<AdminTaskStatus, readonly AdminTaskStatus[]> = {
-  TODO: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
-  IN_PROGRESS: ['TODO', 'COMPLETED', 'CANCELLED'],
-  COMPLETED: [],
-  CANCELLED: [],
+ TODO: ['IN_PROGRESS','COMPLETED','CANCELLED'],
+ IN_PROGRESS: ['TODO','COMPLETED','CANCELLED'],
+ COMPLETED: [], CANCELLED: [],
 };
 
 @Injectable()
 export class AdminTasksService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-  ) {}
-
-  private dateRange(from?: string, to?: string) {
-    const start = from ? new Date(from) : undefined;
-    const end = to ? new Date(to) : undefined;
-    if ((start && Number.isNaN(start.getTime())) || (end && Number.isNaN(end.getTime()))) {
-      throw new BadRequestException('Période de calendrier invalide.');
-    }
-    if (start && end && start > end) {
-      throw new BadRequestException('La date de début doit précéder la date de fin.');
-    }
-    return {
-      ...(start || end ? {
-        dueAt: {
-          ...(start ? { gte: start } : {}),
-          ...(end ? { lte: end } : {}),
-        },
-      } : {}),
-    };
+ constructor(private readonly prisma:PrismaService,private readonly audit:AuditService){}
+ private dateRange(from?:string,to?:string){
+  const start=from?new Date(from):undefined,end=to?new Date(to):undefined;
+  if((start&&Number.isNaN(start.getTime()))||(end&&Number.isNaN(end.getTime()))) throw new BadRequestException('Période invalide.');
+  if(start&&end&&start>end) throw new BadRequestException('La date de début doit précéder la date de fin.');
+  return start||end?{dueAt:{...(start?{gte:start}:{}),...(end?{lte:end}:{})}}:{};
+ }
+ private async managerUnitIds(actor:string){
+  const rows=await this.prisma.adminOrgMembership.findMany({
+   where:{adminAccountId:actor,role:'MANAGER',endsAt:null,orgUnit:{status:'ACTIVE'}},
+   select:{orgUnitId:true},
+  });
+  return rows.map(x=>x.orgUnitId);
+ }
+ private async requireManager(tx:Prisma.TransactionClient,actor:string,unitId:string){
+  const membership=await tx.adminOrgMembership.findFirst({
+   where:{adminAccountId:actor,orgUnitId:unitId,role:'MANAGER',endsAt:null,orgUnit:{status:'ACTIVE'}},
+   select:{id:true},
+  });
+  if(!membership) throw new ForbiddenException('Vous devez être responsable actif de cette unité pour gérer ses tâches.');
+ }
+ async create(dto:CreateAdminTaskDto,actor:string){
+  const assigneeId=dto.assignedToAccountId??actor;
+  if(assigneeId!==actor&&!dto.orgUnitId) throw new ForbiddenException('Une affectation à un autre administrateur exige une unité organisationnelle autorisée.');
+  if(dto.orgUnitId&&!dto.orgUnitId) throw new BadRequestException('Unité invalide.');
+  const dueAt=dto.dueAt?new Date(dto.dueAt):null;
+  if(dueAt&&Number.isNaN(dueAt.getTime())) throw new BadRequestException('Échéance invalide.');
+  return this.prisma.$transaction(async tx=>{
+   if(dto.orgUnitId){
+    await this.requireManager(tx,actor,dto.orgUnitId);
+    const unit=await tx.orgUnit.findFirst({where:{id:dto.orgUnitId,status:'ACTIVE'},select:{id:true}});
+    if(!unit) throw new BadRequestException('Unité active introuvable.');
+    const member=await tx.adminOrgMembership.findFirst({where:{adminAccountId:assigneeId,orgUnitId:dto.orgUnitId,endsAt:null,adminAccount:{status:'ACTIVE'}},select:{id:true}});
+    if(!member) throw new BadRequestException('Le destinataire doit être membre actif de cette unité.');
+   }else if(assigneeId!==actor) throw new ForbiddenException('Affectation hors périmètre interdite.');
+   const task=await tx.adminTask.create({data:{
+    title:dto.title.trim(),description:dto.description?.trim()||null,priority:dto.priority??'NORMAL',
+    dueAt,createdByAccountId:actor,assignedToAccountId:assigneeId,orgUnitId:dto.orgUnitId??null,
+   }});
+   await tx.adminTaskEvent.create({data:{taskId:task.id,actorAccountId:actor,action:'CREATED',toStatus:'TODO',note:'Tâche créée et inscrite au calendrier.'}});
+   await this.audit.recordWithinTransaction(tx,{actorAccountId:actor,actorType:'HUMAN',action:'ADMIN_TASK_CREATED',targetAccountId:task.id,scope:dto.orgUnitId?`ORGANIZATION_UNIT:${dto.orgUnitId}`:'ADMIN_TASKS_SELF',requestId:randomUUID(),reason:`Création d'une tâche ; priorité ${task.priority}.`,outcome:'SUCCESS'});
+   return task;
+  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+ }
+ async listOwn(actor:string,from?:string,to?:string,status?:AdminTaskStatus){
+  return this.prisma.adminTask.findMany({where:{assignedToAccountId:actor,...this.dateRange(from,to),...(status?{status}:{})},orderBy:[{dueAt:'asc'},{createdAt:'desc'}],include:{events:{orderBy:{createdAt:'asc'}}}});
+ }
+ async listTeam(actor:string,from?:string,to?:string,status?:AdminTaskStatus){
+  const ids=await this.managerUnitIds(actor);
+  if(!ids.length) throw new ForbiddenException('Aucune unité active ne vous est confiée comme responsable.');
+  return this.prisma.adminTask.findMany({where:{orgUnitId:{in:ids},...this.dateRange(from,to),...(status?{status}:{})},orderBy:[{dueAt:'asc'},{createdAt:'desc'}],include:{assignee:{select:{id:true,professionalIdentifier:true}},orgUnit:{select:{id:true,code:true,name:true}},events:{orderBy:{createdAt:'asc'}}}});
+ }
+ async teamSummary(actor:string,from?:string,to?:string){
+  const ids=await this.managerUnitIds(actor);
+  if(!ids.length) throw new ForbiddenException('Aucune unité active ne vous est confiée comme responsable.');
+  const range=this.dateRange(from,to);
+  const units=await this.prisma.orgUnit.findMany({where:{id:{in:ids},status:'ACTIVE'},select:{id:true,code:true,name:true}});
+  const summaries=await Promise.all(units.map(async unit=>{
+   const [total,completed,groups]=await Promise.all([
+    this.prisma.adminTask.count({where:{orgUnitId:unit.id,...range}}),
+    this.prisma.adminTask.count({where:{orgUnitId:unit.id,status:'COMPLETED',...range}}),
+    this.prisma.adminTask.groupBy({by:['status'],where:{orgUnitId:unit.id,...range},_count:{_all:true}}),
+   ]);
+   return {unit,total,completed,byStatus:Object.fromEntries(groups.map(g=>[g.status,g._count._all]))};
+  }));
+  return {generatedAt:new Date().toISOString(),period:{from:from??null,to:to??null},units:summaries};
+ }
+ async calendar(actor:string,month:string){
+  if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('Le mois doit respecter le format YYYY-MM.');
+  const start=new Date(`${month}-01T00:00:00.000Z`),end=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
+  const tasks=await this.prisma.adminTask.findMany({where:{assignedToAccountId:actor,OR:[{dueAt:{gte:start,lt:end}},{dueAt:null,createdAt:{gte:start,lt:end}}]},orderBy:[{dueAt:'asc'},{createdAt:'asc'}],include:{events:{orderBy:{createdAt:'asc'}}}});
+  const grouped=new Map<string,typeof tasks>();
+  for(const task of tasks){const date=(task.dueAt??task.createdAt).toISOString().slice(0,10);grouped.set(date,[...(grouped.get(date)??[]),task]);}
+  return {month,timezone:'UTC',days:[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,items])=>({date,total:items.length,completed:items.filter(x=>x.status==='COMPLETED').length,tasks:items}))};
+ }
+ async updateStatus(id:string,status:AdminTaskStatus,note:string|undefined,actor:string,permissions:readonly string[]){
+  return this.prisma.$transaction(async tx=>{
+   const task=await tx.adminTask.findUnique({where:{id}});
+   if(!task) throw new NotFoundException('Tâche introuvable.');
+   if(task.assignedToAccountId!==actor){
+    if(!task.orgUnitId) throw new ForbiddenException('Vous ne pouvez modifier que vos tâches personnelles.');
+    await this.requireManager(tx,actor,task.orgUnitId);
+   }
+   if(!TASK_TRANSITIONS[task.status].includes(status)) throw new BadRequestException('Transition de statut interdite.');
+   const now=new Date();
+   const updated=await tx.adminTask.update({where:{id},data:{status,completedAt:status==='COMPLETED'?now:null,completedByAccountId:status==='COMPLETED'?actor:null}});
+   await tx.adminTaskEvent.create({data:{taskId:id,actorAccountId:actor,action:'STATUS_CHANGED',fromStatus:task.status,toStatus:status,note:note?.trim()||null}});
+   await this.audit.recordWithinTransaction(tx,{actorAccountId:actor,actorType:'HUMAN',action:'ADMIN_TASK_STATUS_CHANGED',targetAccountId:id,scope:task.orgUnitId?`ORGANIZATION_UNIT:${task.orgUnitId}`:'ADMIN_TASKS_SELF',requestId:randomUUID(),reason:`Statut modifié de ${task.status} vers ${status}.`,outcome:'SUCCESS'});
+   return updated;
+  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+ }
+ async history(id:string,actor:string,permissions:readonly string[]){
+  const task=await this.prisma.adminTask.findUnique({where:{id},select:{id:true,assignedToAccountId:true,createdByAccountId:true,orgUnitId:true}});
+  if(!task) throw new NotFoundException('Tâche introuvable.');
+  if(task.assignedToAccountId!==actor&&task.createdByAccountId!==actor){
+   if(!task.orgUnitId) throw new ForbiddenException('Historique non autorisé.');
+   await this.prisma.adminOrgMembership.findFirst({where:{adminAccountId:actor,orgUnitId:task.orgUnitId,role:'MANAGER',endsAt:null,orgUnit:{status:'ACTIVE'}},select:{id:true}}).then(m=>{if(!m) throw new ForbiddenException('Historique non autorisé.');});
   }
-
-  async create(dto: CreateAdminTaskDto, actorAccountId: string) {
-    const assignedToAccountId = dto.assignedToAccountId ?? actorAccountId;
-    // Cross-account assignment is intentionally blocked until administrator
-    // organizational units and their server-side membership scopes exist.
-    if (assignedToAccountId !== actorAccountId) {
-      throw new ForbiddenException(
-        'L’affectation à un autre administrateur sera activée après configuration des unités organisationnelles et de leurs périmètres.',
-      );
-    }
-    const assignee = await this.prisma.adminAccount.findFirst({
-      where: { id: assignedToAccountId, status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (!assignee) throw new BadRequestException('Le compte administrateur destinataire est introuvable ou inactif.');
-
-    const dueAt = dto.dueAt ? new Date(dto.dueAt) : null;
-    if (dueAt && Number.isNaN(dueAt.getTime())) throw new BadRequestException('Échéance invalide.');
-
-    return this.prisma.$transaction(async (tx) => {
-      const task = await tx.adminTask.create({
-        data: {
-          title: dto.title.trim(),
-          description: dto.description?.trim() || null,
-          priority: dto.priority ?? 'NORMAL',
-          dueAt,
-          createdByAccountId: actorAccountId,
-          assignedToAccountId,
-        },
-      });
-      await tx.adminTaskEvent.create({
-        data: {
-          taskId: task.id,
-          actorAccountId,
-          action: 'CREATED',
-          toStatus: 'TODO',
-          note: 'Tâche créée et inscrite au calendrier.',
-        },
-      });
-      await this.audit.recordWithinTransaction(tx, {
-        actorAccountId,
-        actorType: 'HUMAN',
-        action: 'ADMIN_TASK_CREATED',
-        targetAccountId: task.id,
-        scope: 'ADMIN_TASKS',
-        requestId: randomUUID(),
-        reason: `Création d'une tâche attribuée à un compte administrateur actif ; priorité ${task.priority}.`,
-        outcome: 'SUCCESS',
-      });
-      return task;
-    });
-  }
-
-  async listOwn(actorAccountId: string, from?: string, to?: string, status?: AdminTaskStatus) {
-    return this.prisma.adminTask.findMany({
-      where: {
-        assignedToAccountId: actorAccountId,
-        ...this.dateRange(from, to),
-        ...(status ? { status } : {}),
-      },
-      orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }],
-      include: { events: { orderBy: { createdAt: 'asc' } } },
-    });
-  }
-
-  async listTeam(from?: string, to?: string, status?: AdminTaskStatus) {
-    return this.prisma.adminTask.findMany({
-      where: {
-        ...this.dateRange(from, to),
-        ...(status ? { status } : {}),
-      },
-      orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }],
-      include: {
-        assignee: { select: { id: true, professionalIdentifier: true } },
-        events: { orderBy: { createdAt: 'asc' } },
-      },
-    });
-  }
-
-  async calendar(actorAccountId: string, month: string) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-      throw new BadRequestException('Le mois doit respecter le format YYYY-MM.');
-    }
-    const start = new Date(`${month}-01T00:00:00.000Z`);
-    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
-    const tasks = await this.prisma.adminTask.findMany({
-      where: {
-        assignedToAccountId: actorAccountId,
-        OR: [
-          { dueAt: { gte: start, lt: end } },
-          { dueAt: null, createdAt: { gte: start, lt: end } },
-        ],
-      },
-      orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
-      include: { events: { orderBy: { createdAt: 'asc' } } },
-    });
-    const grouped = new Map<string, typeof tasks>();
-    for (const task of tasks) {
-      const date = (task.dueAt ?? task.createdAt).toISOString().slice(0, 10);
-      grouped.set(date, [...(grouped.get(date) ?? []), task]);
-    }
-    return {
-      month,
-      timezone: 'UTC',
-      days: [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, dayTasks]) => ({
-        date,
-        total: dayTasks.length,
-        completed: dayTasks.filter((task) => task.status === 'COMPLETED').length,
-        tasks: dayTasks,
-      })),
-    };
-  }
-
-  async updateStatus(
-    taskId: string,
-    status: AdminTaskStatus,
-    note: string | undefined,
-    actorAccountId: string,
-    permissions: readonly string[],
-  ) {
-    return this.prisma.$transaction(async (tx) => {
-      const task = await tx.adminTask.findUnique({ where: { id: taskId } });
-      if (!task) throw new NotFoundException('Tâche introuvable.');
-      const mayManage = permissions.includes('admin.tasks.manage');
-      if (task.assignedToAccountId !== actorAccountId && !mayManage) {
-        throw new ForbiddenException('Vous ne pouvez modifier que les tâches qui vous sont attribuées.');
-      }
-      if (!TASK_TRANSITIONS[task.status].includes(status)) {
-        throw new BadRequestException('Cette transition de statut est interdite. Les tâches terminées ou annulées restent dans l’historique.');
-      }
-      const now = new Date();
-      const updated = await tx.adminTask.update({
-        where: { id: taskId },
-        data: {
-          status,
-          completedAt: status === 'COMPLETED' ? now : null,
-          completedByAccountId: status === 'COMPLETED' ? actorAccountId : null,
-        },
-      });
-      await tx.adminTaskEvent.create({
-        data: {
-          taskId,
-          actorAccountId,
-          action: 'STATUS_CHANGED',
-          fromStatus: task.status,
-          toStatus: status,
-          note: note?.trim() || null,
-        },
-      });
-      await this.audit.recordWithinTransaction(tx, {
-        actorAccountId,
-        actorType: 'HUMAN',
-        action: 'ADMIN_TASK_STATUS_CHANGED',
-        targetAccountId: taskId,
-        scope: 'ADMIN_TASKS',
-        requestId: randomUUID(),
-        reason: `Statut de la tâche modifié de ${task.status} vers ${status}.`,
-        outcome: 'SUCCESS',
-      });
-      return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  }
-
-  async history(taskId: string, actorAccountId: string, permissions: readonly string[]) {
-    const task = await this.prisma.adminTask.findUnique({
-      where: { id: taskId },
-      select: { id: true, assignedToAccountId: true, createdByAccountId: true },
-    });
-    if (!task) throw new NotFoundException('Tâche introuvable.');
-    if (
-      task.assignedToAccountId !== actorAccountId &&
-      task.createdByAccountId !== actorAccountId &&
-      !permissions.includes('admin.tasks.read.all') &&
-      !permissions.includes('admin.tasks.manage')
-    ) {
-      throw new ForbiddenException('Historique non autorisé.');
-    }
-    return this.prisma.adminTaskEvent.findMany({
-      where: { taskId },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
+  return this.prisma.adminTaskEvent.findMany({where:{taskId:id},orderBy:{createdAt:'asc'}});
+ }
 }
