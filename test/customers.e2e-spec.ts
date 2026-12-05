@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'node:net';
 import { CustomersController } from '../src/modules/customers/customers.controller';
 import { CustomersService } from '../src/modules/customers/customers.service';
+import { PrismaService } from '../src/database/prisma.service';
 import { CustomerAuthGuard } from '../src/modules/customers/customer-auth.guard';
 
 describe('Customers registration HTTP contract (e2e)', () => {
@@ -19,6 +20,9 @@ describe('Customers registration HTTP contract (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [CustomersController],
       providers: [{
+        provide: PrismaService,
+        useValue: { customerSession: { findUnique: jest.fn() } },
+      }, {
         provide: CustomerAuthGuard,
         useValue: { canActivate: jest.fn().mockReturnValue(false) },
       }, {
