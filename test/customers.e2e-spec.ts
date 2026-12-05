@@ -1,11 +1,11 @@
-import { ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'node:net';
 import { CustomersController } from '../src/modules/customers/customers.controller';
 import { CustomersService } from '../src/modules/customers/customers.service';
 
 describe('Customers registration HTTP contract (e2e)', () => {
-  let app: Awaited<ReturnType<Awaited<ReturnType<typeof Test.createTestingModule>>['createNestApplication']>>;
+  let app: INestApplication;
   let register: jest.Mock;
   let baseUrl: string;
 
