@@ -1109,7 +1109,8 @@ function saWorkspace(s){
  const serviceRows=serviceRequests.slice(0,5).map(x=>'<div class="sa-row"><span class="sa-row-main"><b>'+esc(x.type||"Demande de réactivation")+' · '+esc(x.targetName||x.targetId||"Compte")+'</b><small>'+esc(x.id)+" · "+esc(x.service||"Service")+" · "+esc(x.status)+'</small></span><button class="btn btn-sm" type="button" data-page="users">Voir</button></div>').join("");
  const eventRows=recent.map(x=>'<tr><td><b>'+esc(x.id||"—")+'</b></td><td>'+esc(x.event||"Événement")+'</td><td>'+esc(x.actor||"—")+'</td><td>'+esc(x.date||"—")+'</td><td>'+pill(x.severity||"Information")+'</td></tr>').join("");
  return `${head("ADMINISTRATION GLOBALE","Poste de travail SA","Supervision des administrateurs, des privilèges et des accès exceptionnels.",'<button class="btn" type="button" data-action="refresh">↻ Actualiser</button><button class="btn btn-primary" type="button" data-page="permissions">Référentiel des droits</button>')}
- <div class="sa-banner"><div><span class="sa-banner-tag">SUPER ADMINISTRATEUR</span><h2>Centre de gouvernance des accès</h2><p>Contrôle global, séparation des tâches, interventions exceptionnelles et traçabilité.</p></div><span class="sa-banner-tag">MODE DÉMONSTRATION</span></div>
+ <div class="sa-banner"><div><span class="sa-banner-tag">SUPER ADMINISTRATEUR</span><h2>Centre de gouvernance des accès</h2><p>Contrôle global, séparation des tâches, interventions exceptionnelles et traçabilité.</p></div><span class="sa-banner-tag">${apiSaOverview?"SESSION API":"MODE DÉMONSTRATION"}</span></div>
+ ${apiSaOverview?`<section class="panel" style="margin-bottom:14px"><div class="panel-head"><div><div class="panel-title">Vue système vérifiée par le backend</div><div class="panel-subtitle">Indicateurs agrégés en lecture seule · actualisés à la connexion</div></div><span class="sa-mini-tag">API CONNECTÉE</span></div><div class="metrics-grid"><div class="metric-card"><div class="metric-label">Administrateurs total</div><div class="metric-value">${apiSaOverview.administrators.total}</div><div class="metric-foot">Actifs : ${apiSaOverview.administrators.active} · En attente : ${apiSaOverview.administrators.pending}</div></div><div class="metric-card"><div class="metric-label">Clients</div><div class="metric-value">${apiSaOverview.customers.total}</div><div class="metric-foot">Comptes actifs : ${apiSaOverview.customers.active}</div></div><div class="metric-card"><div class="metric-label">Caisses ouvertes</div><div class="metric-value">${apiSaOverview.cash.openRegisters}</div><div class="metric-foot">Opérations en attente : ${apiSaOverview.cash.pendingOperations}</div></div><div class="metric-card"><div class="metric-label">Sécurité</div><div class="metric-value">${apiSaOverview.security.incidentsToFollowUp}</div><div class="metric-foot">Incidents à suivre · ${apiEscape(apiSaOverview.operationalReadiness)}</div></div></div><p class="helper">Mode financier : ${apiEscape(apiSaOverview.financialMode)}. Ces indicateurs ne donnent pas accès aux dossiers individuels ni aux opérations financières.</p></section>`:""}
  <div class="metrics-grid">
   <div class="metric-card"><div class="metric-top"><span class="metric-label">Administrateurs & responsables</span><span class="metric-icon">♙</span></div><div class="metric-value">${admins.length}</div><div class="metric-foot">Comptes de profils sensibles recensés</div></div>
   <div class="metric-card"><div class="metric-top"><span class="metric-label">Privilèges élevés P3/P4 actifs</span><span class="metric-icon">⬡</span></div><div class="metric-value">${elevated.length}</div><div class="metric-foot">À recertifier selon le niveau attribué</div></div>
@@ -1577,7 +1578,7 @@ const apiGate=document.getElementById("api-auth-gate");
 const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
-let apiBase="",apiAccessToken="",apiChallengeToken="",apiProfile=null;
+let apiBase="",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiSaOverview=null;
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
@@ -1620,6 +1621,11 @@ function validateApiOrigin(){
 }
 async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
+ apiSaOverview=null;
+ if(Array.isArray(apiProfile.roles)&&apiProfile.roles.some(role=>role.code==="SA")){
+  apiSaOverview=await apiRequest("/admin/super-admin/overview",{method:"GET"});
+  page="sa-center";
+ }
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="API connectée · "+label+" · modules métier en démo";
