@@ -555,3 +555,50 @@ model AdminTaskEvent {
   @@index([actorAccountId, createdAt])
   @@map("admin_task_events")
 }
+
+
+enum OrgUnitStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum AdminOrgMembershipRole {
+  MEMBER
+  MANAGER
+}
+
+/// Organizational scope only; it does not grant application permissions.
+model OrgUnit {
+  id          String        @id @default(uuid()) @db.Uuid
+  code        String        @unique
+  name        String
+  description String?
+  status      OrgUnitStatus @default(ACTIVE)
+  parentId    String?       @db.Uuid @map("parent_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  parent      OrgUnit?      @relation("OrgUnitHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    OrgUnit[]     @relation("OrgUnitHierarchy")
+  memberships AdminOrgMembership[]
+
+  @@index([parentId, status])
+  @@map("org_units")
+}
+
+/// A time-bounded membership of an administrator in an organizational unit.
+model AdminOrgMembership {
+  id             String                   @id @default(uuid()) @db.Uuid
+  adminAccountId String                   @db.Uuid @map("admin_account_id")
+  orgUnitId      String                   @db.Uuid @map("org_unit_id")
+  role           AdminOrgMembershipRole   @default(MEMBER)
+  startsAt       DateTime                 @default(now()) @map("starts_at")
+  endsAt         DateTime?                @map("ends_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  adminAccount   AdminAccount             @relation(fields: [adminAccountId], references: [id], onDelete: Restrict)
+  orgUnit        OrgUnit                  @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
+
+  @@unique([adminAccountId, orgUnitId])
+  @@index([orgUnitId, role, endsAt])
+  @@index([adminAccountId, endsAt])
+  @@map("admin_org_memberships")
+}
