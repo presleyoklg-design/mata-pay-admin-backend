@@ -388,6 +388,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.cash.ledger.reverse',
+    description: 'Ajouter une contre-écriture motivée sans modifier ni supprimer l’écriture comptable d’origine.',
+    risk: 'CRITICAL',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: false,
+    requiresApproval: true,
+  },
+  {
     code: 'admin.cash.balances.read',
     description: 'Consulter le solde calculé depuis les écritures comptables confirmées.',
     risk: 'ELEVATED',
