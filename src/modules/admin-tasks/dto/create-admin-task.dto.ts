@@ -22,5 +22,9 @@ export class CreateAdminTaskDto {
 
   @IsOptional()
   @IsUUID()
-  assignedToAccountId?: string;\n\n  @IsOptional()\n  @IsUUID()\n  orgUnitId?: string;
+  assignedToAccountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  orgUnitId?: string;
 }
