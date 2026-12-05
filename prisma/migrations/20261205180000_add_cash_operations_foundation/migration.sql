@@ -60,7 +60,7 @@ CREATE TABLE "cash_operations" (
   CONSTRAINT "cash_operations_amount_check" CHECK ("amount" > 0),
   CONSTRAINT "cash_operations_currency_check" CHECK ("currency" ~ '^[A-Z]{3}$'),
   CONSTRAINT "cash_operations_confirmation_check" CHECK (
-    ("status" <> 'CONFIRMED') OR ("confirmed_at" IS NOT NULL AND "confirmed_by_account_id" IS NOT NULL)
+    ("status" <> 'CONFIRMED') OR ("confirmed_at" IS NOT NULL AND "confirmed_by_account_id" IS NOT NULL AND "confirmed_by_account_id" = "received_by_account_id")
   ),
   CONSTRAINT "cash_operations_rejection_check" CHECK (
     ("status" <> 'REJECTED') OR ("rejected_at" IS NOT NULL AND "rejection_reason" IS NOT NULL)
@@ -125,3 +125,14 @@ ALTER TABLE "ledger_entries" ADD CONSTRAINT "ledger_entries_recorded_by_id_fkey"
   FOREIGN KEY ("recorded_by_id") REFERENCES "admin_accounts"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "ledger_entries" ADD CONSTRAINT "ledger_entries_reversal_of_id_fkey"
   FOREIGN KEY ("reversal_of_id") REFERENCES "ledger_entries"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Prevent silent edits/deletions: accounting corrections must be appended as reversals.
+CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'ledger_entries is append-only; create a reversal entry instead';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "ledger_entries_no_update"
+BEFORE UPDATE OR DELETE ON "ledger_entries"
+FOR EACH ROW EXECUTE FUNCTION prevent_ledger_entry_mutation();
