@@ -21,17 +21,17 @@ export interface PermissionDefinition {
 export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     code: 'admin.dashboard.read',
-    description: 'Consulter les indicateurs du tableau de bord autorisés.',
-    risk: 'LOW',
-    scope: 'ASSIGNED_ORGANIZATION',
+    description: 'Consulter les indicateurs globaux du tableau de bord après attribution explicite.',
+    risk: 'ELEVATED',
+    scope: 'SYSTEM',
     readOnly: true,
     requiresApproval: false,
   },
   {
     code: 'admin.statistics.read',
-    description: 'Consulter les statistiques consolidées autorisées.',
-    risk: 'LOW',
-    scope: 'ASSIGNED_ORGANIZATION',
+    description: 'Consulter les statistiques globales consolidées après attribution explicite.',
+    risk: 'ELEVATED',
+    scope: 'SYSTEM',
     readOnly: true,
     requiresApproval: false,
   },
