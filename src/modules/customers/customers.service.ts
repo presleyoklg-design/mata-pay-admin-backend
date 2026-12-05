@@ -250,26 +250,32 @@ export class CustomersService {
       return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
     }
     const now = new Date();
-    const dailyCount = await this.prisma.customerEmailVerification.count({
-      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
-    });
-    // Failed delivery attempts are marked consumed; they must not block an immediate retry.
-    const recent = await this.prisma.customerEmailVerification.findFirst({
-      where: {
-        customerAccountId: account.id,
-        consumedAt: null,
-        createdAt: { gt: new Date(now.getTime() - 60 * 1000) },
-      },
-      select: { id: true },
-    });
-    if (dailyCount >= 5 || recent) {
-      return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
-    }
-
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
     const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
-    await this.prisma.$transaction(async tx => {
+    const allowed = await this.prisma.$transaction(async tx => {
+      // Serialize resend decisions per account so concurrent requests cannot bypass quotas.
+      await tx.$queryRaw(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))
+      `);
+
+      const dailyCount = await tx.customerEmailVerification.count({
+        where: {
+          customerAccountId: account.id,
+          createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+        },
+      });
+      // Failed delivery attempts are marked consumed; they do not block an immediate retry.
+      const recent = await tx.customerEmailVerification.findFirst({
+        where: {
+          customerAccountId: account.id,
+          consumedAt: null,
+          createdAt: { gt: new Date(now.getTime() - 60 * 1000) },
+        },
+        select: { id: true },
+      });
+      if (dailyCount >= 5 || recent) return false;
+
       await tx.customerEmailVerification.updateMany({
         where: { customerAccountId: account.id, consumedAt: null },
         data: { consumedAt: now },
@@ -286,7 +292,10 @@ export class CustomersService {
         reason: 'Nouvelle émission contrôlée d’un code de vérification client.',
         outcome: 'SUCCESS',
       });
+      return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if (!allowed) return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
 
     try {
       await this.brevo.sendCustomerVerificationCode(email, code);
