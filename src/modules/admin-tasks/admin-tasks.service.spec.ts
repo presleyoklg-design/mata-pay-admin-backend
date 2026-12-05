@@ -34,4 +34,51 @@ describe('AdminTasksService security boundaries', () => {
 
     expect(prisma.adminTask.findMany).not.toHaveBeenCalled();
   });
+
+  it('rejects malformed date filters before querying the database', async () => {
+    await expect(
+      service.listOwn(
+        '00000000-0000-4000-8000-000000000001',
+        'not-a-date',
+        undefined,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.adminTask.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a date range whose start is after its end', async () => {
+    await expect(
+      service.listOwn(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-12-10T00:00:00.000Z',
+        '2026-12-01T00:00:00.000Z',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.adminTask.findMany).not.toHaveBeenCalled();
+  });
+
+  it('always scopes the personal task list to the authenticated administrator', async () => {
+    const findMany = prisma.adminTask.findMany as jest.Mock;
+    findMany.mockResolvedValue([]);
+
+    await service.listOwn(
+      '00000000-0000-4000-8000-000000000001',
+      '2026-12-01T00:00:00.000Z',
+      '2026-12-31T23:59:59.999Z',
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          assignedToAccountId: '00000000-0000-4000-8000-000000000001',
+          dueAt: {
+            gte: new Date('2026-12-01T00:00:00.000Z'),
+            lte: new Date('2026-12-31T23:59:59.999Z'),
+          },
+        }),
+      }),
+    );
+  });
 });
