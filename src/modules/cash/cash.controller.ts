@@ -5,6 +5,7 @@ import { CashService } from './cash.service';
 import { OpenCashRegisterDto } from './dto/open-cash-register.dto';
 import { CreateCashOperationDto } from './dto/create-cash-operation.dto';
 import { CloseCashRegisterDto } from './dto/close-cash-register.dto';
+import { ReverseLedgerEntryDto } from './dto/reverse-ledger-entry.dto';
 
 @Controller('admin/cash')
 export class CashController {
@@ -50,6 +51,12 @@ export class CashController {
   @RequireAdminPermissions('admin.cash.operations.read')
   listOperations(@Req() request: AdminAuthenticatedRequest) {
     return this.cash.listOperations(request.adminPrincipal!.accountId);
+  }
+
+  @Post('ledger/:entryId/reverse')
+  @RequireAdminPermissions('admin.cash.ledger.reverse')
+  reverseLedgerEntry(@Param('entryId') entryId: string, @Body() dto: ReverseLedgerEntryDto, @Req() request: AdminAuthenticatedRequest) {
+    return this.cash.reverseLedgerEntry(entryId, dto.reason, request.adminPrincipal!.accountId);
   }
 
   @Get('accounts/:accountNumber/balance')
