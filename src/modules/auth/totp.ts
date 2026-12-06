@@ -1,3 +1,4 @@
+import { deriveMfaEncryptionKey } from './mfa-encryption-key';
 import {
   createCipheriv,
   createDecipheriv,
@@ -46,15 +47,13 @@ function decodeBase32(value: string): Buffer {
 }
 
 function encryptionKey(): Buffer {
-  const encoded = process.env.MFA_ENCRYPTION_KEY?.trim();
-  if (!encoded) throw new Error('MFA_ENCRYPTION_KEY_REQUIRED');
-  const isHex = /^[a-fA-F0-9]{64}$/.test(encoded);
-  const key = isHex ? Buffer.from(encoded, 'hex') : Buffer.from(encoded, 'base64');
-  const isCanonicalBase64 = key.toString('base64') === encoded;
-  if (key.length !== 32 || (!isHex && !isCanonicalBase64)) {
-    throw new Error('MFA_ENCRYPTION_KEY_MUST_BE_32_BYTES');
+  const secret = process.env.MFA_ENCRYPTION_KEY;
+  if (!secret?.trim()) throw new Error('MFA_ENCRYPTION_KEY_REQUIRED');
+  try {
+    return deriveMfaEncryptionKey(secret);
+  } catch {
+    throw new Error('MFA_ENCRYPTION_KEY_INVALID');
   }
-  return key;
 }
 
 export function encryptTotpSecret(secret: string): string {
