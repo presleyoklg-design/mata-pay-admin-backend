@@ -174,19 +174,19 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
   }
 
   private async deliver(row: ClaimedEmail): Promise<void> {
-    const challenge = await this.prisma.customerEmailVerification.findUnique({
-      where: { id: row.verification_id },
-      select: { consumedAt: true, expiresAt: true },
-    });
-    if (!challenge || challenge.consumedAt || challenge.expiresAt <= new Date()) {
-      await this.prisma.customerEmailOutbox.updateMany({
-        where: { id: row.id, status: 'PROCESSING' },
-        data: { status: 'CANCELLED', processingStartedAt: null, lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED' },
-      });
-      return;
-    }
-
     try {
+      const challenge = await this.prisma.customerEmailVerification.findUnique({
+        where: { id: row.verification_id },
+        select: { consumedAt: true, expiresAt: true },
+      });
+      if (!challenge || challenge.consumedAt || challenge.expiresAt <= new Date()) {
+        await this.prisma.customerEmailOutbox.updateMany({
+          where: { id: row.id, status: 'PROCESSING' },
+          data: { status: 'CANCELLED', processingStartedAt: null, lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED' },
+        });
+        return;
+      }
+
       const payload = this.decrypt(row);
       const providerMessageId = await this.brevo.sendCustomerVerificationCode(payload.email, payload.code);
       await this.prisma.customerEmailOutbox.updateMany({
@@ -216,5 +216,4 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
       });
       if (terminal) this.logger.error('Un message de vérification client a atteint sa limite de tentatives.');
     }
-  }
-}
+  }}
