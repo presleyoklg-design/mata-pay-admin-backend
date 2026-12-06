@@ -1,4 +1,5 @@
 import { HttpException, UnauthorizedException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { createHash, createHmac } from 'node:crypto';
 import { CustomersService } from './customers.service';
 
@@ -77,8 +78,10 @@ describe('CustomersService profile and session rules', () => {
 
     const result = await service.register(validRegistration, '203.0.113.10');
 
-    expect(result.status).toBe('PENDING_EMAIL_VERIFICATION');
-    expect(result.customer.id).toBe('customer-test-1');
+    expect(result).toEqual({
+      status: 'REQUEST_ACCEPTED',
+      message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+    });
     expect(prisma.customerEmailVerification.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         customerAccountId: 'customer-test-1',
@@ -91,6 +94,21 @@ describe('CustomersService profile and session rules', () => {
       'client@example.test',
       expect.stringMatching(/^\d{6}$/),
     );
+  });
+
+
+  it('returns the same neutral registration response when the email already exists', async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+    prisma.customerAccount.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(
+      'Unique constraint failed',
+      { code: 'P2002', clientVersion: 'test' },
+    ));
+
+    await expect(service.register(validRegistration, '203.0.113.10')).resolves.toEqual({
+      status: 'REQUEST_ACCEPTED',
+      message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+    });
+    expect(brevo.sendCustomerVerificationCode).not.toHaveBeenCalled();
   });
 
   it('activates a pending customer only after the correct one-time email code', async () => {
