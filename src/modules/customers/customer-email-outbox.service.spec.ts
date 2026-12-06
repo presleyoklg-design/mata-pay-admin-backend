@@ -113,4 +113,25 @@ describe('CustomerEmailOutboxService', () => {
     const update = prisma.customerEmailOutbox.updateMany.mock.calls[0][0];
     expect(JSON.stringify(update)).not.toContain('private provider response');
   });
+
+  it('moves a job to DEAD after the fifth failed delivery attempt', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ ...encryptedRow(), attempts: 5 }]);
+    prisma.customerEmailVerification.findUnique.mockResolvedValue({
+      consumedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    brevo.sendCustomerVerificationCode.mockRejectedValue(new Error('provider unavailable'));
+
+    await service.runOnce();
+
+    expect(prisma.customerEmailOutbox.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'job-1', status: 'PROCESSING' },
+      data: expect.objectContaining({
+        status: 'DEAD',
+        nextAttemptAt: null,
+        processingStartedAt: null,
+        lastErrorCategory: 'PROVIDER_OR_DECRYPTION_FAILURE',
+      }),
+    }));
+  });
 });
