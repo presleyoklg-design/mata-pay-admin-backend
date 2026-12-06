@@ -1,0 +1,31 @@
+image: node:22-bookworm
+
+stages:
+  - verify
+
+variables:
+  NODE_ENV: "test"
+  DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/mata_pay_ci?schema=public"
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+cache:
+  key:
+    files:
+      - package.json
+  paths:
+    - .npm/
+
+verify_admin_backend:
+  stage: verify
+  timeout: 20m
+  script:
+    # This repository currently has no package-lock.json, so use npm install.
+    - npm install --no-audit --no-fund
+    - npx prisma generate
+    - npm run db:validate
+    - npm run check:bootstrap
+    - npm run build
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
