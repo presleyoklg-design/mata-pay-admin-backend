@@ -90,10 +90,10 @@ Ces éléments constituent un socle d'authentification, mais ne suffisent pas à
 - Dix codes de récupération à usage unique sont générés ; seuls leurs hashes sont conservés.
 - L'activation révoque toutes les sessions existantes. Le personnel doit ensuite se reconnecter avec les deux facteurs.
 - Lorsque `MFA_REQUIRED=true`, les comptes non enrôlés ne peuvent utiliser que les routes d'enrôlement, de confirmation et de déconnexion.
-- `MFA_ENCRYPTION_KEY` doit être une clé aléatoire de 32 octets encodée en base64, stockée dans le gestionnaire de secrets du serveur. Ne jamais la committer.
+- `MFA_ENCRYPTION_KEY` doit être une valeur aléatoire à forte entropie de 64 à 512 caractères, stockée dans le gestionnaire de secrets du serveur. L'application en dérive une clé AES-256 stable avec HKDF-SHA256 ; le démarrage, le chiffrement TOTP et le bootstrap utilisent la même fonction. Ne jamais la committer.
 - `CORS_ALLOWED_ORIGINS` est une liste d'origines exactes séparées par des virgules. En production, l'API refuse de démarrer si cette liste est vide ; seules les origines listées peuvent appeler l'API depuis un navigateur.
 - Les variables `BREVO_API_KEY` et `BREVO_SENDER_EMAIL` doivent être configurées dans Render pour activer l'envoi d'e-mails ; elles ne doivent jamais être ajoutées au dépôt.
-- La configuration exemple exige MFA. Générer la clé avec `openssl rand -base64 32`, puis la définir dans l'environnement avant le démarrage.
+- La configuration exemple exige MFA. La valeur source doit être générée aléatoirement avec au moins 64 caractères et conservée comme secret stable dans l'environnement avant le démarrage. Ne pas la régénérer à chaque déploiement.
 
 Routes :
 - `POST /api/v1/admin/auth/login` : mot de passe ; retourne un challenge si le TOTP est déjà activé.
@@ -141,7 +141,7 @@ Le premier compte SA est créé exclusivement par une commande hors bande, jamai
 
 1. Préparer la base PostgreSQL de l'environnement autorisé et appliquer les migrations.
 2. Exécuter `npm run db:seed` pour créer le catalogue de rôles et de permissions.
-3. Définir temporairement `MFA_REQUIRED=true`, `MFA_ENCRYPTION_KEY` (32 octets encodés en base64) et `MATA_PAY_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN` dans l'environnement d'exécution sécurisé.
+3. Définir temporairement `MFA_REQUIRED=true`, la valeur secrète stable `MFA_ENCRYPTION_KEY` (64 à 512 caractères aléatoires) et `MATA_PAY_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN` dans l'environnement d'exécution sécurisé.
 4. Depuis un terminal interactif privé, lancer `npm run provision:admin`, saisir l'identifiant et un mot de passe long, puis confirmer `PREMIER-SA-CONFIRME`.
 5. Retirer immédiatement `MATA_PAY_BOOTSTRAP_CONFIRM` de l'environnement après la commande.
 
