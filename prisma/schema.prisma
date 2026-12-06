@@ -542,10 +542,36 @@ model CustomerEmailVerification {
   consumedAt        DateTime?       @map("consumed_at")
   createdAt         DateTime        @default(now()) @map("created_at")
   customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  outboxJob         CustomerEmailOutbox?
 
   @@index([customerAccountId, consumedAt, expiresAt])
   @@index([expiresAt])
   @@map("customer_email_verifications")
+}
+
+
+/// Encrypted, durable delivery queue for customer email verification messages.
+model CustomerEmailOutbox {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  verificationId     String                    @unique @db.Uuid @map("verification_id")
+  recipientEmail     String                    @map("recipient_email")
+  payloadCiphertext  Bytes                     @map("payload_ciphertext")
+  payloadNonce       Bytes                     @map("payload_nonce")
+  payloadTag         Bytes                     @map("payload_tag")
+  status             String                    @default("PENDING")
+  attempts           Int                       @default(0)
+  nextAttemptAt      DateTime?                 @map("next_attempt_at")
+  processingStartedAt DateTime?               @map("processing_started_at")
+  deliveredAt        DateTime?                 @map("delivered_at")
+  providerMessageId  String?                   @map("provider_message_id")
+  lastErrorCategory  String?                   @map("last_error_category")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+  verification       CustomerEmailVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([status, processingStartedAt])
+  @@map("customer_email_outbox")
 }
 
 
