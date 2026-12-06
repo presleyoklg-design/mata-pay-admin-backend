@@ -10,10 +10,10 @@ export function deriveMfaEncryptionKey(secretValue: string): Buffer {
   if (
     secret.length < 64 ||
     secret.length > 512 ||
-    !/^[\x20-\x7E]+$/.test(secret)
+    !secret || /[\x00-\x1F\x7F]/.test(secret)
   ) {
     throw new Error(
-      'MFA_ENCRYPTION_KEY doit être une secret aléatoire imprimable de 64 à 512 caractères.',
+      'MFA_ENCRYPTION_KEY doit être une secret aléatoire de 64 à 512 caractères, sans caractères de contrôle.',
     );
   }
 
