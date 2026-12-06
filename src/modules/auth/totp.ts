@@ -46,7 +46,7 @@ function decodeBase32(value: string): Buffer {
 }
 
 function encryptionKey(): Buffer {
-  const encoded = process.env.MFA_ENCRYPTION_KEY;
+  const encoded = process.env.MFA_ENCRYPTION_KEY?.trim();
   if (!encoded) throw new Error('MFA_ENCRYPTION_KEY_REQUIRED');
   const isHex = /^[a-fA-F0-9]{64}$/.test(encoded);
   const key = isHex ? Buffer.from(encoded, 'hex') : Buffer.from(encoded, 'base64');
