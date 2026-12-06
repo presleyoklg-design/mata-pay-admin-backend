@@ -7,12 +7,13 @@ import {
   hashRecoveryCode,
   verifyTotpCode,
 } from './totp';
+import { deriveMfaEncryptionKey } from './mfa-encryption-key';
 
 describe('TOTP security primitives', () => {
   const originalKey = process.env.MFA_ENCRYPTION_KEY;
 
   beforeEach(() => {
-    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(64, 7).toString('base64');
   });
 
   afterAll(() => {
@@ -45,7 +46,20 @@ describe('TOTP security primitives', () => {
     expect(recovery.hashes[0]).not.toBe(recovery.codes[0]);
   });
 
-  it('refuses encryption without a valid 32-byte key', () => {
+  it('derives a stable 32-byte key from a long protected secret', () => {
+    const secret = Buffer.alloc(96, 9).toString('base64');
+    const first = deriveMfaEncryptionKey(secret);
+    const second = deriveMfaEncryptionKey(secret);
+    expect(first).toHaveLength(32);
+    expect(first.equals(second)).toBe(true);
+  });
+
+  it('rejects short or malformed MFA key material', () => {
+    expect(() => deriveMfaEncryptionKey('too-short')).toThrow();
+    expect(() => deriveMfaEncryptionKey('x'.repeat(70) + ' ')).toThrow();
+  });
+
+  it('refuses encryption without a configured MFA key', () => {
     delete process.env.MFA_ENCRYPTION_KEY;
     expect(() => encryptTotpSecret('SECRET')).toThrow('MFA_ENCRYPTION_KEY_REQUIRED');
   });
