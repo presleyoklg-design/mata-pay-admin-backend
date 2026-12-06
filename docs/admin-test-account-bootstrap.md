@@ -14,11 +14,11 @@ Avant d'ajouter une procédure exécutable, créer et vérifier :
 1. une branche/base Neon de test distincte de `production` ;
 2. une API Render de préproduction connectée exclusivement à cette base ;
 3. une URL d'administration de préproduction distincte de l'URL de production ;
-4. un environnement GitHub protégé `mata-pay-admin-test`, avec des secrets propres à la préproduction.
+4. un environnement GitHub protégé `mata-pay-admin-test`, avec les secrets propres à la préproduction listés ci-dessous.
 
 Ne jamais réutiliser le secret `DATABASE_URL` de l'environnement de provisionnement SA ou de l'API de production pour ce compte.
 
-## Droits prévus
+## Secrets à configurer dans GitHub\n\nDans `Settings > Environments > mata-pay-admin-test`, créer uniquement ces secrets :\n- `DATABASE_URL` : chaîne de connexion de la base Neon `mata_pay_admin_test` du projet `mata-pay-admin-test` ; ne jamais utiliser la base de production.\n- `MFA_ENCRYPTION_KEY` : clé de chiffrement dédiée à la préproduction, distincte de toutes les clés de production.\n- `MATA_PAY_TEST_IDENTIFIER` : identifiant professionnel temporaire choisi pour le compte de test.\n- `MATA_PAY_TEST_INITIAL_PASSWORD` : mot de passe initial temporaire, fort, unique et jamais partagé dans la conversation.\n\nNe pas ajouter ces valeurs dans les fichiers du dépôt. Le workflow utilise l'environnement protégé et exige une confirmation manuelle.\n\n## Droits prévus
 
 Le rôle technique temporaire `TEST` sera créé hors du catalogue des huit rôles métier. Il ne sera jamais un alias du rôle `SA`.
 
