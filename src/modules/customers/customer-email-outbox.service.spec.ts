@@ -42,6 +42,8 @@ describe('CustomerEmailOutboxService', () => {
     const data = tx.customerEmailOutbox.create.mock.calls[0][0].data;
     expect(data.verificationId).toBe('challenge-1');
     expect(data.payloadCiphertext).toBeInstanceOf(Uint8Array);
+    expect(data).not.toHaveProperty('recipientEmail');
+    expect(JSON.stringify(data)).not.toContain('client@example.test');
     expect(Buffer.from(data.payloadCiphertext).toString('utf8')).not.toContain('123456');
     expect(data.payloadNonce).toHaveLength(12);
     expect(data.payloadTag).toHaveLength(16);
