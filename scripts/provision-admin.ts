@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   if (process.env.MFA_REQUIRED !== 'true') {
     throw new Error('MFA_REQUIRED=true est obligatoire pour créer le premier Super Admin.');
   }
-  const encodedEncryptionKey = process.env.MFA_ENCRYPTION_KEY ?? '';
+  const encodedEncryptionKey = (process.env.MFA_ENCRYPTION_KEY ?? '').trim();
   const encryptionKey = /^[a-fA-F0-9]{64}$/.test(encodedEncryptionKey)
     ? Buffer.from(encodedEncryptionKey, 'hex')
     : Buffer.from(encodedEncryptionKey, 'base64');
