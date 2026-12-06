@@ -90,7 +90,7 @@ describe('AuthService', () => {
   it('requires a second-factor challenge after password verification for MFA-enabled accounts', async () => {
     const passwordHash = await service.hashPasswordForProvisioning('Correct-Horse-Battery-42!');
     const previousKey = process.env.MFA_ENCRYPTION_KEY;
-    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(64, 7).toString('base64');
     const encryptedSecret = encryptTotpSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
     if (previousKey === undefined) delete process.env.MFA_ENCRYPTION_KEY;
     else process.env.MFA_ENCRYPTION_KEY = previousKey;
