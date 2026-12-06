@@ -6,7 +6,7 @@ on:
     branches:
       - stabilisation-pwa
 
-# Safe format check only; never provisions an account.
+# Safe derivation check only; never provisions an account.
 permissions:
   contents: read
 
@@ -19,24 +19,39 @@ jobs:
     env:
       MFA_ENCRYPTION_KEY: ${{ secrets.MFA_ENCRYPTION_KEY }}
     steps:
-      - name: Vérifier le format de la clé sans révéler sa valeur
+      - name: Vérifier la clé et sa dérivation HKDF sans révéler sa valeur
         shell: bash
         run: |
           set -euo pipefail
           node <<'NODE'
-          const raw = process.env.MFA_ENCRYPTION_KEY ?? '';
-          const value = raw;
-          const valid =
-            value.length >= 64 &&
-            value.length <= 512 &&
-            !/[\x00-\x1F\x7F]/.test(value);
+          const { hkdfSync } = require('node:crypto');
+          const value = process.env.MFA_ENCRYPTION_KEY ?? '';
+          const hasControlCharacters = /[\\x00-\\x1F\\x7F]/.test(value);
+          const lengthValid = value.length >= 64 && value.length <= 512;
+          const present = value.length > 0;
 
-          console.log('Secret présent : ' + (value ? 'oui' : 'non'));
-          console.log('Longueur après nettoyage : ' + value.length + ' caractères');
-          console.log('Caractères de contrôle absents : ' + (!/[\x00-\x1F\x7F]/.test(value) ? 'oui' : 'non'));
-          console.log('Longueur minimale respectée : ' + (value.length >= 64 ? 'oui' : 'non'));
-          console.log('Longueur maximale respectée : ' + (value.length <= 512 ? 'oui' : 'non'));
-          console.log('Clé dérivable en AES-256 via HKDF : ' + (valid ? 'oui' : 'non'));
+          console.log('Secret présent : ' + (present ? 'oui' : 'non'));
+          console.log('Longueur : ' + value.length + ' caractères');
+          console.log('Caractères de contrôle absents : ' + (!hasControlCharacters ? 'oui' : 'non'));
+          console.log('Longueur autorisée (64–512) : ' + (lengthValid ? 'oui' : 'non'));
 
-          if (!valid) process.exit(1);
+          if (!present || !lengthValid || hasControlCharacters) {
+            console.error('Clé refusée : vérifier le secret GitHub sans afficher sa valeur.');
+            process.exit(1);
+          }
+
+          const derived = Buffer.from(hkdfSync(
+            'sha256',
+            Buffer.from(value, 'utf8'),
+            Buffer.from('MATA-PAY-ADMIN-MFA-KEY-DERIVATION-V1', 'utf8'),
+            Buffer.from('AES-256-GCM TOTP secret encryption', 'utf8'),
+            32,
+          ));
+
+          const derivationValid = derived.length === 32;
+          console.log('Dérivation HKDF-SHA256 en clé AES-256 (32 octets) : ' + (derivationValid ? 'réussie' : 'échec'));
+          derived.fill(0);
+
+          if (!derivationValid) process.exit(1);
+          console.log('Préflight MFA réussi. Aucun compte n’a été créé ou modifié.');
           NODE
