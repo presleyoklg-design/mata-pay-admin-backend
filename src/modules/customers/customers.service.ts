@@ -302,7 +302,7 @@ export class CustomersService {
       await this.prisma.customerEmailVerification.updateMany({
         where: { id: challengeId, consumedAt: null }, data: { consumedAt: new Date() },
       });
-      throw new HttpException('Envoi du code indisponible. Réessayez plus tard.', HttpStatus.SERVICE_UNAVAILABLE);
+      // Keep the public response identical when delivery fails.
     }
     return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
   }
