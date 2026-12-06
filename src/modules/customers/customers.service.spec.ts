@@ -112,6 +112,21 @@ describe('CustomersService profile and session rules', () => {
     expect(outbox.enqueue).not.toHaveBeenCalled();
   });
 
+  it('increments failed-login counters atomically and reports a reached quota', async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { id: 'email-bucket', failures: 6 },
+      { id: 'ip-bucket', failures: 2 },
+    ]);
+
+    await expect(service['recordFailure'](['email-bucket', 'ip-bucket']))
+      .resolves.toBe(true);
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.customerLoginAttemptBucket.deleteMany).toHaveBeenCalledWith({
+      where: { expiresAt: { lt: expect.any(Date) } },
+    });
+  });
+
   it('activates a pending customer only after the correct one-time email code', async () => {
     const email = 'client@example.test';
     const code = '246810';
