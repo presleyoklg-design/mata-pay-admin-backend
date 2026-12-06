@@ -69,6 +69,9 @@ describe('CustomerEmailOutboxService', () => {
         status: 'DELIVERED',
         providerMessageId: 'provider-message-1',
         deliveredAt: expect.any(Date),
+        payloadCiphertext: null,
+        payloadNonce: null,
+        payloadTag: null,
       }),
     }));
   });
@@ -88,6 +91,9 @@ describe('CustomerEmailOutboxService', () => {
       data: expect.objectContaining({
         status: 'CANCELLED',
         lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED',
+        payloadCiphertext: null,
+        payloadNonce: null,
+        payloadTag: null,
       }),
     }));
   });
@@ -131,6 +137,9 @@ describe('CustomerEmailOutboxService', () => {
         nextAttemptAt: null,
         processingStartedAt: null,
         lastErrorCategory: 'PROVIDER_OR_DECRYPTION_FAILURE',
+        payloadCiphertext: null,
+        payloadNonce: null,
+        payloadTag: null,
       }),
     }));
   });

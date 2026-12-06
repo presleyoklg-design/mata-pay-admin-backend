@@ -135,6 +135,9 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
             processing_started_at = NULL,
             next_attempt_at = NULL,
             last_error_category = 'MAX_ATTEMPTS_REACHED',
+            payload_ciphertext = NULL,
+            payload_nonce = NULL,
+            payload_tag = NULL,
             updated_at = CURRENT_TIMESTAMP
         WHERE attempts >= ${MAX_ATTEMPTS}
           AND (
@@ -180,7 +183,14 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
       if (!challenge || challenge.consumedAt || challenge.expiresAt <= new Date()) {
         await this.prisma.customerEmailOutbox.updateMany({
           where: { id: row.id, status: 'PROCESSING' },
-          data: { status: 'CANCELLED', processingStartedAt: null, lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED' },
+          data: {
+            status: 'CANCELLED',
+            processingStartedAt: null,
+            lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED',
+            payloadCiphertext: null,
+            payloadNonce: null,
+            payloadTag: null,
+          },
         });
         return;
       }
@@ -195,6 +205,9 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
           providerMessageId,
           processingStartedAt: null,
           lastErrorCategory: null,
+          payloadCiphertext: null,
+          payloadNonce: null,
+          payloadTag: null,
         },
       });
     } catch (error) {
@@ -210,6 +223,11 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
           lastErrorCategory: error instanceof Error && error.message === 'INVALID_OUTBOX_PAYLOAD'
             ? 'PAYLOAD_INVALID'
             : 'PROVIDER_OR_DECRYPTION_FAILURE',
+          ...(terminal ? {
+            payloadCiphertext: null,
+            payloadNonce: null,
+            payloadTag: null,
+          } : {}),
         },
       });
       if (terminal) this.logger.error('Un message de vérification client a atteint sa limite de tentatives.');

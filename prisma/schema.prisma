@@ -554,9 +554,9 @@ model CustomerEmailVerification {
 model CustomerEmailOutbox {
   id                 String                    @id @default(uuid()) @db.Uuid
   verificationId     String                    @unique @db.Uuid @map("verification_id")
-  payloadCiphertext  Bytes                     @map("payload_ciphertext")
-  payloadNonce       Bytes                     @map("payload_nonce")
-  payloadTag         Bytes                     @map("payload_tag")
+  payloadCiphertext  Bytes?                    @map("payload_ciphertext")
+  payloadNonce       Bytes?                    @map("payload_nonce")
+  payloadTag         Bytes?                    @map("payload_tag")
   status             String                    @default("PENDING")
   attempts           Int                       @default(0)
   nextAttemptAt      DateTime?                 @map("next_attempt_at")
