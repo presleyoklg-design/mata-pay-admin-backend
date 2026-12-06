@@ -217,24 +217,23 @@ export class CustomersService {
       try {
         await this.brevo.sendCustomerVerificationCode(email, code);
       } catch {
+        // Do not reveal whether an account was created or already existed.
+        // The neutral resend endpoint remains available for pending accounts.
         await this.prisma.customerEmailVerification.updateMany({
           where: { id: challengeId, consumedAt: null },
           data: { consumedAt: new Date() },
         });
-        throw new HttpException(
-          'Le compte est créé mais le code n’a pas pu être envoyé. Contactez l’assistance avant de recommencer.',
-          HttpStatus.SERVICE_UNAVAILABLE,
-        );
       }
       return {
-        status: 'PENDING_EMAIL_VERIFICATION' as const,
-        customer,
-        expiresAt: expiresAt.toISOString(),
-        message: 'Un code de vérification a été envoyé à votre adresse e-mail.',
+        status: 'REQUEST_ACCEPTED' as const,
+        message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Impossible de créer ce compte avec cette adresse e-mail.');
+        return {
+          status: 'REQUEST_ACCEPTED' as const,
+          message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+        };
       }
       throw error;
     }
