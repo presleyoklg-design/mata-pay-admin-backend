@@ -216,4 +216,5 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
       });
       if (terminal) this.logger.error('Un message de vérification client a atteint sa limite de tentatives.');
     }
-  }}
+  }
+}
