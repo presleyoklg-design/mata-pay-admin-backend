@@ -5,7 +5,7 @@ import { CustomerGender, Prisma } from '@prisma/client';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
-import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
+import { CustomerEmailOutboxService } from './customer-email-outbox.service';
 import { PrismaService } from '../../database/prisma.service';
 
 const KEY_LENGTH = 64;
@@ -25,7 +25,7 @@ export class CustomersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
-    private readonly brevo: BrevoEmailService,
+    private readonly outbox: CustomerEmailOutboxService,
   ) {}
 
   private verificationHash(accountId: string, email: string, code: string): string {
@@ -205,6 +205,7 @@ export class CustomersService {
             expiresAt,
           },
         });
+        await this.outbox.enqueue(tx, challengeId, email, code);
         await this.audit.recordWithinTransaction(tx, {
           actorAccountId: created.id, actorType: 'SYSTEM', action: 'CUSTOMER_ACCOUNT_REGISTERED_PENDING_VERIFICATION',
           targetAccountId: created.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
@@ -214,16 +215,6 @@ export class CustomersService {
         return created;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-      try {
-        await this.brevo.sendCustomerVerificationCode(email, code);
-      } catch {
-        // Do not reveal whether an account was created or already existed.
-        // The neutral resend endpoint remains available for pending accounts.
-        await this.prisma.customerEmailVerification.updateMany({
-          where: { id: challengeId, consumedAt: null },
-          data: { consumedAt: new Date() },
-        });
-      }
       return {
         status: 'REQUEST_ACCEPTED' as const,
         message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
@@ -285,6 +276,7 @@ export class CustomersService {
           codeHash: this.verificationHash(account.id, email, code), expiresAt,
         },
       });
+      await this.outbox.enqueue(tx, challengeId, email, code);
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_EMAIL_VERIFICATION_RESENT',
         targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
@@ -296,14 +288,6 @@ export class CustomersService {
 
     if (!allowed) return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
 
-    try {
-      await this.brevo.sendCustomerVerificationCode(email, code);
-    } catch {
-      await this.prisma.customerEmailVerification.updateMany({
-        where: { id: challengeId, consumedAt: null }, data: { consumedAt: new Date() },
-      });
-      // Keep the public response identical when delivery fails.
-    }
     return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
   }
 
