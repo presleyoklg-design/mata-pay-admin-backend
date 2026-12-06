@@ -47,11 +47,17 @@ jobs:
           const canonicalBase64 = decoded.toString('base64') === value;
           const valid = decoded.length === 32 && (isHex || canonicalBase64);
 
+          const hasQuotes = value.startsWith('"') || value.endsWith('"') || value.startsWith("'") || value.endsWith("'");
+          const hasPemHeader = value.includes('BEGIN') || value.includes('END');
+          const hasWhitespace = /\\s/.test(raw.trim());
           console.log('Secret présent : oui');
           console.log('Longueur après nettoyage : ' + value.length + ' caractères');
           console.log('Format détecté : ' + format);
           console.log('Longueur décodée : ' + decoded.length + ' octets');
           console.log('Format canonique : ' + (isHex || canonicalBase64 ? 'oui' : 'non'));
+          console.log('Guillemets détectés : ' + (hasQuotes ? 'oui' : 'non'));
+          console.log('En-tête de clé PEM détecté : ' + (hasPemHeader ? 'oui' : 'non'));
+          console.log('Espaces internes détectés : ' + (hasWhitespace ? 'oui' : 'non'));
           console.log('Clé valide pour AES-256 : ' + (valid ? 'oui' : 'non'));
 
           if (!valid) process.exit(1);
