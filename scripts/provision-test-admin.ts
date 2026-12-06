@@ -121,7 +121,7 @@ async function main(): Promise<void> {
         professionalIdentifier,
         passwordHash,
         status: 'ACTIVE',
-        roles: { create: { roleId: createdRole.id } },
+        roles: { create: { role: { connect: { id: createdRole.id } } } },
       },
       select: { id: true, professionalIdentifier: true, status: true, createdAt: true },
     });
