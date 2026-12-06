@@ -10,7 +10,6 @@ import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
 type ClaimedEmail = {
   id: string;
   verification_id: string;
-  recipient_email: string;
   payload_ciphertext: Buffer;
   payload_nonce: Buffer;
   payload_tag: Buffer;
@@ -63,7 +62,7 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
     ]).toString('utf8');
     const value = JSON.parse(plaintext) as Partial<EmailPayload>;
     if (typeof value.email !== 'string' || typeof value.code !== 'string' ||
-      !/^\d{6}$/.test(value.code) || value.email !== row.recipient_email) {
+      !/^\d{6}$/.test(value.code)) {
       throw new Error('INVALID_OUTBOX_PAYLOAD');
     }
     return { email: value.email, code: value.code };
@@ -79,7 +78,6 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
     await tx.customerEmailOutbox.create({
       data: {
         verificationId,
-        recipientEmail,
         payloadCiphertext: Uint8Array.from(encrypted.ciphertext),
         payloadNonce: Uint8Array.from(encrypted.nonce),
         payloadTag: Uint8Array.from(encrypted.tag),
@@ -166,7 +164,7 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
           updated_at = CURRENT_TIMESTAMP
       FROM candidates
       WHERE jobs.id = candidates.id
-      RETURNING jobs.id, jobs.verification_id, jobs.recipient_email,
+      RETURNING jobs.id, jobs.verification_id,
         jobs.payload_ciphertext, jobs.payload_nonce, jobs.payload_tag, jobs.attempts
     `);
 
