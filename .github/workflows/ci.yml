@@ -2,9 +2,9 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle, stabilisation-preproduction, stabilisation-pwa, customer-registration-stabilisation, feature/customer-email-outbox-implementation, fix/outbox-terminal-payload-cleanup, fix/customer-enumeration-and-resend-retries]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction, stabilisation-pwa, customer-registration-stabilisation, feature/customer-email-outbox-implementation, fix/outbox-terminal-payload-cleanup, fix/customer-enumeration-and-resend-retries, fix/resend-after-terminal-email-failure]
   pull_request:
-    branches: [main, stabilisation-pwa, feature/cash-operations-foundation, feature/customer-email-outbox-implementation]
+    branches: [main, stabilisation-pwa, feature/cash-operations-foundation, feature/customer-email-outbox-implementation, fix/customer-enumeration-and-resend-retries]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

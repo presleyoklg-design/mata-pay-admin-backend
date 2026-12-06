@@ -243,6 +243,18 @@ describe('CustomersService profile and session rules', () => {
     await expect(service.resendVerification('client@example.test')).resolves.toEqual({
       status: 'PENDING_IF_ACCOUNT_EXISTS',
     });
+    expect(prisma.customerEmailVerification.findFirst).toHaveBeenCalledWith({
+      where: {
+        customerAccountId: 'customer-1',
+        consumedAt: null,
+        createdAt: { gt: expect.any(Date) },
+        OR: [
+          { outboxJob: { is: null } },
+          { outboxJob: { is: { status: { notIn: ['DEAD', 'CANCELLED'] } } } },
+        ],
+      },
+      select: { id: true },
+    });
     expect(outbox.enqueue).toHaveBeenCalledWith(
       prisma,
       expect.any(String),
