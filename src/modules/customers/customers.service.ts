@@ -1,5 +1,5 @@
 import {
-  ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException,
+  HttpException, HttpStatus, Injectable, UnauthorizedException,
 } from '@nestjs/common';
 import { CustomerGender, Prisma } from '@prisma/client';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
