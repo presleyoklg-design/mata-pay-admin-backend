@@ -1,0 +1,49 @@
+name: Test MATA-PAY Neon connectivity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-neon-connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: mata-pay-sa-bootstrap
+    steps:
+      - name: Checkout admin backend
+        uses: actions/checkout@v4
+        with:
+          ref: stabilisation-pwa
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Test database connection without changing data
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          node <<'NODE'
+          const { PrismaClient } = require('@prisma/client');
+          const db = new PrismaClient();
+          (async () => {
+            try {
+              await db.$queryRaw`SELECT 1`;
+              console.log('DATABASE_CONNECTION_OK');
+            } catch (error) {
+              console.error('DATABASE_CONNECTION_FAILED', error.code || error.name);
+              process.exitCode = 1;
+            } finally {
+              await db.$disconnect();
+            }
+          })();
+          NODE
