@@ -22,7 +22,7 @@ describe('first Super Admin bootstrap safety contract', () => {
     expect(source).toContain("if (!process.env.DATABASE_URL)");
     expect(source).toContain("process.env.MFA_REQUIRED !== 'true'");
     expect(source).toContain('MFA_ENCRYPTION_KEY');
-    expect(source).toContain('encryptionKey.length !== 32');
+    expect(source).toContain('deriveMfaEncryptionKey(configuredMfaSecret)');
     expect(source).toContain("process.env.MATA_PAY_BOOTSTRAP_CONFIRM !== BOOTSTRAP_CONFIRMATION");
     expect(source).toContain("const BOOTSTRAP_CONFIRMATION = 'CREATE_FIRST_SUPER_ADMIN'");
   });
