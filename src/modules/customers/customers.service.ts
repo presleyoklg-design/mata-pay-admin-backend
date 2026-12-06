@@ -174,7 +174,7 @@ export class CustomersService {
     const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
     try {
-      const customer = await this.prisma.$transaction(async tx => {
+      await this.prisma.$transaction(async tx => {
         const created = await tx.customerAccount.create({
           data: {
             email,
