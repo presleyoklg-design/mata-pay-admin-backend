@@ -2,7 +2,7 @@ name: Backend quality checks
 
 on:
   push:
-    branches: [main, refonte-professionnelle, stabilisation-preproduction, stabilisation-pwa, customer-registration-stabilisation, feature/customer-email-outbox-implementation, fix/outbox-terminal-payload-cleanup]
+    branches: [main, refonte-professionnelle, stabilisation-preproduction, stabilisation-pwa, customer-registration-stabilisation, feature/customer-email-outbox-implementation, fix/outbox-terminal-payload-cleanup, fix/customer-enumeration-and-resend-retries]
   pull_request:
     branches: [main, stabilisation-pwa, feature/cash-operations-foundation, feature/customer-email-outbox-implementation]
 
