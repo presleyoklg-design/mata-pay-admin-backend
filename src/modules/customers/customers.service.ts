@@ -123,6 +123,19 @@ export class CustomersService {
     }
   }
 
+  private async withSerializationRetry<T>(operation: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await operation();
+      } catch (error) {
+        const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+        if (!retryable || attempt >= 2) throw error;
+        // Retry only PostgreSQL serialization/deadlock conflicts; never retry arbitrary failures.
+        await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1) + randomInt(0, 25)));
+      }
+    }
+  }
+
   private async recordFailure(ids: string[]): Promise<boolean> {
     const now = Date.now();
     const expiresAt = new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS + WINDOW_MS);
@@ -255,7 +268,7 @@ export class CustomersService {
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
     const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
-    const allowed = await this.prisma.$transaction(async tx => {
+    const allowed = await this.withSerializationRetry(() => this.prisma.$transaction(async tx => {
       // Serialize resend decisions per account so concurrent requests cannot bypass quotas.
       await tx.$queryRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))
@@ -296,7 +309,7 @@ export class CustomersService {
         outcome: 'SUCCESS',
       });
       return true;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 
     if (!allowed) return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
 
