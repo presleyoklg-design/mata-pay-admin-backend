@@ -22,7 +22,6 @@ describe('CustomerEmailOutboxService', () => {
     return {
       id: 'job-1',
       verification_id: 'challenge-1',
-      recipient_email: 'client@example.test',
       payload_ciphertext: ciphertext,
       payload_nonce: nonce,
       payload_tag: cipher.getAuthTag(),
@@ -42,7 +41,6 @@ describe('CustomerEmailOutboxService', () => {
 
     const data = tx.customerEmailOutbox.create.mock.calls[0][0].data;
     expect(data.verificationId).toBe('challenge-1');
-    expect(data.recipientEmail).toBe('client@example.test');
     expect(data.payloadCiphertext).toBeInstanceOf(Uint8Array);
     expect(Buffer.from(data.payloadCiphertext).toString('utf8')).not.toContain('123456');
     expect(data.payloadNonce).toHaveLength(12);
