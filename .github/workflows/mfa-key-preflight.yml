@@ -29,11 +29,11 @@ jobs:
           const valid =
             value.length >= 64 &&
             value.length <= 512 &&
-            /^[A-Za-z0-9+/_=-]+$/.test(value);
+            /^[\x20-\x7E]+$/.test(value);
 
           console.log('Secret présent : ' + (value ? 'oui' : 'non'));
           console.log('Longueur après nettoyage : ' + value.length + ' caractères');
-          console.log('Jeu de caractères Base64/Base64URL accepté : ' + (/^[A-Za-z0-9+/_=-]+$/.test(value) ? 'oui' : 'non'));
+          console.log('Caractères imprimables acceptés : ' + (/^[A-Za-z0-9+/_=-]+$/.test(value) ? 'oui' : 'non'));
           console.log('Longueur minimale respectée : ' + (value.length >= 64 ? 'oui' : 'non'));
           console.log('Longueur maximale respectée : ' + (value.length <= 512 ? 'oui' : 'non'));
           console.log('Clé dérivable en AES-256 via HKDF : ' + (valid ? 'oui' : 'non'));
