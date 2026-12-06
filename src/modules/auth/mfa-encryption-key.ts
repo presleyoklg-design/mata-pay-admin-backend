@@ -6,14 +6,14 @@ import { hkdfSync } from 'node:crypto';
  * values are not mis-decoded by permissive Buffer parsing.
  */
 export function deriveMfaEncryptionKey(secretValue: string): Buffer {
-  const secret = secretValue.trim();
+  const secret = secretValue;
   if (
     secret.length < 64 ||
     secret.length > 512 ||
     !secret || /[\x00-\x1F\x7F]/.test(secret)
   ) {
     throw new Error(
-      'MFA_ENCRYPTION_KEY doit être une secret aléatoire de 64 à 512 caractères, sans caractères de contrôle.',
+      'MFA_ENCRYPTION_KEY doit être une clé aléatoire de 64 à 512 caractères, sans caractères de contrôle.',
     );
   }
 
