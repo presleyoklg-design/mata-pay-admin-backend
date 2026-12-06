@@ -256,7 +256,7 @@ describe('CustomersService profile and session rules', () => {
       },
     });
     expect(prisma.customerEmailVerification.create).not.toHaveBeenCalled();
-    expect(brevo.sendCustomerVerificationCode).not.toHaveBeenCalled();
+    expect(outbox.enqueue).not.toHaveBeenCalled();
   });
 
   it('rejects an impossible calendar date before accessing persistence', async () => {
