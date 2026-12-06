@@ -131,13 +131,30 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
   /** Public for deterministic unit tests; never called by an HTTP route. */
   async runOnce(): Promise<void> {
     const rows = await this.prisma.$queryRaw<ClaimedEmail[]>(Prisma.sql`
-      WITH candidates AS (
+      WITH exhausted AS (
+        UPDATE customer_email_outbox
+        SET status = 'DEAD',
+            processing_started_at = NULL,
+            next_attempt_at = NULL,
+            last_error_category = 'MAX_ATTEMPTS_REACHED',
+            updated_at = CURRENT_TIMESTAMP
+        WHERE attempts >= ${MAX_ATTEMPTS}
+          AND (
+            (status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP)
+            OR
+            (status = 'PROCESSING' AND processing_started_at < CURRENT_TIMESTAMP - INTERVAL '2 minutes')
+          )
+        RETURNING id
+      ),
+      candidates AS (
         SELECT id
         FROM customer_email_outbox
-        WHERE
-          (status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP)
-          OR
-          (status = 'PROCESSING' AND processing_started_at < CURRENT_TIMESTAMP - INTERVAL '2 minutes')
+        WHERE attempts < ${MAX_ATTEMPTS}
+          AND (
+            (status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP)
+            OR
+            (status = 'PROCESSING' AND processing_started_at < CURRENT_TIMESTAMP - INTERVAL '2 minutes')
+          )
         ORDER BY created_at
         FOR UPDATE SKIP LOCKED
         LIMIT ${BATCH_SIZE}
