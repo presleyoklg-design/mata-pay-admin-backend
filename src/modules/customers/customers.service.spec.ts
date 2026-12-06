@@ -28,7 +28,7 @@ describe('CustomersService profile and session rules', () => {
   };
   const audit = { recordWithinTransaction: jest.fn() };
   const config = { get: jest.fn().mockReturnValue('test-pepper-with-at-least-32-bytes-long') };
-  const brevo = { sendCustomerVerificationCode: jest.fn() };
+  const outbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
   let service: CustomersService;
 
   beforeEach(() => {
@@ -37,7 +37,7 @@ describe('CustomersService profile and session rules', () => {
       prisma as never,
       audit as never,
       config as never,
-      brevo as never,
+      outbox as never,
     );
     prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
       callback(prisma),
@@ -57,7 +57,7 @@ describe('CustomersService profile and session rules', () => {
   };
 
 
-  it('creates a pending account and requests a mocked verification email', async () => {
+  it('creates a pending account and queues an encrypted verification email', async () => {
     prisma.$queryRaw.mockResolvedValue([]);
     prisma.customerAccount.create.mockResolvedValue({
       id: 'customer-test-1',
@@ -74,7 +74,6 @@ describe('CustomersService profile and session rules', () => {
       district: null,
       neighborhood: null,
     });
-    brevo.sendCustomerVerificationCode.mockResolvedValue('<mock-message-id>');
 
     const result = await service.register(validRegistration, '203.0.113.10');
 
@@ -90,7 +89,9 @@ describe('CustomersService profile and session rules', () => {
         expiresAt: expect.any(Date),
       }),
     });
-    expect(brevo.sendCustomerVerificationCode).toHaveBeenCalledWith(
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      prisma,
+      expect.any(String),
       'client@example.test',
       expect.stringMatching(/^\d{6}$/),
     );
@@ -108,7 +109,7 @@ describe('CustomersService profile and session rules', () => {
       status: 'REQUEST_ACCEPTED',
       message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
     });
-    expect(brevo.sendCustomerVerificationCode).not.toHaveBeenCalled();
+    expect(outbox.enqueue).not.toHaveBeenCalled();
   });
 
   it('activates a pending customer only after the correct one-time email code', async () => {
@@ -215,7 +216,7 @@ describe('CustomersService profile and session rules', () => {
   });
 
 
-  it('keeps resend response neutral when the email provider fails', async () => {
+  it('queues resend delivery and keeps the public response neutral without calling the provider', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
       status: 'PENDING',
@@ -223,16 +224,16 @@ describe('CustomersService profile and session rules', () => {
     prisma.customerEmailVerification.count.mockResolvedValue(0);
     prisma.customerEmailVerification.findFirst.mockResolvedValue(null);
     prisma.customerEmailVerification.create.mockResolvedValue({ id: 'challenge-test-resend' });
-    prisma.customerEmailVerification.updateMany.mockResolvedValue({ count: 1 });
-    brevo.sendCustomerVerificationCode.mockRejectedValue(new Error('provider unavailable'));
 
     await expect(service.resendVerification('client@example.test')).resolves.toEqual({
       status: 'PENDING_IF_ACCOUNT_EXISTS',
     });
-    expect(prisma.customerEmailVerification.updateMany).toHaveBeenCalledWith({
-      where: { id: expect.any(String), consumedAt: null },
-      data: { consumedAt: expect.any(Date) },
-    });
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      prisma,
+      expect.any(String),
+      'client@example.test',
+      expect.stringMatching(/^\d{6}$/),
+    );
   });
 
   it('serializes resend quota checks and refuses a sixth daily verification email', async () => {
