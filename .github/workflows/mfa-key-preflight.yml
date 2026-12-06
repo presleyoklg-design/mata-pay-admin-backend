@@ -26,7 +26,7 @@ jobs:
           node <<'NODE'
           const { hkdfSync } = require('node:crypto');
           const value = process.env.MFA_ENCRYPTION_KEY ?? '';
-          const hasControlCharacters = /[\\x00-\\x1F\\x7F]/.test(value);
+          const hasControlCharacters = /[\x00-\x1F\x7F]/.test(value);
           const lengthValid = value.length >= 64 && value.length <= 512;
           const present = value.length > 0;
 
