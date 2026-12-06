@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, randomInt } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
 
@@ -22,7 +22,6 @@ type EmailPayload = { email: string; code: string };
 const POLL_INTERVAL_MS = 5_000;
 const BATCH_SIZE = 5;
 const MAX_ATTEMPTS = 5;
-const LEASE_MS = 2 * 60 * 1000;
 
 @Injectable()
 export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy {
@@ -185,7 +184,8 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
       });
     } catch (error) {
       const terminal = row.attempts >= MAX_ATTEMPTS;
-      const delayMs = Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, row.attempts - 1)));
+      const baseDelayMs = Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, row.attempts - 1)));
+      const delayMs = Math.round(baseDelayMs * (randomInt(800, 1201) / 1000));
       await this.prisma.customerEmailOutbox.updateMany({
         where: { id: row.id, status: 'PROCESSING' },
         data: {
