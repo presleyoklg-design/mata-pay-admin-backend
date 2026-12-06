@@ -1,5 +1,5 @@
 import { HttpException, UnauthorizedException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { CustomersService } from './customers.service';
 
 describe('CustomersService profile and session rules', () => {
@@ -97,10 +97,6 @@ describe('CustomersService profile and session rules', () => {
     const email = 'client@example.test';
     const code = '246810';
     const pepper = 'test-pepper-with-at-least-32-bytes-long';
-    const codeHash = createHash('sha256')
-      .update('unused')
-      .digest('hex');
-    const { createHmac } = require('node:crypto');
     const expectedHash = createHmac('sha256', pepper)
       .update(`customer-test-1:${email}:${code}`)
       .digest('hex');
