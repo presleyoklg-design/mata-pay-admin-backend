@@ -1,0 +1,71 @@
+name: Provision temporary MATA-PAY ADMIN test account
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Saisir CREER-COMPTE-TEST pour créer le compte temporaire de test"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mata-pay-admin-test-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  provision-test-admin:
+    if: github.ref == 'refs/heads/feature/admin-test-account-bootstrap'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: mata-pay-admin-test
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      MATA_PAY_TEST_DATABASE_NAME: mata_pay_admin_test
+      MFA_ENCRYPTION_KEY: ${{ secrets.MFA_ENCRYPTION_KEY }}
+      MFA_REQUIRED: "true"
+      MATA_PAY_TEST_IDENTIFIER: ${{ secrets.MATA_PAY_TEST_IDENTIFIER }}
+      MATA_PAY_TEST_INITIAL_PASSWORD: ${{ secrets.MATA_PAY_TEST_INITIAL_PASSWORD }}
+      MATA_PAY_TEST_BOOTSTRAP_CONFIRM: CREATE_TEST_ADMIN_ONLY
+      MATA_PAY_TEST_BOOTSTRAP_APPROVAL: ${{ inputs.confirmation }}
+    steps:
+      - name: Vérifier les paramètres sans afficher les secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL"
+          test -n "$MFA_ENCRYPTION_KEY"
+          test -n "$MATA_PAY_TEST_IDENTIFIER"
+          test -n "$MATA_PAY_TEST_INITIAL_PASSWORD"
+          test "$MATA_PAY_TEST_BOOTSTRAP_APPROVAL" = "CREER-COMPTE-TEST"
+          node -e "const u=new URL(process.env.DATABASE_URL); if(u.protocol!=='postgresql:' || decodeURIComponent(u.pathname.slice(1))!=='mata_pay_admin_test') process.exit(1)"
+          echo "Paramètres vérifiés; aucune valeur secrète n'est affichée."
+
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Appliquer les migrations sur la base de test isolée
+        run: npx prisma migrate deploy
+
+      - name: Synchroniser le catalogue sans attribuer de droits métier
+        run: npx prisma db seed
+
+      - name: Vérifier le script de provisionnement TEST
+        run: npm run check:test-provision
+
+      - name: Créer le compte TEST temporaire
+        run: npm run provision:test-admin
