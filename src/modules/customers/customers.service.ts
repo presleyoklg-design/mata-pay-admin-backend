@@ -123,17 +123,29 @@ export class CustomersService {
     }
   }
 
-  private async recordFailure(ids: string[]): Promise<void> {
+  private async recordFailure(ids: string[]): Promise<boolean> {
     const now = Date.now();
     const expiresAt = new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS + WINDOW_MS);
-    await Promise.all(ids.map(id => this.prisma.customerLoginAttemptBucket.upsert({
-      where: { id },
-      create: { id, failures: 1, expiresAt },
-      update: { failures: { increment: 1 }, expiresAt },
-    })));
+    // Increment both failure buckets in one PostgreSQL statement. Atomic upserts
+    // prevent concurrent failed logins from overwriting or losing increments.
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; failures: number }>>(Prisma.sql`
+      INSERT INTO "customer_login_attempt_buckets"
+        ("id", "failures", "expires_at", "updated_at")
+      VALUES
+        (${ids[0]}, 1, ${expiresAt}, CURRENT_TIMESTAMP),
+        (${ids[1]}, 1, ${expiresAt}, CURRENT_TIMESTAMP)
+      ON CONFLICT ("id") DO UPDATE SET
+        "failures" = "customer_login_attempt_buckets"."failures" + 1,
+        "expires_at" = EXCLUDED."expires_at",
+        "updated_at" = CURRENT_TIMESTAMP
+      RETURNING "id", "failures"
+    `);
     await this.prisma.customerLoginAttemptBucket.deleteMany({
       where: { expiresAt: { lt: new Date(now - WINDOW_MS) } },
     });
+    return rows.some(row =>
+      (row.id === ids[0] && row.failures > MAX_EMAIL_FAILURES) ||
+      (row.id === ids[1] && row.failures > MAX_IP_FAILURES));
   }
 
   async register(input: {
@@ -365,7 +377,10 @@ export class CustomersService {
     const valid = account ? await this.verifyPassword(password, account.passwordHash) : false;
     if (!account || !valid || account.status !== 'ACTIVE') {
       if (!account) await this.derive(password, Buffer.alloc(16, 9));
-      await this.recordFailure(bucketIds);
+      const rateLimited = await this.recordFailure(bucketIds);
+      if (rateLimited) {
+        throw new HttpException('Trop de tentatives. Réessayez après la période de sécurité.', HttpStatus.TOO_MANY_REQUESTS);
+      }
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
