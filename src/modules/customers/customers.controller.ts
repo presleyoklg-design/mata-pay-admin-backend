@@ -15,7 +15,7 @@ export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
   @Post('register')
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.ACCEPTED)
   register(@Body() body: CustomerRegisterDto, @Req() request: CustomerAuthenticatedRequest) {
     return this.customers.register(body, request.ip ?? 'unknown');
   }

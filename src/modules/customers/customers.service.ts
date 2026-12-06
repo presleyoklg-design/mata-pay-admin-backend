@@ -1,11 +1,11 @@
 import {
-  ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException,
+  HttpException, HttpStatus, Injectable, UnauthorizedException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CustomerGender, Prisma } from '@prisma/client';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
-import { BrevoEmailService } from '../admin-accounts/brevo-email.service';
+import { CustomerEmailOutboxService } from './customer-email-outbox.service';
 import { PrismaService } from '../../database/prisma.service';
 
 const KEY_LENGTH = 64;
@@ -25,7 +25,7 @@ export class CustomersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
-    private readonly brevo: BrevoEmailService,
+    private readonly outbox: CustomerEmailOutboxService,
   ) {}
 
   private verificationHash(accountId: string, email: string, code: string): string {
@@ -90,50 +90,123 @@ export class CustomersService {
     ];
   }
 
-  private async checkRegistrationRateLimit(email: string, ip: string): Promise<string[]> {
+  private async consumeRegistrationQuota(email: string, ip: string): Promise<void> {
     const now = Date.now();
     const windowStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
+    const expiresAt = new Date(windowStart + WINDOW_MS);
     const ids = this.registrationBucketIds(email, ip, windowStart);
-    const rows = await this.prisma.customerLoginAttemptBucket.findMany({
-      where: { id: { in: ids }, expiresAt: { gt: new Date(now) } },
-      select: { id: true, failures: true },
+
+    // One PostgreSQL upsert statement increments both counters atomically.
+    // Concurrent requests therefore cannot all pass a separate read-then-write check.
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; failures: number }>>(Prisma.sql`
+      INSERT INTO "customer_login_attempt_buckets"
+        ("id", "failures", "expires_at", "updated_at")
+      VALUES
+        (${ids[0]}, 1, ${expiresAt}, CURRENT_TIMESTAMP),
+        (${ids[1]}, 1, ${expiresAt}, CURRENT_TIMESTAMP)
+      ON CONFLICT ("id") DO UPDATE SET
+        "failures" = "customer_login_attempt_buckets"."failures" + 1,
+        "expires_at" = EXCLUDED."expires_at",
+        "updated_at" = CURRENT_TIMESTAMP
+      RETURNING "id", "failures"
+    `);
+
+    // Reclaim expired login and registration buckets so this shared table stays bounded.
+    await this.prisma.customerLoginAttemptBucket.deleteMany({
+      where: { expiresAt: { lt: new Date(now) } },
     });
+
     if (rows.some(row =>
-      (row.id === ids[0] && row.failures >= 3) ||
-      (row.id === ids[1] && row.failures >= 15))) {
+      (row.id === ids[0] && row.failures > 3) ||
+      (row.id === ids[1] && row.failures > 15))) {
       throw new HttpException('Trop de demandes de création. Réessayez après la période de sécurité.', HttpStatus.TOO_MANY_REQUESTS);
     }
-    return ids;
   }
 
-  private async recordFailure(ids: string[]): Promise<void> {
+  private async recordFailure(ids: string[]): Promise<boolean> {
     const now = Date.now();
     const expiresAt = new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS + WINDOW_MS);
-    await Promise.all(ids.map(id => this.prisma.customerLoginAttemptBucket.upsert({
-      where: { id },
-      create: { id, failures: 1, expiresAt },
-      update: { failures: { increment: 1 }, expiresAt },
-    })));
+    // Increment both failure buckets in one PostgreSQL statement. Atomic upserts
+    // prevent concurrent failed logins from overwriting or losing increments.
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; failures: number }>>(Prisma.sql`
+      INSERT INTO "customer_login_attempt_buckets"
+        ("id", "failures", "expires_at", "updated_at")
+      VALUES
+        (${ids[0]}, 1, ${expiresAt}, CURRENT_TIMESTAMP),
+        (${ids[1]}, 1, ${expiresAt}, CURRENT_TIMESTAMP)
+      ON CONFLICT ("id") DO UPDATE SET
+        "failures" = "customer_login_attempt_buckets"."failures" + 1,
+        "expires_at" = EXCLUDED."expires_at",
+        "updated_at" = CURRENT_TIMESTAMP
+      RETURNING "id", "failures"
+    `);
     await this.prisma.customerLoginAttemptBucket.deleteMany({
       where: { expiresAt: { lt: new Date(now - WINDOW_MS) } },
     });
+    return rows.some(row =>
+      (row.id === ids[0] && row.failures > MAX_EMAIL_FAILURES) ||
+      (row.id === ids[1] && row.failures > MAX_IP_FAILURES));
   }
 
-  async register(input: { email: string; fullName: string; password: string; phone?: string }, clientIp = 'unknown') {
+  async register(input: {
+    email: string;
+    fullName: string;
+    password: string;
+    phone?: string;
+    birthDate: string;
+    birthPlace: string;
+    gender: CustomerGender;
+    country: string;
+    city: string;
+    district?: string;
+    neighborhood?: string;
+  }, clientIp = 'unknown') {
+    const birthDateInput = input.birthDate;
+    const birthDate = new Date(`${birthDateInput}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDateInput) ||
+      !Number.isFinite(birthDate.getTime()) ||
+      birthDate.toISOString().slice(0, 10) !== birthDateInput ||
+      birthDate.getTime() > Date.now()) {
+      throw new HttpException('Date de naissance invalide.', HttpStatus.BAD_REQUEST);
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    if (today.getUTCMonth() < birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() < birthDate.getUTCDate())) age--;
+    if (age < 18 || age > 120) {
+      throw new HttpException('La création d’un compte est réservée aux personnes majeures.', HttpStatus.BAD_REQUEST);
+    }
+
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim().replace(/\s+/g, ' ');
-    const registrationBuckets = await this.checkRegistrationRateLimit(email, clientIp);
-    await this.recordFailure(registrationBuckets);
+    await this.consumeRegistrationQuota(email, clientIp);
     const passwordHash = await this.hashPassword(input.password);
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
     const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
     try {
-      const customer = await this.prisma.$transaction(async tx => {
+      await this.prisma.$transaction(async tx => {
         const created = await tx.customerAccount.create({
-          data: { email, fullName, phone: input.phone?.trim() || null, passwordHash, status: 'PENDING' },
-          select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true },
+          data: {
+            email,
+            fullName,
+            phone: input.phone?.trim() || null,
+            passwordHash,
+            status: 'PENDING',
+            birthDate,
+            birthPlace: input.birthPlace.trim(),
+            gender: input.gender,
+            country: input.country.trim(),
+            city: input.city.trim(),
+            district: input.district?.trim() || null,
+            neighborhood: input.neighborhood?.trim() || null,
+          },
+          select: {
+            id: true, email: true, fullName: true, phone: true, status: true, createdAt: true,
+            birthDate: true, birthPlace: true, gender: true, country: true, city: true,
+            district: true, neighborhood: true,
+          },
         });
         await tx.customerEmailVerification.create({
           data: {
@@ -144,6 +217,7 @@ export class CustomersService {
             expiresAt,
           },
         });
+        await this.outbox.enqueue(tx, challengeId, email, code);
         await this.audit.recordWithinTransaction(tx, {
           actorAccountId: created.id, actorType: 'SYSTEM', action: 'CUSTOMER_ACCOUNT_REGISTERED_PENDING_VERIFICATION',
           targetAccountId: created.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
@@ -153,27 +227,16 @@ export class CustomersService {
         return created;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-      try {
-        await this.brevo.sendCustomerVerificationCode(email, code);
-      } catch {
-        await this.prisma.customerEmailVerification.updateMany({
-          where: { id: challengeId, consumedAt: null },
-          data: { consumedAt: new Date() },
-        });
-        throw new HttpException(
-          'Le compte est créé mais le code n’a pas pu être envoyé. Contactez l’assistance avant de recommencer.',
-          HttpStatus.SERVICE_UNAVAILABLE,
-        );
-      }
       return {
-        status: 'PENDING_EMAIL_VERIFICATION' as const,
-        customer,
-        expiresAt: expiresAt.toISOString(),
-        message: 'Un code de vérification a été envoyé à votre adresse e-mail.',
+        status: 'REQUEST_ACCEPTED' as const,
+        message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Impossible de créer ce compte avec cette adresse e-mail.');
+        return {
+          status: 'REQUEST_ACCEPTED' as const,
+          message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+        };
       }
       throw error;
     }
@@ -189,26 +252,32 @@ export class CustomersService {
       return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
     }
     const now = new Date();
-    const dailyCount = await this.prisma.customerEmailVerification.count({
-      where: { customerAccountId: account.id, createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
-    });
-    // Failed delivery attempts are marked consumed; they must not block an immediate retry.
-    const recent = await this.prisma.customerEmailVerification.findFirst({
-      where: {
-        customerAccountId: account.id,
-        consumedAt: null,
-        createdAt: { gt: new Date(now.getTime() - 60 * 1000) },
-      },
-      select: { id: true },
-    });
-    if (dailyCount >= 5 || recent) {
-      return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
-    }
-
     const code = randomInt(100000, 1_000_000).toString();
     const challengeId = randomUUID();
     const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
-    await this.prisma.$transaction(async tx => {
+    const allowed = await this.prisma.$transaction(async tx => {
+      // Serialize resend decisions per account so concurrent requests cannot bypass quotas.
+      await tx.$queryRaw(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))
+      `);
+
+      const dailyCount = await tx.customerEmailVerification.count({
+        where: {
+          customerAccountId: account.id,
+          createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+        },
+      });
+      // Failed delivery attempts are marked consumed; they do not block an immediate retry.
+      const recent = await tx.customerEmailVerification.findFirst({
+        where: {
+          customerAccountId: account.id,
+          consumedAt: null,
+          createdAt: { gt: new Date(now.getTime() - 60 * 1000) },
+        },
+        select: { id: true },
+      });
+      if (dailyCount >= 5 || recent) return false;
+
       await tx.customerEmailVerification.updateMany({
         where: { customerAccountId: account.id, consumedAt: null },
         data: { consumedAt: now },
@@ -219,22 +288,18 @@ export class CustomersService {
           codeHash: this.verificationHash(account.id, email, code), expiresAt,
         },
       });
+      await this.outbox.enqueue(tx, challengeId, email, code);
       await this.audit.recordWithinTransaction(tx, {
         actorAccountId: account.id, actorType: 'SYSTEM', action: 'CUSTOMER_EMAIL_VERIFICATION_RESENT',
         targetAccountId: account.id, scope: 'CUSTOMER_IDENTITY', requestId: challengeId,
         reason: 'Nouvelle émission contrôlée d’un code de vérification client.',
         outcome: 'SUCCESS',
       });
+      return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    try {
-      await this.brevo.sendCustomerVerificationCode(email, code);
-    } catch {
-      await this.prisma.customerEmailVerification.updateMany({
-        where: { id: challengeId, consumedAt: null }, data: { consumedAt: new Date() },
-      });
-      throw new HttpException('Envoi du code indisponible. Réessayez plus tard.', HttpStatus.SERVICE_UNAVAILABLE);
-    }
+    if (!allowed) return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
+
     return { status: 'PENDING_IF_ACCOUNT_EXISTS' as const };
   }
 
@@ -312,7 +377,10 @@ export class CustomersService {
     const valid = account ? await this.verifyPassword(password, account.passwordHash) : false;
     if (!account || !valid || account.status !== 'ACTIVE') {
       if (!account) await this.derive(password, Buffer.alloc(16, 9));
-      await this.recordFailure(bucketIds);
+      const rateLimited = await this.recordFailure(bucketIds);
+      if (rateLimited) {
+        throw new HttpException('Trop de tentatives. Réessayez après la période de sécurité.', HttpStatus.TOO_MANY_REQUESTS);
+      }
       throw new UnauthorizedException('Identifiants incorrects ou compte indisponible.');
     }
 
@@ -341,7 +409,7 @@ export class CustomersService {
   async getProfile(customerId: string) {
     const customer = await this.prisma.customerAccount.findUnique({
       where: { id: customerId },
-      select: { id: true, email: true, fullName: true, phone: true, status: true, createdAt: true, updatedAt: true },
+      select: { id: true, email: true, fullName: true, phone: true, birthDate: true, birthPlace: true, gender: true, country: true, city: true, district: true, neighborhood: true, status: true, createdAt: true, updatedAt: true },
     });
     if (!customer || customer.status !== 'ACTIVE') throw new UnauthorizedException('Compte client indisponible.');
     return customer;
