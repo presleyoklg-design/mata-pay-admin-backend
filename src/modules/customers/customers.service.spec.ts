@@ -214,6 +214,27 @@ describe('CustomersService profile and session rules', () => {
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
+
+  it('keeps resend response neutral when the email provider fails', async () => {
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-1',
+      status: 'PENDING',
+    });
+    prisma.customerEmailVerification.count.mockResolvedValue(0);
+    prisma.customerEmailVerification.findFirst.mockResolvedValue(null);
+    prisma.customerEmailVerification.create.mockResolvedValue({ id: 'challenge-test-resend' });
+    prisma.customerEmailVerification.updateMany.mockResolvedValue({ count: 1 });
+    brevo.sendCustomerVerificationCode.mockRejectedValue(new Error('provider unavailable'));
+
+    await expect(service.resendVerification('client@example.test')).resolves.toEqual({
+      status: 'PENDING_IF_ACCOUNT_EXISTS',
+    });
+    expect(prisma.customerEmailVerification.updateMany).toHaveBeenCalledWith({
+      where: { id: expect.any(String), consumedAt: null },
+      data: { consumedAt: expect.any(Date) },
+    });
+  });
+
   it('serializes resend quota checks and refuses a sixth daily verification email', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
