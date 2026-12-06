@@ -3,6 +3,7 @@ import { randomBytes, randomUUID, scrypt } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { createAuditEvent } from '../src/modules/audit/audit-event';
+import { deriveMfaEncryptionKey } from '../src/modules/auth/mfa-encryption-key';
 
 const prisma = new PrismaClient();
 const KEY_LENGTH = 64;
@@ -93,14 +94,8 @@ async function main(): Promise<void> {
   if (process.env.MFA_REQUIRED !== 'true') {
     throw new Error('MFA_REQUIRED=true est obligatoire pour créer le premier Super Admin.');
   }
-  const encodedEncryptionKey = (process.env.MFA_ENCRYPTION_KEY ?? '').trim();
-  const encryptionKey = /^[a-fA-F0-9]{64}$/.test(encodedEncryptionKey)
-    ? Buffer.from(encodedEncryptionKey, 'hex')
-    : Buffer.from(encodedEncryptionKey, 'base64');
-  const isCanonicalBase64 = encryptionKey.toString('base64') === encodedEncryptionKey;
-  if (encryptionKey.length !== 32 || (!/^[a-fA-F0-9]{64}$/.test(encodedEncryptionKey) && !isCanonicalBase64)) {
-    throw new Error('MFA_ENCRYPTION_KEY doit contenir 64 caractères hexadécimaux ou une clé Base64 canonique de 32 octets.');
-  }
+  const configuredMfaSecret = process.env.MFA_ENCRYPTION_KEY ?? '';
+  deriveMfaEncryptionKey(configuredMfaSecret);
   if (process.env.MATA_PAY_BOOTSTRAP_CONFIRM !== BOOTSTRAP_CONFIRMATION) {
     throw new Error('Confirmation hors bande absente. Définir MATA_PAY_BOOTSTRAP_CONFIRM uniquement pour cette opération.');
   }
