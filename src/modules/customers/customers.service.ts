@@ -280,12 +280,17 @@ export class CustomersService {
           createdAt: { gt: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
         },
       });
-      // Failed delivery attempts are marked consumed; they do not block an immediate retry.
+      // Keep the cooldown while a message is queued, processing, or recently delivered.
+      // Terminal delivery failures/cancellations do not block an immediate replacement.
       const recent = await tx.customerEmailVerification.findFirst({
         where: {
           customerAccountId: account.id,
           consumedAt: null,
           createdAt: { gt: new Date(now.getTime() - 60 * 1000) },
+          OR: [
+            { outboxJob: { is: null } },
+            { outboxJob: { is: { status: { notIn: ['DEAD', 'CANCELLED'] } } } },
+          ],
         },
         select: { id: true },
       });
