@@ -6,6 +6,7 @@ on:
     branches:
       - stabilisation-pwa
 
+# Safe format check only; never provisions an account.
 permissions:
   contents: read
 
