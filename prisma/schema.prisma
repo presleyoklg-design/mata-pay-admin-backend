@@ -554,7 +554,6 @@ model CustomerEmailVerification {
 model CustomerEmailOutbox {
   id                 String                    @id @default(uuid()) @db.Uuid
   verificationId     String                    @unique @db.Uuid @map("verification_id")
-  recipientEmail     String                    @map("recipient_email")
   payloadCiphertext  Bytes                     @map("payload_ciphertext")
   payloadNonce       Bytes                     @map("payload_nonce")
   payloadTag         Bytes                     @map("payload_tag")
