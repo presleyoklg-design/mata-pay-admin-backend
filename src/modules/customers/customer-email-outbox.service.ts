@@ -80,9 +80,9 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
       data: {
         verificationId,
         recipientEmail,
-        payloadCiphertext: encrypted.ciphertext,
-        payloadNonce: encrypted.nonce,
-        payloadTag: encrypted.tag,
+        payloadCiphertext: Uint8Array.from(encrypted.ciphertext),
+        payloadNonce: Uint8Array.from(encrypted.nonce),
+        payloadTag: Uint8Array.from(encrypted.tag),
         status: 'PENDING',
         nextAttemptAt: new Date(),
       },
