@@ -2,12 +2,16 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
+import { deriveMfaEncryptionKey } from './modules/auth/mfa-encryption-key';
 
 async function bootstrap(): Promise<void> {
   if (process.env.MFA_REQUIRED === 'true') {
-    const encryptionKey = Buffer.from(process.env.MFA_ENCRYPTION_KEY ?? '', 'base64');
-    if (encryptionKey.length !== 32) {
-      throw new Error('MFA_REQUIRED=true exige MFA_ENCRYPTION_KEY contenant une clé base64 de 32 octets.');
+    try {
+      // Keep startup validation identical to TOTP encryption/decryption and bootstrap.
+      // The protected source secret is derived with the shared HKDF-SHA256 helper.
+      deriveMfaEncryptionKey(process.env.MFA_ENCRYPTION_KEY ?? '');
+    } catch {
+      throw new Error('MFA_REQUIRED=true exige une MFA_ENCRYPTION_KEY valide (64 à 512 caractères aléatoires).');
     }
   }
 
