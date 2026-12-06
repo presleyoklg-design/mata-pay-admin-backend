@@ -251,6 +251,29 @@ describe('CustomersService profile and session rules', () => {
     );
   });
 
+  it('retries a resend transaction after a PostgreSQL serialization conflict', async () => {
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-1',
+      status: 'PENDING',
+    });
+    prisma.customerEmailVerification.count.mockResolvedValue(0);
+    prisma.customerEmailVerification.findFirst.mockResolvedValue(null);
+    prisma.customerEmailVerification.create.mockResolvedValue({ id: 'challenge-after-retry' });
+    prisma.$transaction
+      .mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
+        'Transaction failed due to a write conflict or a deadlock. Please retry your transaction',
+        { code: 'P2034', clientVersion: 'test' },
+      ))
+      .mockImplementationOnce((callback: (tx: typeof prisma) => unknown) => callback(prisma));
+
+    await expect(service.resendVerification('client@example.test')).resolves.toEqual({
+      status: 'PENDING_IF_ACCOUNT_EXISTS',
+    });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(outbox.enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it('serializes resend quota checks and refuses a sixth daily verification email', async () => {
     prisma.customerAccount.findUnique.mockResolvedValue({
       id: 'customer-1',
