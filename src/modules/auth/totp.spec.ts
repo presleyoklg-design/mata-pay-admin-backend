@@ -56,7 +56,7 @@ describe('TOTP security primitives', () => {
 
   it('rejects short or malformed MFA key material', () => {
     expect(() => deriveMfaEncryptionKey('too-short')).toThrow();
-    expect(() => deriveMfaEncryptionKey('x'.repeat(70) + ' ')).toThrow();
+    expect(() => deriveMfaEncryptionKey('x'.repeat(70) + '\n')).toThrow();
   });
 
   it('refuses encryption without a configured MFA key', () => {
