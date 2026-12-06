@@ -89,7 +89,7 @@ describe('CustomersService profile and session rules', () => {
     });
     expect(brevo.sendCustomerVerificationCode).toHaveBeenCalledWith(
       'client@example.test',
-      expect.stringMatching(/^\\d{6}$/),
+      expect.stringMatching(/^\d{6}$/),
     );
   });
 
