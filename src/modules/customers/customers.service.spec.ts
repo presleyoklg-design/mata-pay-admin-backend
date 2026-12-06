@@ -6,6 +6,7 @@ describe('CustomersService profile and session rules', () => {
   const prisma = {
     customerAccount: {
       findUnique: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
     },
     customerSession: {
@@ -15,6 +16,7 @@ describe('CustomersService profile and session rules', () => {
       count: jest.fn(),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
+      update: jest.fn(),
       create: jest.fn(),
     },
     customerLoginAttemptBucket: {
@@ -24,7 +26,7 @@ describe('CustomersService profile and session rules', () => {
     $queryRaw: jest.fn(),
   };
   const audit = { recordWithinTransaction: jest.fn() };
-  const config = { get: jest.fn() };
+  const config = { get: jest.fn().mockReturnValue('test-pepper-with-at-least-32-bytes-long') };
   const brevo = { sendCustomerVerificationCode: jest.fn() };
   let service: CustomersService;
 
@@ -52,6 +54,113 @@ describe('CustomersService profile and session rules', () => {
     country: 'Congo',
     city: 'Brazzaville',
   };
+
+
+  it('creates a pending account and requests a mocked verification email', async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+    prisma.customerAccount.create.mockResolvedValue({
+      id: 'customer-test-1',
+      email: 'client@example.test',
+      fullName: 'Client Test',
+      phone: null,
+      status: 'PENDING',
+      createdAt: new Date(),
+      birthDate: new Date('2000-01-15T00:00:00.000Z'),
+      birthPlace: 'Brazzaville',
+      gender: 'MAN',
+      country: 'Congo',
+      city: 'Brazzaville',
+      district: null,
+      neighborhood: null,
+    });
+    brevo.sendCustomerVerificationCode.mockResolvedValue('<mock-message-id>');
+
+    const result = await service.register(validRegistration, '203.0.113.10');
+
+    expect(result.status).toBe('PENDING_EMAIL_VERIFICATION');
+    expect(result.customer.id).toBe('customer-test-1');
+    expect(prisma.customerEmailVerification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        customerAccountId: 'customer-test-1',
+        email: 'client@example.test',
+        codeHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        expiresAt: expect.any(Date),
+      }),
+    });
+    expect(brevo.sendCustomerVerificationCode).toHaveBeenCalledWith(
+      'client@example.test',
+      expect.stringMatching(/^\\d{6}$/),
+    );
+  });
+
+  it('activates a pending customer only after the correct one-time email code', async () => {
+    const email = 'client@example.test';
+    const code = '246810';
+    const pepper = 'test-pepper-with-at-least-32-bytes-long';
+    const codeHash = createHash('sha256')
+      .update('unused')
+      .digest('hex');
+    const { createHmac } = require('node:crypto');
+    const expectedHash = createHmac('sha256', pepper)
+      .update(`customer-test-1:${email}:${code}`)
+      .digest('hex');
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-test-1',
+      status: 'PENDING',
+      emailVerifiedAt: null,
+    });
+    prisma.customerEmailVerification.findFirst.mockResolvedValue({
+      id: 'challenge-test-1',
+      customerAccountId: 'customer-test-1',
+      email,
+      codeHash: expectedHash,
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    prisma.customerEmailVerification.updateMany.mockResolvedValue({ count: 1 });
+    prisma.customerAccount.update.mockResolvedValue({
+      id: 'customer-test-1',
+      email,
+      fullName: 'Client Test',
+      phone: null,
+      status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
+    });
+
+    const result = await service.confirmEmail(email, code);
+
+    expect(result.status).toBe('VERIFIED');
+    expect(prisma.customerAccount.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'customer-test-1' },
+      data: { status: 'ACTIVE', emailVerifiedAt: expect.any(Date) },
+    }));
+    expect(prisma.customerEmailVerification.update).toHaveBeenCalledWith({
+      where: { id: 'challenge-test-1' },
+      data: { consumedAt: expect.any(Date) },
+    });
+  });
+
+  it('does not activate a customer when the verification code is incorrect', async () => {
+    prisma.customerAccount.findUnique.mockResolvedValue({
+      id: 'customer-test-1',
+      status: 'PENDING',
+      emailVerifiedAt: null,
+    });
+    prisma.customerEmailVerification.findFirst.mockResolvedValue({
+      id: 'challenge-test-2',
+      customerAccountId: 'customer-test-1',
+      email: 'client@example.test',
+      codeHash: '0'.repeat(64),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    prisma.customerEmailVerification.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.confirmEmail('client@example.test', '000000'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(prisma.customerAccount.update).not.toHaveBeenCalled();
+  });
 
   it('atomically rejects registration attempts above the per-email quota', async () => {
     const windowStart = Math.floor(Date.now() / (15 * 60 * 1000)) * (15 * 60 * 1000);
