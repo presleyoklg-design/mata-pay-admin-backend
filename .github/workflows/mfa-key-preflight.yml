@@ -1,0 +1,54 @@
+name: MATA-PAY MFA key preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-mfa-key:
+    if: github.ref == 'refs/heads/stabilisation-pwa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: mata-pay-sa-bootstrap
+    env:
+      MFA_ENCRYPTION_KEY: ${{ secrets.MFA_ENCRYPTION_KEY }}
+    steps:
+      - name: Vérifier le format de la clé sans révéler sa valeur
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const raw = process.env.MFA_ENCRYPTION_KEY ?? '';
+          const value = raw.trim();
+
+          if (!value) {
+            console.log('Résultat : secret absent ou vide dans cet environnement.');
+            process.exit(1);
+          }
+
+          const isHex = /^[a-fA-F0-9]{64}$/.test(value);
+          let decoded;
+          let format;
+
+          if (isHex) {
+            decoded = Buffer.from(value, 'hex');
+            format = 'hexadécimal';
+          } else {
+            decoded = Buffer.from(value, 'base64');
+            format = 'Base64';
+          }
+
+          const canonicalBase64 = decoded.toString('base64') === value;
+          const valid = decoded.length === 32 && (isHex || canonicalBase64);
+
+          console.log('Secret présent : oui');
+          console.log('Longueur après nettoyage : ' + value.length + ' caractères');
+          console.log('Format détecté : ' + format);
+          console.log('Longueur décodée : ' + decoded.length + ' octets');
+          console.log('Format canonique : ' + (isHex || canonicalBase64 ? 'oui' : 'non'));
+          console.log('Clé valide pour AES-256 : ' + (valid ? 'oui' : 'non'));
+
+          if (!valid) process.exit(1);
+          NODE
