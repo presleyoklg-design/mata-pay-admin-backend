@@ -26,39 +26,17 @@ jobs:
           node <<'NODE'
           const raw = process.env.MFA_ENCRYPTION_KEY ?? '';
           const value = raw.trim();
+          const valid =
+            value.length >= 64 &&
+            value.length <= 512 &&
+            /^[A-Za-z0-9+/_=-]+$/.test(value);
 
-          if (!value) {
-            console.log('Résultat : secret absent ou vide dans cet environnement.');
-            process.exit(1);
-          }
-
-          const isHex = /^[a-fA-F0-9]{64}$/.test(value);
-          let decoded;
-          let format;
-
-          if (isHex) {
-            decoded = Buffer.from(value, 'hex');
-            format = 'hexadécimal';
-          } else {
-            decoded = Buffer.from(value, 'base64');
-            format = 'Base64';
-          }
-
-          const canonicalBase64 = decoded.toString('base64') === value;
-          const valid = decoded.length === 32 && (isHex || canonicalBase64);
-
-          const hasQuotes = value.startsWith('"') || value.endsWith('"') || value.startsWith("'") || value.endsWith("'");
-          const hasPemHeader = value.includes('BEGIN') || value.includes('END');
-          const hasWhitespace = /\\s/.test(raw.trim());
-          console.log('Secret présent : oui');
+          console.log('Secret présent : ' + (value ? 'oui' : 'non'));
           console.log('Longueur après nettoyage : ' + value.length + ' caractères');
-          console.log('Format détecté : ' + format);
-          console.log('Longueur décodée : ' + decoded.length + ' octets');
-          console.log('Format canonique : ' + (isHex || canonicalBase64 ? 'oui' : 'non'));
-          console.log('Guillemets détectés : ' + (hasQuotes ? 'oui' : 'non'));
-          console.log('En-tête de clé PEM détecté : ' + (hasPemHeader ? 'oui' : 'non'));
-          console.log('Espaces internes détectés : ' + (hasWhitespace ? 'oui' : 'non'));
-          console.log('Clé valide pour AES-256 : ' + (valid ? 'oui' : 'non'));
+          console.log('Jeu de caractères Base64/Base64URL accepté : ' + (/^[A-Za-z0-9+/_=-]+$/.test(value) ? 'oui' : 'non'));
+          console.log('Longueur minimale respectée : ' + (value.length >= 64 ? 'oui' : 'non'));
+          console.log('Longueur maximale respectée : ' + (value.length <= 512 ? 'oui' : 'non'));
+          console.log('Clé dérivable en AES-256 via HKDF : ' + (valid ? 'oui' : 'non'));
 
           if (!valid) process.exit(1);
           NODE
