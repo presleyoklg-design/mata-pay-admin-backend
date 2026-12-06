@@ -11,7 +11,7 @@ The API will not accept a new registration or resend if it cannot encrypt and pe
 
 ## Processing
 
-The worker polls every five seconds, claims up to five due jobs using PostgreSQL row locks and `SKIP LOCKED`, and processes them outside the claim transaction. A two-minute processing lease makes abandoned jobs eligible for recovery. Provider failures are retried at most five times with bounded exponential backoff. Exhausted jobs are marked `DEAD`; expired or consumed verification challenges are marked `CANCELLED`.
+The recipient address and verification code are stored together only in the AES-256-GCM encrypted payload; the outbox table has no plaintext recipient-address column. The worker polls every five seconds, claims up to five due jobs using PostgreSQL row locks and `SKIP LOCKED`, and processes them outside the claim transaction. A two-minute processing lease makes abandoned jobs eligible for recovery. Provider failures are retried at most five times with bounded exponential backoff. Exhausted jobs are marked `DEAD`; expired or consumed verification challenges are marked `CANCELLED`.
 
 Delivery is at-least-once. If Brevo accepts a message and the process stops before the success update commits, a later lease recovery can send it again. The verification code remains one-time-use and expires after ten minutes.
 
