@@ -55,6 +55,32 @@ describe('CustomersController API contract', () => {
     expect(customers.confirmEmail).toHaveBeenCalledWith('client@example.test', '123456');
   });
 
+  it('keeps the registration response behind the neutral timing floor', async () => {
+    jest.useFakeTimers();
+    customers.register.mockResolvedValue({ status: 'REQUEST_ACCEPTED' });
+    const pending = controller.register(
+      { email: 'client@example.test' } as never,
+      { ip: '192.0.2.10' } as CustomerAuthenticatedRequest,
+    );
+    await jest.advanceTimersByTimeAsync(749);
+    let settled = false;
+    void pending.then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toEqual({ status: 'REQUEST_ACCEPTED' });
+    jest.useRealTimers();
+  });
+
+  it('keeps resend responses behind the neutral timing floor', async () => {
+    jest.useFakeTimers();
+    customers.resendVerification.mockResolvedValue({ status: 'PENDING_IF_ACCOUNT_EXISTS' });
+    const pending = controller.resendVerification({ email: 'client@example.test' });
+    await jest.advanceTimersByTimeAsync(750);
+    await expect(pending).resolves.toEqual({ status: 'PENDING_IF_ACCOUNT_EXISTS' });
+    jest.useRealTimers();
+  });
+
   it('forwards login credentials and request IP', async () => {
     const body = { email: 'client@example.test', password: 'StrongPass123!' };
     customers.login.mockResolvedValue({ accessToken: 'opaque-token' });

@@ -14,16 +14,30 @@ import { CustomersService } from './customers.service';
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
+  // Reduce timing differences on public endpoints that must not reveal account existence.
+  // This is a minimum response duration, not a guarantee against all timing analysis.
+  private async withNeutralResponseTiming<T>(operation: () => Promise<T>): Promise<T> {
+    const startedAt = Date.now();
+    try {
+      return await operation();
+    } finally {
+      const remaining = 750 - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise(resolve => setTimeout(resolve, remaining));
+      }
+    }
+  }
+
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
   register(@Body() body: CustomerRegisterDto, @Req() request: CustomerAuthenticatedRequest) {
-    return this.customers.register(body, request.ip ?? 'unknown');
+    return this.withNeutralResponseTiming(() => this.customers.register(body, request.ip ?? 'unknown'));
   }
 
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
   resendVerification(@Body() body: CustomerEmailDto) {
-    return this.customers.resendVerification(body.email);
+    return this.withNeutralResponseTiming(() => this.customers.resendVerification(body.email));
   }
 
   @Post('verify-email')
