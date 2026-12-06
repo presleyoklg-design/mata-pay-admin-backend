@@ -1,7 +1,6 @@
 CREATE TABLE "customer_email_outbox" (
   "id" UUID NOT NULL,
   "verification_id" UUID NOT NULL,
-  "recipient_email" TEXT NOT NULL,
   "payload_ciphertext" BYTEA NOT NULL,
   "payload_nonce" BYTEA NOT NULL,
   "payload_tag" BYTEA NOT NULL,
