@@ -2,6 +2,9 @@ name: MATA-PAY MFA key preflight
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - stabilisation-pwa
 
 permissions:
   contents: read
