@@ -18,7 +18,7 @@ Les permissions et rôles sont rechargés depuis les relations PostgreSQL à cha
 ## Double authentification et limitation des connexions
 
 - TOTP basé sur HMAC-SHA1, six chiffres et période de 30 secondes ; une tolérance d'un pas est acceptée.
-- Les secrets TOTP en base sont chiffrés avec AES-256-GCM. La clé doit être fournie par `MFA_ENCRYPTION_KEY`, en base64, exactement 32 octets.
+- Les secrets TOTP en base sont chiffrés avec AES-256-GCM. `MFA_ENCRYPTION_KEY` doit contenir une valeur aléatoire de 64 à 512 caractères. Le code la traite comme du texte et dérive une clé AES-256 de 32 octets avec HKDF-SHA256 ; une clé Base64 de 32 octets n'est donc pas le format attendu par cette implémentation.
 - Les challenges de connexion expirent après cinq minutes et sont à usage unique.
 - Les pas TOTP déjà acceptés sont mémorisés pour refuser la réutilisation d'un même code.
 - Dix codes de récupération sont générés à l'activation ; seuls leurs hashes sont conservés et chaque code ne peut servir qu'une fois.
@@ -27,21 +27,17 @@ Les permissions et rôles sont rechargés depuis les relations PostgreSQL à cha
 - Au démarrage, le backend refuse de se lancer si MFA est exigée et que la clé de chiffrement est absente ou invalide.
 - Les échecs sont comptés dans PostgreSQL sur des fenêtres de 15 minutes : cinq par identifiant et vingt-cinq par adresse IP. Les clés sont hachées avant stockage.
 
-Générer une clé avec `openssl rand -base64 32` et la conserver dans le gestionnaire de secrets du serveur. Ne jamais la committer ni la transmettre dans un message ou un ticket.
+Créer cette valeur avec un générateur cryptographiquement sûr ou un gestionnaire de secrets, puis la conserver uniquement dans le gestionnaire de secrets du serveur. Ne jamais la committer ni la transmettre dans un message ou un ticket.
 
 ## Provisionnement initial du premier Super Admin
 
-Aucune route publique d'inscription ou de création de compte n'existe. La commande locale interactive `npm run provision:admin` est réservée au premier provisionnement contrôlé. Elle exige :
-- un terminal réellement interactif (le mot de passe n'est pas affiché) ;
-- `DATABASE_URL` pointant vers la base PostgreSQL autorisée ;
-- `MFA_REQUIRED=true` ;
-- `MFA_ENCRYPTION_KEY` contenant en base64 une clé de 32 octets ;
-- `MATA_PAY_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN` défini uniquement pour cette opération ;
-- un identifiant professionnel valide, un mot de passe initial fort saisi deux fois et la confirmation interactive `PREMIER-SA-CONFIRME`.
+Aucune route publique d'inscription ou de création de compte n'existe. Le dépôt contient un script de bootstrap et un workflow GitHub Actions protégé. Ces mécanismes sont des opérations privilégiées : ils ne doivent pas être lancés comme tests de diagnostic ni contre une base de production sans validation formelle du propriétaire, vérification indépendante de la cible et revue de sécurité. Cette documentation ne constitue pas une autorisation d'exécution.
 
-Le script refuse les doublons et toute base où un compte SA ou des permissions ont déjà été attribués au rôle SA. Il crée le premier compte actif avec le rôle SA, puis lui accorde uniquement deux permissions initiales : `admin.profile.read` et `admin.sa.overview.read`. La seconde permet d'ouvrir le tableau de bord SA en lecture seule, limité aux indicateurs agrégés. Aucun droit de création de comptes, d'attribution de rôles, de modification des permissions ou d'opération financière n'est accordé par ce bootstrap.
+Le script actuel prend en charge deux modes : saisie masquée dans un terminal local réellement interactif, ou mode non interactif dans GitHub Actions lorsque les contrôles d'environnement et de confirmation sont satisfaits. Le mode GitHub Actions ne nécessite donc pas de terminal interactif.
 
-La création du compte, les deux permissions et l'événement de journalisation sont réalisés dans une transaction PostgreSQL sérialisable. Le compte doit ensuite effectuer sa première connexion, enrôler TOTP et conserver les codes de récupération hors ligne. Ne jamais transmettre le mot de passe, la clé MFA, le jeton ou les codes de récupération dans un message ou un ticket.
+Le bootstrap refuse les doublons et toute base où un compte SA ou des permissions ont déjà été attribués au rôle SA. En cas d'exécution autorisée, il crée un compte actif avec le rôle SA et accorde uniquement deux permissions initiales : `admin.profile.read` et `admin.sa.overview.read`. La seconde ouvre le tableau de bord SA en lecture seule, limité aux indicateurs agrégés. Aucun droit de création de comptes, d'attribution de rôles, de modification des permissions ou d'opération financière n'est accordé par ce bootstrap.
+
+La création du compte, les deux permissions et l'événement de journalisation sont réalisés dans une transaction PostgreSQL sérialisable. Les identifiants initiaux, la clé MFA, les jetons et les codes de récupération doivent rester dans les gestionnaires sécurisés prévus à cet effet et ne jamais être transmis dans un message ou un ticket.
 
 ## Catalogue initial des rôles et permissions
 
@@ -61,7 +57,7 @@ Après les migrations, `npm run db:seed` synchronise de manière idempotente les
 - Pas encore de mécanisme de récupération de mot de passe.
 - Pas encore de procédure d'administration indépendante pour réinitialiser la MFA perdue.
 - Le compteur de tentatives est persistant dans PostgreSQL, mais son comportement doit être testé sous charge et en déploiement multi-instance.
-- Le script de provisionnement crée uniquement un compte PENDING sans rôle ; le bootstrap du premier SA et son activation indépendante restent à formaliser.
+- Le bootstrap actuel crée un compte ACTIVE avec le rôle SA et deux permissions initiales en lecture seule ; il s'agit d'une opération privilégiée qui exige une revue et une autorisation indépendantes.
 - Les périmètres organisationnels ne sont pas encore présents dans le principal de session.
 - La matrice de permissions par rôle doit être validée puis enregistrée en base ; aucune attribution automatique n'est effectuée ici.
 - Aucun paiement ni mouvement de fonds réel n'est pris en charge.
