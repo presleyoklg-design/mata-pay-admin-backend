@@ -1,0 +1,91 @@
+name: Diagnose Neon connectivity (read-only)
+
+on:
+  push:
+    branches:
+      - diagnostic/neon-github-network
+
+permissions:
+  contents: read
+
+jobs:
+  network-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: mata-pay-sa-bootstrap
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Test DNS and TLS to Neon without database authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const dns = require('node:dns').promises;
+          const tls = require('node:tls');
+
+          async function main() {
+            if (!process.env.DATABASE_URL) {
+              console.error('DATABASE_URL is unavailable in the protected environment.');
+              process.exit(2);
+            }
+
+            let parsed;
+            try {
+              parsed = new URL(process.env.DATABASE_URL);
+            } catch {
+              console.error('DATABASE_URL is not a valid PostgreSQL URL.');
+              process.exit(2);
+            }
+
+            const host = parsed.hostname;
+            const port = Number(parsed.port || 5432);
+            if (!host || !['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+              console.error('DATABASE_URL does not contain a valid PostgreSQL host.');
+              process.exit(2);
+            }
+
+            console.log(`Target host: ${host}`);
+            console.log(`Target port: ${port}`);
+
+            let addresses;
+            try {
+              addresses = await dns.lookup(host, { all: true, verbatim: true });
+              console.log('DNS resolution: OK');
+              console.log(`Resolved address count: ${addresses.length}`);
+            } catch (error) {
+              console.error(`DNS resolution failed: ${error.code || error.message}`);
+              process.exit(3);
+            }
+
+            await new Promise((resolve, reject) => {
+              const socket = tls.connect({
+                host,
+                port,
+                servername: host,
+                rejectUnauthorized: true,
+                timeout: 12000
+              });
+              socket.once('secureConnect', () => {
+                console.log('TCP/TLS connection: OK');
+                console.log(`TLS authorized: ${socket.authorized ? 'yes' : 'no'}`);
+                socket.end();
+                resolve();
+              });
+              socket.once('timeout', () => {
+                socket.destroy(new Error('connection timeout'));
+              });
+              socket.once('error', (error) => {
+                reject(error);
+              });
+            }).catch((error) => {
+              console.error(`TCP/TLS connection failed: ${error.code || error.message}`);
+              process.exitCode = 4;
+            });
+          }
+
+          main().catch((error) => {
+            console.error(`Diagnostic failed: ${error.code || error.message}`);
+            process.exitCode = 5;
+          });
+          NODE
