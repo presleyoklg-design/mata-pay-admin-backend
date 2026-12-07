@@ -1,15 +1,14 @@
 name: Read-only Prisma Neon connectivity check
 
 on:
-  push:
-    branches:
-      - stabilisation-pwa
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   prisma-read-only-check:
+    if: github.ref == 'refs/heads/stabilisation-pwa'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment: mata-pay-sa-bootstrap
