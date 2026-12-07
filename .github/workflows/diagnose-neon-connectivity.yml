@@ -89,3 +89,9 @@ jobs:
             process.exitCode = 5;
           });
           NODE
+
+      - name: Verify PostgreSQL authentication with a read-only SELECT 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'SELECT 1 AS prisma_connection_check;' | npx --yes prisma@6.19.3 db execute --schema=prisma/schema.prisma --stdin
