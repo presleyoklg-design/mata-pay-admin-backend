@@ -1,0 +1,32 @@
+name: Read-only Prisma Neon connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prisma-read-only-check:
+    if: github.ref == 'refs/heads/stabilisation-pwa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: mata-pay-sa-bootstrap
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Verify PostgreSQL authentication with read-only SELECT 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "DATABASE_URL is unavailable in the protected environment."
+            exit 2
+          fi
+          printf 'SELECT 1 AS prisma_connection_check;' | npx --yes prisma@6.19.3 db execute --schema=prisma/schema.prisma --stdin
