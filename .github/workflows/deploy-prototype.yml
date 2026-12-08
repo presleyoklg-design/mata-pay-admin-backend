@@ -2,7 +2,7 @@ name: Deploy MATA-PAY ADMIN prototype
 
 on:
   push:
-    branches: [refonte-professionnelle]
+    branches: [stabilisation-pwa]
     paths:
       - "prototype/**"
       - ".github/workflows/deploy-prototype.yml"
