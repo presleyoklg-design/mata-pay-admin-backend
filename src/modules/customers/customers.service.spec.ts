@@ -50,7 +50,6 @@ describe('CustomersService profile and session rules', () => {
     fullName: 'Client Test',
     password: 'StrongPass123!',
     birthDate: '2000-01-15',
-    birthPlace: 'Brazzaville',
     gender: 'MAN' as const,
     country: 'Congo',
     city: 'Brazzaville',
