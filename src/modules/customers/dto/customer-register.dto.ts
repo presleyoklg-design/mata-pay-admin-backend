@@ -27,11 +27,6 @@ export class CustomerRegisterDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   birthDate!: string;
 
-  @IsString()
-  @Length(2, 120)
-  @Matches(/\S/)
-  birthPlace!: string;
-
   @IsEnum(CustomerGender)
   gender!: CustomerGender;
 
