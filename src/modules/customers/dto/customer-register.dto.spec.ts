@@ -7,7 +7,6 @@ const validRegistration = {
   password: 'StrongPass123!',
   phone: '+242060000000',
   birthDate: '2000-01-15',
-  birthPlace: 'Brazzaville',
   gender: 'MAN',
   country: 'Congo',
   city: 'Brazzaville',
