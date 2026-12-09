@@ -167,7 +167,6 @@ export class CustomersService {
     password: string;
     phone?: string;
     birthDate: string;
-    birthPlace: string;
     gender: CustomerGender;
     country: string;
     city: string;
@@ -208,7 +207,6 @@ export class CustomersService {
             passwordHash,
             status: 'PENDING',
             birthDate,
-            birthPlace: input.birthPlace.trim(),
             gender: input.gender,
             country: input.country.trim(),
             city: input.city.trim(),
