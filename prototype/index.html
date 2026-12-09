@@ -550,7 +550,8 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
     </section>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script>const KEY="mata-pay-admin-demo-v3";
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+<script>const KEY="mata-pay-admin-demo-v3";
 const seed={
  hrRecords:[
   {id:"RH-001",name:"Aline Mavoungou",role:"Responsable de service",service:"Service clientèle",email:"a.mavoungou@mata-pay.demo",phone:"+242 06 000 00 01",startDate:"2026-08-12",contract:"CDI (démo)",status:"Actif",manager:"Direction générale",createdAt:"2026-08-12"},
@@ -1595,11 +1596,18 @@ function renderApiAuth(stage,error=""){
    <div class="api-auth-field"><label for="api-mfa-code">Code d’authentification</label><input id="api-mfa-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="20"></div>
    ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Vérifier et continuer</button><button type="button" id="api-back-login">Retour</button></div></form>`;
  else if(stage==="enroll")apiAuthContent.innerHTML=`
-  <div class="api-auth-note">Activez la double authentification obligatoire. Ajoutez ce compte dans votre application d’authentification avec le lien ou la clé ci-dessous, puis saisissez le code à six chiffres.</div>
-  <p class="helper">Clé secrète TOTP</p><div class="api-auth-secret">${apiEscape(window.__mataPendingTotpSecret||"")}</div>
-  <p class="helper">URI d’enrôlement</p><div class="api-auth-secret">${apiEscape(window.__mataPendingTotpUri||"")}</div>
+  <div class="api-auth-note">Scannez ce QR code avec Google Authenticator ou Microsoft Authenticator, puis saisissez le code à six chiffres affiché dans votre application.</div>
+  <div id="api-mfa-qr" role="img" aria-label="QR code de configuration de la double authentification" style="display:grid;place-items:center;background:#fff;padding:16px;border:1px solid var(--line);border-radius:10px;width:max-content;max-width:100%;margin:14px auto;min-height:220px;min-width:220px"></div>
+  <p class="helper" style="text-align:center">Si le QR code ne s’affiche pas, utilisez la clé de configuration manuelle ci-dessous.</p>
+  <details style="margin:12px 0"><summary class="helper" style="cursor:pointer">Afficher la clé de configuration manuelle</summary><p class="helper">Clé secrète TOTP</p><div class="api-auth-secret">${apiEscape(window.__mataPendingTotpSecret||"")}</div></details>
   <form id="api-mfa-enroll-form"><div class="api-auth-field"><label for="api-enroll-code">Code à six chiffres</label><input id="api-enroll-code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></div>
    ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Activer la double authentification</button><button type="button" id="api-cancel-enroll">Annuler</button></div></form>`;
+ if(stage==="enroll"){
+  const qrTarget=document.getElementById("api-mfa-qr");
+  const totpUri=window.__mataPendingTotpUri||"";
+  if(qrTarget&&totpUri&&window.QRCode){new QRCode(qrTarget,{text:totpUri,width:220,height:220,colorDark:"#101d32",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});}
+  else if(qrTarget){qrTarget.textContent="QR code indisponible. Utilisez la clé manuelle.";}
+ }
  else if(stage==="recovery")apiAuthContent.innerHTML=`
   <div class="api-auth-note"><b>Double authentification activée.</b><br>Ces codes ne seront plus affichés. Conservez-les hors ligne dans un endroit sûr.</div>
   <div class="api-recovery-list">${(window.__mataRecoveryCodes||[]).map(code=>'<code>'+apiEscape(code)+'</code>').join("")}</div>
