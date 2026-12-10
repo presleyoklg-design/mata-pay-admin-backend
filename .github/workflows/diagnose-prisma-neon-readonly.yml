@@ -1,4 +1,4 @@
-name: Read-only Prisma Neon connectivity check
+name: Read-only Prisma Neon connectivity and migration check
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Verify PostgreSQL authentication with read-only SELECT 1
+      - name: Verify database configuration without printing secrets
         shell: bash
         run: |
           set -euo pipefail
@@ -29,4 +29,10 @@ jobs:
             echo "DATABASE_URL is unavailable in the protected environment."
             exit 2
           fi
+      - name: Check PostgreSQL connectivity (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
           printf 'SELECT 1 AS prisma_connection_check;' | npx --yes prisma@6.19.3 db execute --schema=prisma/schema.prisma --stdin
+      - name: Inspect Prisma migration state (read-only)
+        run: npx --yes prisma@6.19.3 migrate status --schema=prisma/schema.prisma
