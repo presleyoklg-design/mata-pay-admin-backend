@@ -2,7 +2,7 @@
 
 **Branche de référence :** `stabilisation-pwa`  
 **Dépôt de référence CI/ADMIN :** `presleyoklg-design/mata-pay-admin-backend` (branche `stabilisation-pwa`)  
-**Source actuellement configurée pour l'API Render :** `pom-group1/mata-pay-admin-backend` sur GitLab, branche `stabilisation-pwa` (déploiement automatique désactivé ; déploiement manuel). Les deux dépôts doivent être synchronisés et comparés avant toute évolution du backend : les tests GitHub ne prouvent pas à eux seuls que le commit testé est celui exécuté par Render.  
+**Source actuellement configurée pour l'API Render :** `pom-group1/mata-pay-admin-backend` sur GitLab, branche `stabilisation-pwa` (déploiement automatique désactivé ; déploiement manuel). **Divergence confirmée le 10/12/2026 :** le commit actuellement déployé sur Render (`97ae3f56e15ebf0cc1f2b457528ef0f0786075fc`) n'existe pas dans l'historique du dépôt GitHub de référence ; le projet GitLab signale en outre un échec de miroir/import. Les tests GitHub réussis ne certifient donc pas le code actuellement exécuté par l'API Render. Ne pas fusionner, remplacer la source Render ou synchroniser les branches automatiquement avant une comparaison complète des historiques et fichiers.  
 **Portail ADMIN :** https://presleyoklg-design.github.io/mata-pay-admin-backend/  
 **API :** https://mata-pay-admin-api-33bj.onrender.com  
 **État financier :** simulation uniquement — aucune opération financière réelle n'est autorisée.
@@ -83,18 +83,19 @@ Ne pas relancer le provisionnement du premier Super Admin pour une opération or
 
 ## 8. Ordre recommandé de la suite
 
-1. Le propriétaire confirme la gouvernance des profils et la matrice de permissions, sans activer de droits avant approbation.
-2. L'équipe complète les tests PostgreSQL de rollback, de concurrence et de reprise après échec pour les workflows d'accès et de cycle de vie ; le traitement périodique des expirations est déjà intégré et testé.
-3. L'équipe conçoit et teste les périmètres organisationnels avant d'activer des droits pour ADM et RS ; elle relie ensuite les écrans ADMIN aux routes déjà disponibles.
-4. Un auditeur indépendant vérifie l'authentification, les autorisations, l'audit et l'exploitation.
-5. Les fonctions financières restent simulées jusqu'à autorisation formelle, conformité applicable et validation technique complète.
+1. **Priorité de transmission :** comparer intégralement le dépôt GitLab branché sur Render et le dépôt GitHub qui exécute les tests ; identifier les commits et fichiers divergents, puis choisir avec le propriétaire une source de vérité. Ne pas basculer la source Render sans validation explicite et plan de retour arrière.
+2. Le propriétaire confirme la gouvernance des profils et la matrice de permissions, sans activer de droits avant approbation.
+3. L'équipe complète les tests PostgreSQL de rollback, de concurrence et de reprise après échec pour les workflows d'accès et de cycle de vie ; le traitement périodique des expirations est déjà intégré et testé dans la branche GitHub contrôlée.
+4. L'équipe conçoit et teste les périmètres organisationnels avant d'activer des droits pour ADM et RS ; elle relie ensuite les écrans ADMIN aux routes déjà disponibles.
+5. Un auditeur indépendant vérifie l'authentification, les autorisations, l'audit et l'exploitation.
+6. Les fonctions financières restent simulées jusqu'à autorisation formelle, conformité applicable et validation technique complète.
 
 ## 9. Vérifications CI récentes
 
 - Commit de correction des tests PostgreSQL : `cf23b5a1f56150467b5f01b312b8fcc83179bf73`.
 - Workflow « Backend quality checks » : terminé avec succès ; migrations, validation Prisma, compilation TypeScript et tests unitaires/intégration PostgreSQL réussis.
 - Workflow « Deploy MATA-PAY ADMIN prototype » : terminé avec succès pour le même commit.
-- Dernier déploiement Render observé pour l'API : état `live`, terminé le 10 décembre 2026 à 12:04 UTC, depuis le dépôt GitLab connecté (commit `97ae3f56e15ebf0cc1f2b457528ef0f0786075fc`). Ce déploiement n'est pas le commit GitHub des tests d'intégration ; conserver la distinction entre les deux sources.
+- Dernier déploiement Render observé pour l'API : état `live`, terminé le 10 décembre 2026 à 12:04 UTC, depuis le dépôt GitLab connecté (commit `97ae3f56e15ebf0cc1f2b457528ef0f0786075fc`). Le commit n'est pas présent dans l'historique GitHub contrôlé ; le projet GitLab indique `import_status: failed`. La cohérence des deux sources reste à rétablir avant de considérer les tests GitHub comme preuve de validation du code API déployé.
 - Ces résultats valident les contrôles automatisés exécutés en CI et l'état `live` du dernier déploiement Render observé ; ils ne remplacent pas une recette fonctionnelle par le propriétaire ni un audit de sécurité indépendant.
 
 ## 10. Liens utiles
