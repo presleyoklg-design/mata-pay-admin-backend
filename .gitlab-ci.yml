@@ -3,10 +3,17 @@ image: node:22-bookworm
 stages:
   - verify
 
+services:
+  - name: postgres:16-alpine
+
 variables:
   NODE_ENV: "test"
-  DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/mata_pay_ci?schema=public"
+  POSTGRES_DB: "mata_pay_ci"
+  POSTGRES_USER: "ci"
+  POSTGRES_PASSWORD: "ci"
+  DATABASE_URL: "postgresql://ci:ci@postgres:5432/mata_pay_ci?schema=public"
   npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  RUN_POSTGRES_INTEGRATION: "true"
 
 cache:
   key:
@@ -19,13 +26,14 @@ verify_admin_backend:
   stage: verify
   timeout: 20m
   script:
-    # This repository currently has no package-lock.json, so use npm install.
     - npm install --no-audit --no-fund
     - npx prisma generate
     - npm run db:validate
-    - npm run check:bootstrap
+    - npx prisma db push --skip-generate
+    - npm test -- --runInBand
     - npm run build
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "api"'
