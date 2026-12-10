@@ -12,10 +12,15 @@ describe('first Super Admin bootstrap safety contract', () => {
     'utf8',
   );
 
-  it('requires a real interactive terminal for hidden password entry', () => {
+  it('refuses every CI runner and requires a real interactive terminal', () => {
+    expect(source).toContain("process.env.CI === 'true'");
+    expect(source).toContain("process.env.GITLAB_CI === 'true'");
+    expect(source).toContain("process.env.GITHUB_ACTIONS === 'true'");
+    expect(source).toContain('Provisionnement interdit depuis un pipeline CI.');
     expect(source).toContain('if (!stdin.isTTY || typeof stdin.setRawMode !== \'function\')');
     expect(source).toContain('Cette commande doit être exécutée dans un terminal interactif sécurisé.');
     expect(source).toContain("stdin.setRawMode(true)");
+    expect(source).not.toContain('MATA_PAY_SA_INITIAL_PASSWORD');
   });
 
   it('requires production configuration and explicit out-of-band confirmation', () => {
