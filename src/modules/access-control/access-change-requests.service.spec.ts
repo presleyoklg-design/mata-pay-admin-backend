@@ -258,4 +258,11 @@ describe('AccessChangeRequestsService', () => {
       }),
     );
   });
+  it('requires an active account with the cancel permission before loading a request', async () => {
+    await expect(service.cancel('request-id', requester)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.accessChangeRequest.findUnique).not.toHaveBeenCalled();
+  });
+
 });
