@@ -6,11 +6,12 @@ import { CustomerAuthGuard } from './customer-auth.guard';
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
 import { CustomerEmailOutboxService } from './customer-email-outbox.service';
+import { SavingsAccountsService } from './savings-accounts.service';
 
 @Module({
   imports: [PrismaModule, AuditModule, AdminAccountsModule],
   controllers: [CustomersController],
-  providers: [CustomersService, CustomerEmailOutboxService, CustomerAuthGuard],
+  providers: [CustomersService, CustomerEmailOutboxService, CustomerAuthGuard, SavingsAccountsService],
   exports: [CustomersService],
 })
 export class CustomersModule {}
