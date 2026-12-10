@@ -70,6 +70,7 @@ integrationDescribe('PendingRequestExpiryService (PostgreSQL integration)', () =
 
   it('persists access-request expiry and its audit event in PostgreSQL', async () => {
     const requesterId = await createAccount(`expiry-access-requester-${randomUUID()}`);
+    const targetId = await createAccount(`expiry-access-target-${randomUUID()}`);
     const role = await prisma.role.create({
       data: {
         code: `EXPIRY_TEST_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
@@ -83,6 +84,7 @@ integrationDescribe('PendingRequestExpiryService (PostgreSQL integration)', () =
       data: {
         kind: AccessChangeKind.ROLE_ASSIGN,
         requestedByAccountId: requesterId,
+        targetAccountId: targetId,
         targetRoleId: role.id,
         reason: 'PostgreSQL integration test',
         expiresAt: new Date(Date.now() - 60_000),
@@ -102,7 +104,7 @@ integrationDescribe('PendingRequestExpiryService (PostgreSQL integration)', () =
     const auditEvent = await prisma.auditEvent.findFirst({
       where: {
         action: 'ADMIN_ACCESS_CHANGE_REQUEST_EXPIRED',
-        targetAccountId: role.id,
+        targetAccountId: targetId,
       },
       orderBy: { occurredAt: 'desc' },
     });
