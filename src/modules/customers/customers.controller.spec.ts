@@ -1,9 +1,14 @@
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
+import { SavingsAccountsService } from './savings-accounts.service';
 import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
 
 describe('CustomersController API contract', () => {
   let controller: CustomersController;
+  let savingsAccounts: {
+    listForCustomer: jest.Mock;
+    openForCustomer: jest.Mock;
+  };
   let customers: {
     register: jest.Mock;
     resendVerification: jest.Mock;
@@ -24,7 +29,14 @@ describe('CustomersController API contract', () => {
       updateProfile: jest.fn(),
       logout: jest.fn(),
     };
-    controller = new CustomersController(customers as unknown as CustomersService);
+    savingsAccounts = {
+      listForCustomer: jest.fn(),
+      openForCustomer: jest.fn(),
+    };
+    controller = new CustomersController(
+      customers as unknown as CustomersService,
+      savingsAccounts as unknown as SavingsAccountsService,
+    );
   });
 
   it('forwards registration fields and the request IP', async () => {
@@ -101,6 +113,21 @@ describe('CustomersController API contract', () => {
 
     expect(customers.getProfile).toHaveBeenCalledWith('customer-1');
     expect(customers.updateProfile).toHaveBeenCalledWith('customer-1', update);
+  });
+
+  it('scopes savings account listing and opening to the authenticated customer', async () => {
+    const request = {
+      customerPrincipal: { customerId: 'customer-1', sessionId: 'session-1' },
+    } as CustomerAuthenticatedRequest;
+    const opened = { productType: 'SIMPLE' as const };
+    savingsAccounts.listForCustomer.mockResolvedValue([]);
+    savingsAccounts.openForCustomer.mockResolvedValue({ id: 'savings-1' });
+
+    await expect(controller.listOwnSavingsAccounts(request)).resolves.toEqual([]);
+    await expect(controller.openOwnSavingsAccount(opened, request)).resolves.toEqual({ id: 'savings-1' });
+
+    expect(savingsAccounts.listForCustomer).toHaveBeenCalledWith('customer-1');
+    expect(savingsAccounts.openForCustomer).toHaveBeenCalledWith('customer-1', 'SIMPLE');
   });
 
   it('revokes the authenticated customer session on logout', async () => {
