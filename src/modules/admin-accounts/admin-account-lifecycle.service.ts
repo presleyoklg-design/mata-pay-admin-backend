@@ -233,7 +233,7 @@ export class AdminAccountLifecycleService {
 
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.adminAccountLifecycleRequest.updateMany({
-        where: { id, status: AdminAccountLifecycleRequestStatus.REQUESTED },
+        where: { id, status: AdminAccountLifecycleRequestStatus.REQUESTED, expiresAt: { gt: now } },
         data: {
           status: AdminAccountLifecycleRequestStatus.REJECTED,
           decidedByAccountId: actor.accountId,
@@ -257,6 +257,9 @@ export class AdminAccountLifecycleService {
   }
 
   async cancel(id: string, actor: AdminAuthenticatedPrincipal) {
+    if (actor.status !== 'ACTIVE') {
+      throw new ForbiddenException('Un compte actif est requis pour annuler une demande.');
+    }
     const request = await this.prisma.adminAccountLifecycleRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException('Demande de cycle de vie introuvable.');
     if (actor.accountId !== request.requestedByAccountId) {
@@ -272,7 +275,7 @@ export class AdminAccountLifecycleService {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.adminAccountLifecycleRequest.updateMany({
-        where: { id, status: AdminAccountLifecycleRequestStatus.REQUESTED },
+        where: { id, status: AdminAccountLifecycleRequestStatus.REQUESTED, expiresAt: { gt: now } },
         data: { status: AdminAccountLifecycleRequestStatus.CANCELLED },
       });
       if (result.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
