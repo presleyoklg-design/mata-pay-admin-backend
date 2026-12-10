@@ -32,6 +32,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mata_pay_admin?schema=public
+    RUN_POSTGRES_INTEGRATION: 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
