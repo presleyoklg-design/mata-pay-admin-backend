@@ -253,4 +253,18 @@ describe('AdminAccountLifecycleService', () => {
     expect(prisma.adminAccount.findUnique).not.toHaveBeenCalled();
     expect(prisma.adminAccountLifecycleRequest.findUnique).not.toHaveBeenCalled();
   });
+  it('does not allow an inactive administrator to cancel a lifecycle request', async () => {
+    const inactiveActor = {
+      accountId: 'requester-id',
+      status: 'SUSPENDED' as const,
+      permissions: ['admin.accounts.lifecycle.cancel'],
+      roleCodes: ['ADM'],
+      sessionId: 'revoked-session',
+    };
+    await expect(service.cancel('request-id', inactiveActor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.adminAccountLifecycleRequest.findUnique).not.toHaveBeenCalled();
+  });
+
 });
