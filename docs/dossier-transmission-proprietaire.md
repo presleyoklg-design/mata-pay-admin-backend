@@ -39,11 +39,8 @@ Points vérifiés dans le code examiné :
 - refus par défaut : un compte doit être actif et posséder explicitement la permission exigée ;
 - les rôles du catalogue ne donnent pas automatiquement des permissions ;
 - les permissions et l'identité utilisées pour autoriser une requête proviennent de la session vérifiée côté serveur, et non de valeurs envoyées par le navigateur ;
-- le demandeur ne peut pas approuver sa propre demande de changement d'accès ;
-- le compte cible ne peut pas approuver sa propre attribution ;
-- l'application d'un changement est réservée au backend après décision valide ;
-- les demandes expirées ne peuvent pas être appliquées ;
-- les changements d'accès sont journalisés.
+- une politique pure de transition des demandes existe et possède des tests unitaires : elle interdit notamment l'auto-approbation et réserve l'application à un acteur système ;
+- cette politique ne constitue pas un workflow persistant complet : elle ne réalise pas elle-même l'authentification, l'autorisation de l'approbateur, la persistance, l'audit ni l'application atomique des droits.
 
 **Consigne de transmission :** ne pas attribuer de nouveaux droits et ne pas activer de matrice rôle-permission sur la seule base des noms de profils ou de la documentation. La matrice doit être formellement approuvée, avec périmètres organisationnels et séparation des tâches.
 
@@ -55,7 +52,7 @@ Points vérifiés dans le code examiné :
 4. **Demandes expirées :** ajouter un traitement planifié et sa journalisation automatique.
 5. **Transactions PostgreSQL :** réaliser des tests d'intégration démontrant le rollback réel des changements d'accès et des événements d'audit.
 6. **Sécurité indépendante :** vérifier la récupération de compte et de 2FA, les sessions concurrentes, la révocation, les en-têtes, CORS, HTTPS, les sauvegardes, la restauration, la supervision et la résistance aux charges/concurrences.
-7. **Dépendances :** le README indique qu'un lockfile npm validé reste à versionner et qu'une migration contrôlée de Prisma 6 vers Prisma 7 doit être planifiée.
+7. **Dépendances :** vérifier que le lockfile npm est présent, cohérent et utilisé par la CI ; planifier séparément une migration contrôlée de Prisma 6 vers Prisma 7.
 8. **E-mail client :** tester la configuration Brevo dans l'environnement serveur et le parcours complet de vérification d'adresse.
 9. **Domaine client :** les comptes clients sont séparés des comptes administrateurs, mais les modules d'épargne, Mobikisi et crédit ne sont pas synchronisés. KYC, récupération de compte et support restent incomplets.
 
@@ -76,13 +73,13 @@ Ne pas relancer le provisionnement du premier Super Admin pour une opération or
 ## 7. Points documentaires à harmoniser
 
 L'audit a relevé des références documentaires anciennes :
-- le README et `docs/access-control-operations.md` mentionnent encore `refonte-professionnelle` alors que la branche de travail retenue est `stabilisation-pwa` ;
-- `docs/access-control-assignment-workflow.md` se présente comme une spécification préparatoire non persistée, tandis que le code et la documentation opérationnelle décrivent désormais un circuit implémenté avec persistance et contrôles. Cette différence doit être clarifiée dans la documentation avant de s'appuyer sur cette spécification.
+- les documents README et contrôle d'accès indiquent désormais `stabilisation-pwa` comme branche de référence ;
+- la politique de transition des demandes est une politique pure testée, et non un workflow complet avec persistance. Le service intégrateur, les routes, l'audit transactionnel et l'application atomique restent à construire et à tester.
 
 ## 8. Ordre recommandé de la suite
 
 1. Le propriétaire confirme la gouvernance des profils et la matrice de permissions, sans activer de droits avant approbation.
-2. L'équipe harmonise la documentation et ajoute les tests d'intégration PostgreSQL manquants.
+2. L'équipe implémente le workflow persistant des demandes d'accès, avec autorisation serveur, audit et application atomique, puis ajoute les tests d'intégration PostgreSQL et de rollback.
 3. L'équipe complète le cycle de vie des comptes, les périmètres et le traitement des demandes expirées.
 4. Un auditeur indépendant vérifie l'authentification, les autorisations, l'audit et l'exploitation.
 5. Les fonctions financières restent simulées jusqu'à autorisation formelle, conformité applicable et validation technique complète.
