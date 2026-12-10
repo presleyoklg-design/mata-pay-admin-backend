@@ -1,4 +1,4 @@
-name: Read-only Prisma Neon connectivity and migration check
+name: Safely apply pending MATA-PAY savings migration
 
 on:
   workflow_dispatch:
@@ -7,32 +7,60 @@ permissions:
   contents: read
 
 jobs:
-  prisma-read-only-check:
+  apply-savings-migration:
     if: github.ref == 'refs/heads/stabilisation-pwa'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     environment: mata-pay-sa-bootstrap
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
-      - name: Checkout
+      - name: Checkout stabilisation branch
         uses: actions/checkout@v5
+        with:
+          ref: stabilisation-pwa
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Verify database configuration without printing secrets
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=prisma/schema.prisma
+      - name: Check for conflicting active savings accounts
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${DATABASE_URL:-}" ]; then
-            echo "DATABASE_URL is unavailable in the protected environment."
-            exit 2
-          fi
-      - name: Check PostgreSQL connectivity (read-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf 'SELECT 1 AS prisma_connection_check;' | npx --yes prisma@6.19.3 db execute --schema=prisma/schema.prisma --stdin
-      - name: Inspect Prisma migration state (read-only)
-        run: npx --yes prisma@6.19.3 migrate status --schema=prisma/schema.prisma
+          node <<'NODE'
+          const { PrismaClient } = require('@prisma/client');
+          (async () => {
+            const prisma = new PrismaClient();
+            try {
+              const rows = await prisma.$queryRaw`
+                SELECT COUNT(*)::int AS duplicate_groups
+                FROM (
+                  SELECT customer_account_id, product_type
+                  FROM savings_accounts
+                  WHERE status = 'ACTIVE'
+                  GROUP BY customer_account_id, product_type
+                  HAVING COUNT(*) > 1
+                ) AS conflicts
+              `;
+              const count = Number(rows[0].duplicate_groups);
+              console.log('Duplicate active customer/product groups:', count);
+              if (count !== 0) {
+                throw new Error('Migration stopped safely: duplicate active savings accounts must be reviewed before applying the unique index.');
+              }
+            } finally {
+              await prisma.$disconnect();
+            }
+          })().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+      - name: Apply pending migrations
+        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Confirm migration state
+        run: npx prisma migrate status --schema=prisma/schema.prisma
