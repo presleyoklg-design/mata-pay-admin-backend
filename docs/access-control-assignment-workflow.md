@@ -1,62 +1,65 @@
-# MATA-PAY ADMIN — Politique de transition des demandes de privilèges
+# MATA-PAY ADMIN — Workflow des demandes de privilèges
 
-**Statut :** règles de transition implémentées sous forme de politique pure ; le circuit complet de gestion des demandes n'est pas fourni par cette classe.
+**État :** workflow backend implémenté ; matrice des permissions non approuvée et aucune attribution automatique par rôle.
 
-## 1. Objet et portée
+## 1. Composants présents
 
-Le fichier `src/modules/access-control/assignment-workflow.ts` définit les transitions permises pour une demande d'attribution ou de révocation de rôle ou de permission.
+- Politique de transition : `src/modules/access-control/assignment-workflow.ts`.
+- Service persistant : `src/modules/access-control/access-change-requests.service.ts`.
+- Contrôleur : `src/modules/access-control/access-change-requests.controller.ts`.
+- Modèle PostgreSQL : `AccessChangeRequest` dans `prisma/schema.prisma`.
+- Module : `src/modules/access-control/access-control.module.ts`.
 
-Cette classe ne stocke pas les demandes et ne réalise pas à elle seule l'authentification, l'autorisation serveur, l'audit ou l'écriture des droits en base. Elle doit être intégrée à un service applicatif qui effectue ces contrôles avant toute opération.
+Le service utilise l'identité authentifiée côté serveur. Les demandes et les changements de droits sont stockés dans PostgreSQL. Les opérations de création, décision et application utilisent des transactions et l'audit transactionnel.
 
-## 2. États et transitions
+## 2. Routes
 
-| Statut | Signification | Transition prévue |
-|---|---|---|
-| REQUESTED | Demande en attente | APPROVED, REJECTED, CANCELLED ou EXPIRED |
-| APPROVED | Demande approuvée, en attente d'application | APPLIED ou EXPIRED |
-| REJECTED | Demande refusée | Aucune |
-| CANCELLED | Demande annulée par le demandeur | Aucune |
-| APPLIED | Changement appliqué par le système | Aucune |
-| EXPIRED | Demande arrivée à expiration | Aucune |
+Préfixe : `/api/v1/admin/access-control/requests`.
 
-La politique vérifie la validité de la date d'expiration et de l'heure courante. Une demande arrivée à expiration ne peut pas être approuvée, rejetée, annulée ou appliquée par les transitions ordinaires ; l'expiration est une action réservée au système.
+- `GET /` : liste des demandes ; les comptes ordinaires ne voient que les demandes qui les concernent.
+- `POST /roles/assign` : demande d'attribution d'un rôle à un autre compte.
+- `POST /roles/revoke` : demande de révocation d'un rôle.
+- `POST /permissions/assign` : demande d'attribution d'une permission à un rôle.
+- `POST /permissions/revoke` : demande de révocation d'une permission.
+- `POST /:id/approve` : décision indépendante et application transactionnelle.
+- `POST /:id/reject` : refus motivé.
+- `POST /:id/cancel` : annulation par le demandeur initial.
 
-## 3. Séparation des tâches vérifiée par la politique
+Les routes exigent les permissions correspondantes, contrôlées par le garde global côté serveur.
 
-- Seul un acteur humain peut approuver ou rejeter.
-- Le demandeur ne peut pas approuver ou rejeter sa propre demande.
-- Le compte cible ne peut pas approuver une demande qui le concerne.
-- Seul le demandeur peut annuler.
-- Seul un acteur système peut appliquer une demande approuvée.
-- Seul un acteur système peut faire passer une demande à l'état EXPIRED.
-- L'application exige une demande APPROVED et un approbateur distinct du demandeur et du compte cible.
+## 3. Règles de sécurité
 
-Ces règles portent sur les identifiants et le type d'acteur fournis à la politique. L'appelant doit impérativement garantir que ces données proviennent d'une identité et d'un processus de confiance.
+- Seuls les comptes ACTIVE ayant la permission requise peuvent créer ou décider une demande.
+- Le demandeur ne peut pas modifier ses propres rôles ni approuver sa demande.
+- Le compte cible ne peut pas approuver une attribution qui le concerne.
+- L'approbation requiert une permission indépendante.
+- Un membre du rôle concerné ne peut pas décider d'une modification des permissions de ce rôle.
+- Le rôle SA est exclu du workflow ordinaire.
+- Les demandes expirent après sept jours ; une demande expirée ne peut pas être appliquée.
+- Les changements de rôles/permissions et leur événement d'audit sont exécutés dans une transaction sérialisable.
+- Une erreur d'audit fait échouer la transaction ; le changement de droits n'est donc pas appliqué seul.
 
-## 4. Contrôles qui doivent être assurés par le service intégrateur
+## 4. États
 
-Avant toute décision ou application, le service intégrateur doit encore garantir :
-- l'authentification de l'acteur humain et la vérification de son statut actif ;
-- la permission dédiée pour approuver ou rejeter ;
-- l'autorisation du périmètre organisationnel ;
-- la persistance fiable des demandes et de chaque transition ;
-- la journalisation d'audit persistante ;
-- l'application atomique du changement de rôle ou de permission ;
-- l'idempotence et la protection contre les modifications concurrentes ;
-- le traitement planifié des demandes expirées.
+| Statut | Signification |
+|---|---|
+| REQUESTED | Demande enregistrée et en attente |
+| APPROVED | État intermédiaire d'approbation dans la transaction d'application |
+| REJECTED | Demande refusée |
+| CANCELLED | Demande annulée par son auteur |
+| APPLIED | Changement appliqué |
+| EXPIRED | Demande arrivée à expiration |
 
-## 5. Données à conserver lors de l'implémentation complète
+L'approbation et l'application sont regroupées dans la même transaction ; l'état APPROVED n'est donc pas nécessairement visible comme un état durable entre les deux opérations.
 
-Prévoir au minimum un identifiant de demande, le type d'opération, le compte cible, le périmètre, le demandeur, le motif, les dates de création et d'expiration, l'approbateur, la décision, les horodatages de transition, l'état avant/après et la référence de l'événement d'audit.
+## 5. Limites restantes
 
-## 6. État de mise en œuvre
+- Aucun worker périodique d'expiration n'a été confirmé ; les contrôles d'expiration sont exécutés lors des décisions.
+- Les périmètres organisationnels ADM/RS ne sont pas encore modélisés.
+- Les tests unitaires existent, mais les tests d'intégration PostgreSQL démontrant les rollbacks et les scénarios concurrents restent à compléter.
+- La matrice rôle-permission demeure une proposition documentaire non approuvée. Le seed crée les catalogues sans attribuer de permissions aux rôles.
+- Les écrans du prototype ne sont pas encore tous reliés aux endpoints de ce workflow.
 
-La politique de transition et ses tests unitaires existent. Ils ne démontrent pas à eux seuls l'existence d'un workflow persistant complet.
+## 6. Restriction financière
 
-Le contrôleur actuellement examiné expose le catalogue des rôles et permissions. Les routes de demande, d'approbation, de rejet, d'annulation et d'application ne doivent pas être considérées comme disponibles sur la seule base de cette spécification.
-
-Aucune attribution de rôle ou permission n'est créée automatiquement. Les correspondances SA, DG, ADM, RS, AG, CI, SEC et AC avec les permissions, ainsi que les niveaux P1 à P4, restent à approuver avant activation.
-
-## 7. Restriction financière
-
-Toutes les opérations financières de MATA-PAY restent en mode simulation. Cette politique d'accès ne constitue pas une autorisation d'exécuter des opérations réelles.
+Les opérations financières de MATA-PAY restent en mode simulation. Ce workflow d'administration ne constitue aucune autorisation d'exécuter des dépôts, paiements, transferts ou décaissements réels.
