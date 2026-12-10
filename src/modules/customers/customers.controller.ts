@@ -8,11 +8,16 @@ import { CustomerEmailDto } from './dto/customer-email.dto';
 import { UpdateCustomerProfileDto } from './dto/update-customer-profile.dto';
 import { CustomerRegisterDto } from './dto/customer-register.dto';
 import { CustomersService } from './customers.service';
+import { SavingsAccountsService } from './savings-accounts.service';
+import { OpenSavingsAccountDto } from './dto/open-savings-account.dto';
 
 @Public()
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customers: CustomersService) {}
+  constructor(
+    private readonly customers: CustomersService,
+    private readonly savingsAccounts: SavingsAccountsService,
+  ) {}
 
   // Reduce timing differences on public endpoints that must not reveal account existence.
   // This is a minimum response duration, not a guarantee against all timing analysis.
@@ -62,6 +67,19 @@ export class CustomersController {
   @Patch('me')
   updateOwnProfile(@Body() body: UpdateCustomerProfileDto, @Req() request: CustomerAuthenticatedRequest) {
     return this.customers.updateProfile(request.customerPrincipal!.customerId, body);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Get('me/savings-accounts')
+  listOwnSavingsAccounts(@Req() request: CustomerAuthenticatedRequest) {
+    return this.savingsAccounts.listForCustomer(request.customerPrincipal!.customerId);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Post('me/savings-accounts')
+  @HttpCode(HttpStatus.CREATED)
+  openOwnSavingsAccount(@Body() body: OpenSavingsAccountDto, @Req() request: CustomerAuthenticatedRequest) {
+    return this.savingsAccounts.openForCustomer(request.customerPrincipal!.customerId, body.productType);
   }
 
   @UseGuards(CustomerAuthGuard)
