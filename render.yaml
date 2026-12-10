@@ -2,15 +2,15 @@
 # Prototype / validation only. Do not use for real financial operations.
 services:
   - type: web
-    name: mata-pay-admin-api
+    name: mata-pay-admin-api-33bj
     runtime: node
     plan: free
     region: frankfurt
-    branch: refonte-professionnelle
+    branch: stabilisation-pwa
     buildCommand: npm install --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm run start:prod
+    startCommand: npm run start:prod
     healthCheckPath: /api/v1/health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
@@ -32,3 +32,5 @@ services:
         sync: false
       - key: BREVO_SENDER_NAME
         value: MATA-PAY ADMIN
+      - key: BREVO_CUSTOMER_VERIFICATION_TEMPLATE_ID
+        value: "1"

@@ -1,7 +1,7 @@
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
-import { SavingsAccountsService } from './savings-accounts.service';
 import { CustomerAuthenticatedRequest } from './customer-authenticated-request';
+import { SavingsAccountsService } from './savings-accounts.service';
 
 describe('CustomersController API contract', () => {
   let controller: CustomersController;
@@ -115,18 +115,24 @@ describe('CustomersController API contract', () => {
     expect(customers.updateProfile).toHaveBeenCalledWith('customer-1', update);
   });
 
-  it('scopes savings account listing and opening to the authenticated customer', async () => {
+  it('lists savings accounts only for the authenticated customer', async () => {
     const request = {
       customerPrincipal: { customerId: 'customer-1', sessionId: 'session-1' },
     } as CustomerAuthenticatedRequest;
-    const opened = { productType: 'SIMPLE' as const };
-    savingsAccounts.listForCustomer.mockResolvedValue([]);
-    savingsAccounts.openForCustomer.mockResolvedValue({ id: 'savings-1' });
+    savingsAccounts.listForCustomer.mockResolvedValue([{ id: 'savings-1' }]);
 
-    await expect(controller.listOwnSavingsAccounts(request)).resolves.toEqual([]);
-    await expect(controller.openOwnSavingsAccount(opened, request)).resolves.toEqual({ id: 'savings-1' });
-
+    await expect(controller.listOwnSavingsAccounts(request)).resolves.toEqual([{ id: 'savings-1' }]);
     expect(savingsAccounts.listForCustomer).toHaveBeenCalledWith('customer-1');
+  });
+
+  it('opens the requested savings product for the authenticated customer', async () => {
+    const request = {
+      customerPrincipal: { customerId: 'customer-1', sessionId: 'session-1' },
+    } as CustomerAuthenticatedRequest;
+    savingsAccounts.openForCustomer.mockResolvedValue({ id: 'savings-2' });
+    const body = { productType: 'SIMPLE' as const };
+
+    await expect(controller.openOwnSavingsAccount(body, request)).resolves.toEqual({ id: 'savings-2' });
     expect(savingsAccounts.openForCustomer).toHaveBeenCalledWith('customer-1', 'SIMPLE');
   });
 

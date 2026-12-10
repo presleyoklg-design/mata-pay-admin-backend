@@ -21,6 +21,8 @@
     "db:seed": "prisma db seed",
     "provision:admin": "ts-node scripts/provision-admin.ts",
     "check:bootstrap": "tsc --noEmit --target ES2022 --module commonjs --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks scripts/provision-admin.ts src/modules/audit/audit-event.ts",
+    "reset:sa-password": "ts-node scripts/reset-sa-password.ts",
+    "check:sa-reset": "tsc --noEmit --target ES2022 --module commonjs --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks scripts/reset-sa-password.ts src/modules/audit/audit-event.ts",
     "verify:sa-password": "ts-node scripts/verify-sa-password.ts",
     "check:verify-sa-password": "tsc --noEmit --target ES2022 --module commonjs --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks scripts/verify-sa-password.ts"
   },
