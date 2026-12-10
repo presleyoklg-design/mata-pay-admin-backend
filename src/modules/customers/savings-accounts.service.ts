@@ -14,6 +14,12 @@ const accountSelect = {
   createdAt: true,
 } as const;
 
+type CustomerEligibility = {
+  status: string;
+  emailVerifiedAt: Date | null;
+  birthDate: Date | null;
+};
+
 @Injectable()
 export class SavingsAccountsService {
   constructor(
@@ -21,14 +27,35 @@ export class SavingsAccountsService {
     private readonly audit: AuditService,
   ) {}
 
-  async listForCustomer(customerId: string) {
-    const customer = await this.prisma.customerAccount.findUnique({
-      where: { id: customerId },
-      select: { status: true, emailVerifiedAt: true },
-    });
+  private assertCustomerEligible(customer: CustomerEligibility | null): void {
     if (!customer || customer.status !== 'ACTIVE' || !customer.emailVerifiedAt) {
       throw new UnauthorizedException('Compte client indisponible.');
     }
+
+    const birthDate = customer.birthDate;
+    if (!(birthDate instanceof Date) || !Number.isFinite(birthDate.getTime()) ||
+      birthDate.getTime() > Date.now()) {
+      throw new UnauthorizedException('Compte client non éligible.');
+    }
+
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    if (today.getUTCMonth() < birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() &&
+        today.getUTCDate() < birthDate.getUTCDate())) {
+      age--;
+    }
+    if (age < 18) {
+      throw new UnauthorizedException('L’accès aux comptes d’épargne est réservé aux personnes majeures.');
+    }
+  }
+
+  async listForCustomer(customerId: string) {
+    const customer = await this.prisma.customerAccount.findUnique({
+      where: { id: customerId },
+      select: { status: true, emailVerifiedAt: true, birthDate: true },
+    });
+    this.assertCustomerEligible(customer);
 
     return this.prisma.savingsAccount.findMany({
       where: { customerAccountId: customerId },
@@ -42,11 +69,9 @@ export class SavingsAccountsService {
       return await this.prisma.$transaction(async tx => {
         const customer = await tx.customerAccount.findUnique({
           where: { id: customerId },
-          select: { status: true, emailVerifiedAt: true },
+          select: { status: true, emailVerifiedAt: true, birthDate: true },
         });
-        if (!customer || customer.status !== 'ACTIVE' || !customer.emailVerifiedAt) {
-          throw new UnauthorizedException('Compte client indisponible.');
-        }
+        this.assertCustomerEligible(customer);
 
         const existing = await tx.savingsAccount.findFirst({
           where: { customerAccountId: customerId, productType, status: 'ACTIVE' },
