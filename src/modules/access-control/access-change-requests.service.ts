@@ -20,6 +20,7 @@ import { AssignmentWorkflow } from './assignment-workflow';
 
 const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const APPROVAL_PERMISSION = 'admin.access.requests.approve';
+const CANCEL_PERMISSION = 'admin.access.requests.cancel';
 
 const REQUIRED_PERMISSION: Record<AccessChangeKind, string> = {
   ROLE_ASSIGN: 'admin.roles.assign',
@@ -367,7 +368,7 @@ export class AccessChangeRequestsService {
     const auditRequestId = randomUUID();
     return this.prisma.$transaction(async (tx) => {
       const rejected = await tx.accessChangeRequest.updateMany({
-        where: { id, status: AccessChangeRequestStatus.REQUESTED },
+        where: { id, status: AccessChangeRequestStatus.REQUESTED, expiresAt: { gt: now } },
         data: {
           status: AccessChangeRequestStatus.REJECTED,
           rejectedByAccountId: actor.accountId,
@@ -390,6 +391,9 @@ export class AccessChangeRequestsService {
   }
 
   async cancel(id: string, actor: AdminAuthenticatedPrincipal) {
+    if (actor.status !== 'ACTIVE' || !actor.permissions.includes(CANCEL_PERMISSION)) {
+      throw new ForbiddenException('Un compte actif disposant de la permission d’annulation est requis.');
+    }
     const request = await this.prisma.accessChangeRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException('Demande de modification introuvable.');
     const decision = this.workflow.evaluate(
@@ -409,7 +413,7 @@ export class AccessChangeRequestsService {
     const auditRequestId = randomUUID();
     return this.prisma.$transaction(async (tx) => {
       const cancelled = await tx.accessChangeRequest.updateMany({
-        where: { id, status: AccessChangeRequestStatus.REQUESTED },
+        where: { id, status: AccessChangeRequestStatus.REQUESTED, expiresAt: { gt: new Date() } },
         data: { status: AccessChangeRequestStatus.CANCELLED },
       });
       if (cancelled.count !== 1) throw new ConflictException('La demande a déjà été traitée.');
