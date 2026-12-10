@@ -12,6 +12,7 @@ import { SecurityIncidentsModule } from './modules/security-incidents/security-i
 import { CustomersModule } from './modules/customers/customers.module';
 import { CashModule } from './modules/cash/cash.module';
 import { SuperAdminModule } from './modules/super-admin/super-admin.module';
+import { PendingRequestExpiryModule } from './modules/request-expiry/pending-request-expiry.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SuperAdminModule } from './modules/super-admin/super-admin.module';
     CustomersModule,
     CashModule,
     SuperAdminModule,
+    PendingRequestExpiryModule,
   ],
   controllers: [AppController],
   providers: [
