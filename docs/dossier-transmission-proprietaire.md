@@ -1,7 +1,8 @@
 # MATA-PAY ADMIN — dossier de transmission au propriétaire
 
 **Branche de référence :** `stabilisation-pwa`  
-**Dépôt :** `presleyoklg-design/mata-pay-admin-backend`  
+**Dépôt de référence CI/ADMIN :** `presleyoklg-design/mata-pay-admin-backend` (branche `stabilisation-pwa`)  
+**Source actuellement configurée pour l'API Render :** `pom-group1/mata-pay-admin-backend` sur GitLab, branche `stabilisation-pwa` (déploiement automatique désactivé ; déploiement manuel). Les deux dépôts doivent être synchronisés et comparés avant toute évolution du backend : les tests GitHub ne prouvent pas à eux seuls que le commit testé est celui exécuté par Render.  
 **Portail ADMIN :** https://presleyoklg-design.github.io/mata-pay-admin-backend/  
 **API :** https://mata-pay-admin-api-33bj.onrender.com  
 **État financier :** simulation uniquement — aucune opération financière réelle n'est autorisée.
@@ -93,7 +94,8 @@ Ne pas relancer le provisionnement du premier Super Admin pour une opération or
 - Commit de correction des tests PostgreSQL : `cf23b5a1f56150467b5f01b312b8fcc83179bf73`.
 - Workflow « Backend quality checks » : terminé avec succès ; migrations, validation Prisma, compilation TypeScript et tests unitaires/intégration PostgreSQL réussis.
 - Workflow « Deploy MATA-PAY ADMIN prototype » : terminé avec succès pour le même commit.
-- Ces résultats valident les contrôles automatisés exécutés dans CI ; ils ne remplacent pas une recette fonctionnelle par le propriétaire ni un audit de sécurité indépendant.
+- Dernier déploiement Render observé pour l'API : état `live`, terminé le 10 décembre 2026 à 12:04 UTC, depuis le dépôt GitLab connecté (commit `97ae3f56e15ebf0cc1f2b457528ef0f0786075fc`). Ce déploiement n'est pas le commit GitHub des tests d'intégration ; conserver la distinction entre les deux sources.
+- Ces résultats valident les contrôles automatisés exécutés en CI et l'état `live` du dernier déploiement Render observé ; ils ne remplacent pas une recette fonctionnelle par le propriétaire ni un audit de sécurité indépendant.
 
 ## 10. Liens utiles
 
