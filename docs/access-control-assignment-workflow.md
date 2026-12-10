@@ -1,65 +1,62 @@
-# MATA-PAY ADMIN — Circuit des demandes de privilèges
+# MATA-PAY ADMIN — Politique de transition des demandes de privilèges
 
-**Statut : spécification technique préparatoire — non activée, sans persistance et sans attribution réelle de droits.**
+**Statut :** règles de transition implémentées sous forme de politique pure ; le circuit complet de gestion des demandes n'est pas fourni par cette classe.
 
-## 1. Objet
+## 1. Objet et portée
 
-Ce circuit encadre les demandes d'attribution ou de révocation de rôles et de permissions. Il complète le catalogue atomique et les règles de contrôle. Il ne décide pas encore quels rôles peuvent approuver quelles opérations : cette matrice doit être validée séparément.
+Le fichier `src/modules/access-control/assignment-workflow.ts` définit les transitions permises pour une demande d'attribution ou de révocation de rôle ou de permission.
 
-## 2. Cycle de vie
+Cette classe ne stocke pas les demandes et ne réalise pas à elle seule l'authentification, l'autorisation serveur, l'audit ou l'écriture des droits en base. Elle doit être intégrée à un service applicatif qui effectue ces contrôles avant toute opération.
 
-| Statut | Signification | Transition autorisée |
+## 2. États et transitions
+
+| Statut | Signification | Transition prévue |
 |---|---|---|
-| REQUESTED | Demande déposée et en attente | APPROVED, REJECTED, CANCELLED ou EXPIRED |
-| APPROVED | Approbation indépendante enregistrée | APPLIED ou EXPIRED |
+| REQUESTED | Demande en attente | APPROVED, REJECTED, CANCELLED ou EXPIRED |
+| APPROVED | Demande approuvée, en attente d'application | APPLIED ou EXPIRED |
 | REJECTED | Demande refusée | Aucune |
-| CANCELLED | Demande annulée par son demandeur avant décision | Aucune |
-| APPLIED | Opération exécutée par le processus serveur après validation | Aucune |
-| EXPIRED | Délai dépassé avant exécution | Aucune |
+| CANCELLED | Demande annulée par le demandeur | Aucune |
+| APPLIED | Changement appliqué par le système | Aucune |
+| EXPIRED | Demande arrivée à expiration | Aucune |
 
-Une demande approuvée n'est pas encore un droit actif. L'application effective doit être réalisée par le backend, après revalidation des autorisations, du périmètre et de la validité de la demande.
+La politique vérifie la validité de la date d'expiration et de l'heure courante. Une demande arrivée à expiration ne peut pas être approuvée, rejetée, annulée ou appliquée par les transitions ordinaires ; l'expiration est une action réservée au système.
 
-## 3. Séparation des tâches
+## 3. Séparation des tâches vérifiée par la politique
 
-- Le demandeur ne peut pas approuver sa propre demande.
-- Le compte qui recevra le privilège ne peut pas approuver cette demande.
-- L'approbateur doit être un compte humain authentifié, actif et autorisé par une permission distincte.
-- L'identité de l'approbateur doit être liée à l'identité authentifiée côté serveur ; un identifiant transmis par le client ne suffit pas.
-- L'application du changement est réservée au processus serveur après approbation valide.
-- Une demande expirée ne peut plus être approuvée ni appliquée.
-- Le demandeur peut annuler sa demande tant qu'elle est en attente ; une demande déjà décidée ne peut pas être annulée par ce mécanisme.
+- Seul un acteur humain peut approuver ou rejeter.
+- Le demandeur ne peut pas approuver ou rejeter sa propre demande.
+- Le compte cible ne peut pas approuver une demande qui le concerne.
+- Seul le demandeur peut annuler.
+- Seul un acteur système peut appliquer une demande approuvée.
+- Seul un acteur système peut faire passer une demande à l'état EXPIRED.
+- L'application exige une demande APPROVED et un approbateur distinct du demandeur et du compte cible.
 
-## 4. Informations à conserver lors d'une future implémentation
+Ces règles portent sur les identifiants et le type d'acteur fournis à la politique. L'appelant doit impérativement garantir que ces données proviennent d'une identité et d'un processus de confiance.
 
-Chaque demande devra notamment conserver :
-- un identifiant unique ;
-- le type d'opération (attribution ou révocation, rôle ou permission) ;
-- le compte cible et le périmètre exact ;
-- l'identité du demandeur ;
-- le motif détaillé et la justification ;
-- les dates de création et d'expiration ;
-- l'identité de l'approbateur ou du décideur et sa décision ;
-- l'horodatage de chaque transition ;
-- l'état avant et après application ;
-- la référence de l'événement d'audit correspondant.
+## 4. Contrôles qui doivent être assurés par le service intégrateur
 
-Les événements d'audit devront être append-only du point de vue applicatif, protégés contre la modification par les personnes concernées et accessibles au contrôle indépendant selon le périmètre autorisé.
+Avant toute décision ou application, le service intégrateur doit encore garantir :
+- l'authentification de l'acteur humain et la vérification de son statut actif ;
+- la permission dédiée pour approuver ou rejeter ;
+- l'autorisation du périmètre organisationnel ;
+- la persistance fiable des demandes et de chaque transition ;
+- la journalisation d'audit persistante ;
+- l'application atomique du changement de rôle ou de permission ;
+- l'idempotence et la protection contre les modifications concurrentes ;
+- le traitement planifié des demandes expirées.
 
-## 5. Contrôles obligatoires avant application
+## 5. Données à conserver lors de l'implémentation complète
 
-Le backend devra refaire les contrôles au moment de l'application : compte approbateur toujours actif, permission d'approbation toujours valide, séparation demandeur/approbateur/cible, périmètre toujours autorisé, demande non expirée, opération encore cohérente avec l'état courant. Une approbation ancienne ne doit pas devenir un passe-droit après modification des droits ou du périmètre.
+Prévoir au minimum un identifiant de demande, le type d'opération, le compte cible, le périmètre, le demandeur, le motif, les dates de création et d'expiration, l'approbateur, la décision, les horodatages de transition, l'état avant/après et la référence de l'événement d'audit.
 
-Les opérations sensibles devront être protégées contre les doubles exécutions (idempotence) et les changements concurrents (contrôle de version ou mécanisme équivalent).
+## 6. État de mise en œuvre
 
-## 6. Limites de cette étape
+La politique de transition et ses tests unitaires existent. Ils ne démontrent pas à eux seuls l'existence d'un workflow persistant complet.
 
-Le code actuel est une politique pure de transition d'état. Il ne fournit pas encore :
-- l'authentification ou la vérification des sessions ;
-- le stockage des demandes ;
-- la validation de la permission spécifique de l'approbateur ;
-- la journalisation persistante ;
-- l'exécution atomique des changements ;
-- les notifications ;
-- l'interface d'approbation.
+Le contrôleur actuellement examiné expose le catalogue des rôles et permissions. Les routes de demande, d'approbation, de rejet, d'annulation et d'application ne doivent pas être considérées comme disponibles sur la seule base de cette spécification.
 
-Aucun rôle ni permission n'est attribué automatiquement. Les correspondances SA, DG, ADM, RS, AG, CI, SEC et AC avec les permissions, ainsi que les niveaux P1 à P4, restent à valider avant activation.
+Aucune attribution de rôle ou permission n'est créée automatiquement. Les correspondances SA, DG, ADM, RS, AG, CI, SEC et AC avec les permissions, ainsi que les niveaux P1 à P4, restent à approuver avant activation.
+
+## 7. Restriction financière
+
+Toutes les opérations financières de MATA-PAY restent en mode simulation. Cette politique d'accès ne constitue pas une autorisation d'exécuter des opérations réelles.
