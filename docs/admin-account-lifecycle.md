@@ -1,6 +1,6 @@
 # MATA-PAY ADMIN — cycle de vie des comptes administratifs
 
-**État : première implémentation backend sur `refonte-professionnelle`. Les permissions sont dans le catalogue mais aucune n'est attribuée automatiquement à un rôle.**
+**État : services et routes backend présents sur `stabilisation-pwa`. Les permissions sont dans le catalogue mais aucune n'est attribuée automatiquement à un rôle.**
 
 ## Transitions contrôlées
 
@@ -36,6 +36,8 @@ Le seed enregistre uniquement le vocabulaire des permissions. Il ne donne aucun 
 
 - Le premier compte SA doit être initialisé par une procédure exceptionnelle indépendante ; le script de provisionnement ordinaire crée seulement un compte PENDING sans rôle.
 - Les périmètres organisationnels ne sont pas encore modélisés. Pour éviter une fuite globale, la liste ne montre pas toutes les demandes en attente à un approbateur ; seules les demandes liées au compte sont consultables.
-- La création de comptes ordinaires par le portail, l'invitation et la définition du mot de passe initial restent à construire.
+- Le service d'invitations administratives existe : il exclut le rôle SA des invitations ordinaires, crée les comptes invités en statut PENDING et prépare une demande séparée d'attribution du rôle.
+- Le parcours d'invitation et d'acceptation doit encore être vérifié de bout en bout dans l'environnement déployé.
 - La réinitialisation de la 2FA doit suivre un circuit indépendant et audité.
-- Les écrans du prototype ne sont pas encore reliés à ces endpoints.
+- Les écrans du prototype ne sont pas encore tous reliés à ces endpoints.
+- Aucun worker périodique d'expiration des demandes de cycle de vie n'a été confirmé ; l'expiration est vérifiée lors des décisions.
