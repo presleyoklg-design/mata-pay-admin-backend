@@ -6,7 +6,7 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
 
 ## Périmètre et branche
 
-- Branche de travail : `stabilisation-pwa`.
+- Branche de travail : `refonte-professionnelle`.
 - Ne pas effectuer les évolutions de cette refonte sur `main`.
 - Le prototype d'interface se trouve dans `prototype/`.
 - L'API backend NestJS se trouve dans `src/`.
@@ -25,7 +25,7 @@ Backend central modulaire du portail administratif MATA-PAY. Ce dépôt est dist
    ```bash
    git clone https://github.com/presleyoklg-design/mata-pay-admin-backend.git
    cd mata-pay-admin-backend
-   git switch stabilisation-pwa
+   git switch refonte-professionnelle
    ```
 
 2. Installer les dépendances :
@@ -123,7 +123,7 @@ Routes :
 ### Permissions, audit et prototype
 
 - Les permissions effectives doivent être accordées et contrôlées côté serveur. Ne jamais faire confiance aux rôles, permissions ou identifiants d'acteur envoyés par le navigateur.
-- Le catalogue présente les huit profils SA, DG, ADM, RS, AG, CI, SEC et AC. Il ne constitue pas une matrice d'attribution : aucun droit ne doit être déduit du seul nom d'un rôle. Les permissions doivent être attribuées et vérifiées côté serveur après validation formelle.
+- Les politiques documentées pour SA, DG, ADM, RS, AG, CI, SEC et AC doivent rester conformes à la matrice approuvée ; une documentation seule ne prouve pas qu'un circuit complet fonctionne.
 - Le prototype HTML conserve des données locales de démonstration. Le stockage navigateur n'est pas une piste d'audit inviolable et ne remplace pas l'API.
 - Les données et actions financières restent exclusivement simulées.
 
@@ -133,7 +133,7 @@ Routes :
 - Les dépendances transitives vulnérables identifiées dans cette branche sont surchargées vers des versions corrigées : `deepmerge-ts` 8.x, `effect` 3.22.1 ou ultérieure et `mysql2` 3.23.1 ou ultérieure. Les commandes Prisma (validation, génération, migrations), la compilation et les tests doivent confirmer la compatibilité de ces surcharges.
 - Le contrôle CI échoue désormais sur les vulnérabilités critiques et élevées. Les vulnérabilités modérées ou faibles restent visibles comme avertissements ; l'outil de développement `@nestjs/cli` 11.x et ses dépendances doivent encore être mis à niveau sans casser l'alignement NestJS.
 - **Transition à prévoir :** Prisma 6 n'est plus maintenu depuis novembre 2026. Une migration contrôlée vers Prisma 7 doit être planifiée et testée séparément ; ne pas faire de mise à niveau majeure automatique sur la branche de travail.
-- Vérifier la présence et l'alignement du lockfile npm avant toute installation ou publication reproductible ; la CI doit utiliser le lockfile validé.
+- Le dépôt ne contient pas encore de `package-lock.json` versionné. Les installations CI ne sont donc pas encore totalement reproductibles ; générer, vérifier puis versionner un lockfile validé reste un point de finalisation.
 
 ## Initialisation contrôlée du premier Super Admin
 
@@ -166,13 +166,11 @@ Le script refuse de s'exécuter si un compte porte déjà le rôle SA, si le rô
 
 ## Déploiement du prototype
 
-Le workflow GitHub Pages de cette branche publie le contenu de `prototype/`. Les déclencheurs exacts sont définis dans `.github/workflows/` ; vérifier l'exécution correspondante dans Actions avant de considérer le site comme mis à jour.
+Le workflow GitHub Pages de cette branche est déclenché par les changements dans `prototype/` ou dans son propre fichier de workflow, ainsi que par un lancement manuel. Le workflow publie uniquement le contenu de `prototype/`. Un déploiement réussi doit être confirmé dans l'onglet Actions avant de considérer le site comme mis à jour.
 
 ## Documentation
 
-- [Dossier de transmission au propriétaire](docs/dossier-transmission-proprietaire.md)
-
-- [Feuille de route de la refonte](docs/stabilisation-pwa-roadmap.md)
+- [Feuille de route de la refonte](docs/refonte-professionnelle-roadmap.md)
 - [Matrice des permissions](docs/access-control-permission-matrix.md)
 - [Circuit d'attribution des accès](docs/access-control-assignment-workflow.md)
 - [Authentification administrateur](docs/admin-authentication.md)

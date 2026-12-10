@@ -59,39 +59,41 @@ export class AuditService {
   }
 
   /**
-   * Records an event using trusted server-side context.
-   * A concurrent chain update fails closed; callers must reload and retry
-   * the complete business/audit operation rather than append to a stale head.
+   * Records an append-only event using trusted server-side context.
+   * If another writer advances the chain first, reload the head and retry
+   * with a newly created event so the audit trail remains strictly linked.
    */
   async record(input: RecordAuditInput): Promise<AuditEvent> {
-    let previousEventHash: string | null;
-    try {
-      previousEventHash = await this.store.getHeadHash();
-    } catch {
-      throw new InternalServerErrorException('AUDIT_READ_HEAD_FAILED');
-    }
+    const maxAttempts = 3;
 
-    const event = createAuditEvent({
-      ...input,
-      eventId: randomUUID(),
-      occurredAt: new Date().toISOString(),
-      previousEventHash,
-    });
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      let previousEventHash: string | null;
+      try {
+        previousEventHash = await this.store.getHeadHash();
+      } catch {
+        throw new InternalServerErrorException('AUDIT_READ_HEAD_FAILED');
+      }
 
-    let appended: boolean;
-    try {
-      appended = await this.store.appendIfHeadMatches(
-        event,
+      const event = createAuditEvent({
+        ...input,
+        eventId: randomUUID(),
+        occurredAt: new Date().toISOString(),
         previousEventHash,
-      );
-    } catch {
-      throw new InternalServerErrorException('AUDIT_WRITE_FAILED');
+      });
+
+      let appended: boolean;
+      try {
+        appended = await this.store.appendIfHeadMatches(
+          event,
+          previousEventHash,
+        );
+      } catch {
+        throw new InternalServerErrorException('AUDIT_WRITE_FAILED');
+      }
+
+      if (appended) return event;
     }
 
-    if (!appended) {
-      throw new InternalServerErrorException('AUDIT_CHAIN_CONFLICT');
-    }
-
-    return event;
+    throw new InternalServerErrorException('AUDIT_CHAIN_CONFLICT');
   }
 }

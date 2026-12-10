@@ -56,14 +56,30 @@ describe('AuditService', () => {
     );
   });
 
-  it('fails closed when another writer changes the chain head concurrently', async () => {
+  it('reloads the chain head and retries after a concurrent append', async () => {
+    const firstHead = 'a'.repeat(64);
+    const secondHead = 'b'.repeat(64);
+    store.getHeadHash
+      .mockResolvedValueOnce(firstHead)
+      .mockResolvedValueOnce(secondHead);
+    store.appendIfHeadMatches
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    const event = await service.record(input);
+
+    expect(store.getHeadHash).toHaveBeenCalledTimes(2);
+    expect(store.appendIfHeadMatches).toHaveBeenCalledTimes(2);
+    expect(event.previousEventHash).toBe(secondHead);
+  });
+
+  it('fails closed after repeated concurrent chain updates', async () => {
     store.appendIfHeadMatches.mockResolvedValue(false);
 
-    const operation = service.record(input);
-    await expect(operation).rejects.toBeInstanceOf(
+    await expect(service.record(input)).rejects.toBeInstanceOf(
       InternalServerErrorException,
     );
-    await expect(operation).rejects.toThrow('AUDIT_CHAIN_CONFLICT');
+    await expect(service.record(input)).rejects.toThrow('AUDIT_CHAIN_CONFLICT');
   });
 
   it('fails closed when the chain head cannot be read', async () => {

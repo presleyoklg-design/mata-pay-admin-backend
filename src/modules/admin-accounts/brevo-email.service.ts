@@ -9,11 +9,11 @@ export class BrevoEmailService {
 
   async sendCustomerVerificationCode(to: string, code: string): Promise<string> {
     const apiKey = this.config.get<string>('BREVO_API_KEY');
-    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL');
-    const senderName = this.config.get<string>('BREVO_SENDER_NAME') || 'MATA-PAY';
+    const templateIdRaw = this.config.get<string>('BREVO_CUSTOMER_VERIFICATION_TEMPLATE_ID');
+    const templateId = Number(templateIdRaw);
 
-    if (!apiKey || !senderEmail || !/^\S+@\S+\.\S+$/.test(senderEmail)) {
-      this.logger.error('Configuration Brevo client incomplète : clé API ou adresse expéditeur absente/invalide.');
+    if (!apiKey || !templateIdRaw || !Number.isSafeInteger(templateId) || templateId <= 0) {
+      this.logger.error('Configuration Brevo client incomplète : clé API ou modèle de vérification absent/invalide.');
       throw new ServiceUnavailableException('Le service e-mail n’est pas configuré.');
     }
 
@@ -21,12 +21,11 @@ export class BrevoEmailService {
     try {
       response = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey ?? '' },
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
         body: JSON.stringify({
-          sender: { name: senderName, email: senderEmail },
           to: [{ email: to }],
-          subject: 'Vérification de votre adresse e-mail — MATA-PAY',
-          textContent: `Votre code de vérification MATA-PAY est : ${code}. Il expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.`,
+          templateId,
+          params: { code, expires_in: 10 },
         }),
         signal: AbortSignal.timeout(10_000),
       });
@@ -62,7 +61,7 @@ export class BrevoEmailService {
         headers: {
           accept: 'application/json',
           'content-type': 'application/json',
-          'api-key': apiKey ?? '',
+          'api-key': apiKey,
         },
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
@@ -89,6 +88,7 @@ export class BrevoEmailService {
     }
     return payload.messageId;
   }
+
   async sendAdminInvitation(to: string, acceptUrl: string, roleCode: string, expiresAt: Date): Promise<string> {
     const apiKey = this.config.get<string>('BREVO_API_KEY');
     const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL');
@@ -100,7 +100,7 @@ export class BrevoEmailService {
     try {
       response = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey ?? '' },
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
           to: [{ email: to }],
@@ -113,7 +113,7 @@ export class BrevoEmailService {
             `Cette invitation expire le ${expiresAt.toISOString()}.`,
             'Le compte restera en attente de validation après l’envoi du formulaire.',
             'Si vous n’attendiez pas cette invitation, ignorez ce message.',
-          ].join('\n\n'),
+          ].join('\\n\\n'),
         }),
         signal: AbortSignal.timeout(10_000),
       });
@@ -127,5 +127,4 @@ export class BrevoEmailService {
     }
     return payload.messageId;
   }
-
 }
