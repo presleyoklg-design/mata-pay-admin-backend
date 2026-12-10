@@ -644,19 +644,39 @@ function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast(
 
 function getCurrentProfileId(){return localStorage.getItem("mata-pay-current-profile-id")||"DG"}
 function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||(getCurrentProfileId()==="DG"?localStorage.getItem("mata-pay-admin-profile-photo")||"":"")}catch{return ""}}
+function getApiProfileDisplay(){
+ if(!apiAccessToken||!apiProfile)return null;
+ const roles=Array.isArray(apiProfile.roles)?apiProfile.roles:[];
+ const role=roles.map(item=>item?.name||item?.code).filter(Boolean).join(" · ")||"Administrateur";
+ const initials=roles.map(item=>item?.code).filter(Boolean).join("").slice(0,2).toUpperCase()||"AD";
+ return {name:apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié",role,initials};
+}
 function paintAdminPhoto(){
- const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
- ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
- const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile?.role||"Direction générale";
+ const authenticated=getApiProfileDisplay();
+ const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId);
+ const name=authenticated?.name||profile?.name||"Direction générale";
+ const photo=authenticated?"":getAdminPhoto();
+ const initials=authenticated?.initials||name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
+ ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials);el.setAttribute("aria-label",authenticated?"Profil API : "+name:"Profil de démonstration")});
+ const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;
+ const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=authenticated?.role||profile?.role||"Direction générale";
 }
 function openProfileMenu(){
  document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
+ const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
+ const authenticated=getApiProfileDisplay();
+ if(authenticated){
+  const email=apiProfile.email||"Non renseigné";
+  const status=apiProfile.status||"Non renseigné";
+  const emailVerified=apiProfile.emailVerified===true?"Oui":apiProfile.emailVerified===false?"Non":"Non renseigné";
+  n.innerHTML="<h3>Mon profil</h3><p><b>Identifiant professionnel :</b> "+esc(authenticated.name)+"</p><p><b>Rôle vérifié par l’API :</b> "+esc(authenticated.role)+"</p><p><b>Statut du compte :</b> "+esc(status)+"</p><p><b>E-mail :</b> "+esc(email)+"</p><p><b>E-mail vérifié :</b> "+emailVerified+"</p><p class='helper'>Cette identité provient du backend. Elle est indépendante du profil de démonstration local.</p><button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
+  document.body.append(n);return;
+ }
  const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),photo=getAdminPhoto(),name=profile?.name||"Direction générale";
  const options=[{id:"DG",name:"Direction générale"},...(store.users||[]).map(x=>({id:String(x.id),name:x.name+" — "+x.role}))];
- const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
  const select='<label for="profile-account-select">Compte de démonstration</label><select id="profile-account-select" class="profile-account-select">'+options.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===profileId?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
  const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG");
- n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil. Le prototype ne dispose pas encore d’une authentification ni d’une synchronisation entre appareils.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
+ n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
 function nextId(prefix,items=[]){
@@ -1613,7 +1633,7 @@ function renderApiAuth(stage,error=""){
   <div class="api-recovery-list">${(window.__mataRecoveryCodes||[]).map(code=>'<code>'+apiEscape(code)+'</code>').join("")}</div>
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-recovery-done">J’ai conservé les codes — revenir à la connexion</button></div>`;
 }
-function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
+function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login");paintAdminPhoto()}
 async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"omit",cache:"no-store"});
@@ -1640,6 +1660,7 @@ async function connectApiProfile(){
  const banner=document.querySelector(".demo-banner");
  if(banner)banner.innerHTML='<span class="banner-icon">i</span><div><b>Session API vérifiée — modules métier en démonstration locale</b><span>Identité et profil contrôlés par le backend. Les données RH, épargne, prêts, comptabilité et transactions affichées restent fictives et locales ; aucune action métier n’est enregistrée dans l’API.</span></div>';
  render();
+ paintAdminPhoto();
 }
 apiAuthContent.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
