@@ -39,8 +39,11 @@ Points vérifiés dans le code examiné :
 - refus par défaut : un compte doit être actif et posséder explicitement la permission exigée ;
 - les rôles du catalogue ne donnent pas automatiquement des permissions ;
 - les permissions et l'identité utilisées pour autoriser une requête proviennent de la session vérifiée côté serveur, et non de valeurs envoyées par le navigateur ;
-- une politique pure de transition des demandes existe et possède des tests unitaires : elle interdit notamment l'auto-approbation et réserve l'application à un acteur système ;
-- cette politique ne constitue pas un workflow persistant complet : elle ne réalise pas elle-même l'authentification, l'autorisation de l'approbateur, la persistance, l'audit ni l'application atomique des droits.
+- le workflow de demandes de rôles et permissions est intégré à un service Prisma persistant et à des routes ADMIN : création, consultation limitée, approbation, refus et annulation ;
+- les changements approuvés sont appliqués dans une transaction PostgreSQL sérialisable avec l'événement d'audit correspondant ;
+- l'approbation exige une permission indépendante ; le demandeur et le compte cible ne peuvent pas approuver ; les membres du rôle concerné ne peuvent pas décider d'une modification de ses permissions ;
+- le rôle SA est exclu du circuit ordinaire ; les demandes expirent après sept jours et ne peuvent pas être approuvées après leur échéance ;
+- la politique pure de transition et les tests unitaires complètent le service intégrateur.
 
 **Consigne de transmission :** ne pas attribuer de nouveaux droits et ne pas activer de matrice rôle-permission sur la seule base des noms de profils ou de la documentation. La matrice doit être formellement approuvée, avec périmètres organisationnels et séparation des tâches.
 
@@ -49,7 +52,7 @@ Points vérifiés dans le code examiné :
 1. **Matrice d'habilitations :** valider formellement les permissions par profil, les niveaux de criticité et les périmètres organisationnels. À ce stade, les rôles sont refusés par défaut en l'absence d'attribution explicite.
 2. **Périmètres :** les limites organisationnelles ne sont pas encore modélisées ; ne pas ouvrir un annuaire ou une file globale de demandes à des personnes non expressément autorisées.
 3. **Comptes administrateurs :** terminer et tester les procédures de création, suspension, réactivation et révocation.
-4. **Demandes expirées :** ajouter un traitement planifié et sa journalisation automatique.
+4. **Demandes expirées :** ajouter un traitement planifié commun aux demandes de privilèges et de cycle de vie, avec journalisation automatique. Les contrôles d'expiration existent lors des décisions, mais aucun worker périodique n'a été confirmé.
 5. **Transactions PostgreSQL :** réaliser des tests d'intégration démontrant le rollback réel des changements d'accès et des événements d'audit.
 6. **Sécurité indépendante :** vérifier la récupération de compte et de 2FA, les sessions concurrentes, la révocation, les en-têtes, CORS, HTTPS, les sauvegardes, la restauration, la supervision et la résistance aux charges/concurrences.
 7. **Dépendances :** vérifier que le lockfile npm est présent, cohérent et utilisé par la CI ; planifier séparément une migration contrôlée de Prisma 6 vers Prisma 7.
@@ -70,17 +73,18 @@ Les secrets doivent rester dans le gestionnaire de secrets de l'environnement d'
 
 Ne pas relancer le provisionnement du premier Super Admin pour une opération ordinaire : le dépôt prévoit une procédure hors bande exceptionnelle qui refuse de s'exécuter si un rôle SA existe déjà. Toute intervention sur ce compte doit suivre une procédure contrôlée et approuvée par le propriétaire.
 
-## 7. Points documentaires à harmoniser
+## 7. État des workflows administratifs
 
-L'audit a relevé des références documentaires anciennes :
-- les documents README et contrôle d'accès indiquent désormais `stabilisation-pwa` comme branche de référence ;
-- la politique de transition des demandes est une politique pure testée, et non un workflow complet avec persistance. Le service intégrateur, les routes, l'audit transactionnel et l'application atomique restent à construire et à tester.
+- Les demandes de modification des rôles et permissions disposent d'un service persistant, de routes, de contrôles d'approbation et d'une application transactionnelle.
+- Le cycle de vie des comptes administratifs dispose également d'un service et de routes pour ACTIVATE, SUSPEND, REACTIVATE et DISABLE ; la suspension et la désactivation révoquent les sessions.
+- Les invitations administratives disposent d'un parcours d'invitation et d'acceptation ; les comptes invités restent PENDING et l'attribution de rôle passe par une demande séparée.
+- Les interfaces du prototype ne sont pas encore toutes reliées à ces routes. La présence d'une API ne signifie pas que l'écran correspondant est opérationnel.
 
 ## 8. Ordre recommandé de la suite
 
 1. Le propriétaire confirme la gouvernance des profils et la matrice de permissions, sans activer de droits avant approbation.
-2. L'équipe implémente le workflow persistant des demandes d'accès, avec autorisation serveur, audit et application atomique, puis ajoute les tests d'intégration PostgreSQL et de rollback.
-3. L'équipe complète le cycle de vie des comptes, les périmètres et le traitement des demandes expirées.
+2. L'équipe ajoute le traitement planifié des demandes expirées et des tests d'intégration PostgreSQL/rollback pour les workflows existants.
+3. L'équipe conçoit et teste les périmètres organisationnels avant d'activer des droits pour ADM et RS ; elle relie ensuite les écrans ADMIN aux routes déjà disponibles.
 4. Un auditeur indépendant vérifie l'authentification, les autorisations, l'audit et l'exploitation.
 5. Les fonctions financières restent simulées jusqu'à autorisation formelle, conformité applicable et validation technique complète.
 
