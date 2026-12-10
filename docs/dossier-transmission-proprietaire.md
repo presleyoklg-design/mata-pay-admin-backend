@@ -52,8 +52,8 @@ Points vérifiés dans le code examiné :
 1. **Matrice d'habilitations :** valider formellement les permissions par profil, les niveaux de criticité et les périmètres organisationnels. À ce stade, les rôles sont refusés par défaut en l'absence d'attribution explicite.
 2. **Périmètres :** les limites organisationnelles ne sont pas encore modélisées ; ne pas ouvrir un annuaire ou une file globale de demandes à des personnes non expressément autorisées.
 3. **Comptes administrateurs :** terminer et tester les procédures de création, suspension, réactivation et révocation.
-4. **Demandes expirées :** ajouter un traitement planifié commun aux demandes de privilèges et de cycle de vie, avec journalisation automatique. Les contrôles d'expiration existent lors des décisions, mais aucun worker périodique n'a été confirmé.
-5. **Transactions PostgreSQL :** réaliser des tests d'intégration démontrant le rollback réel des changements d'accès et des événements d'audit.
+4. **Demandes expirées :** un worker périodique traite les demandes d'accès et de cycle de vie arrivées à échéance. Il démarre avec le module, vérifie les demandes toutes les 60 secondes, traite des lots bornés et journalise les expirations dans PostgreSQL.
+5. **Tests PostgreSQL :** les tests d'intégration exécutés en CI sur PostgreSQL 16 vérifient désormais la persistance de l'expiration d'une demande d'accès et d'une demande de cycle de vie, ainsi que leurs événements d'audit. Les tests de rollback réel des changements d'accès, de concurrence et de restauration après échec restent à compléter.
 6. **Sécurité indépendante :** vérifier la récupération de compte et de 2FA, les sessions concurrentes, la révocation, les en-têtes, CORS, HTTPS, les sauvegardes, la restauration, la supervision et la résistance aux charges/concurrences.
 7. **Dépendances :** vérifier que le lockfile npm est présent, cohérent et utilisé par la CI ; planifier séparément une migration contrôlée de Prisma 6 vers Prisma 7.
 8. **E-mail client :** tester la configuration Brevo dans l'environnement serveur et le parcours complet de vérification d'adresse.
@@ -83,12 +83,19 @@ Ne pas relancer le provisionnement du premier Super Admin pour une opération or
 ## 8. Ordre recommandé de la suite
 
 1. Le propriétaire confirme la gouvernance des profils et la matrice de permissions, sans activer de droits avant approbation.
-2. L'équipe ajoute le traitement planifié des demandes expirées et des tests d'intégration PostgreSQL/rollback pour les workflows existants.
+2. L'équipe complète les tests PostgreSQL de rollback, de concurrence et de reprise après échec pour les workflows d'accès et de cycle de vie ; le traitement périodique des expirations est déjà intégré et testé.
 3. L'équipe conçoit et teste les périmètres organisationnels avant d'activer des droits pour ADM et RS ; elle relie ensuite les écrans ADMIN aux routes déjà disponibles.
 4. Un auditeur indépendant vérifie l'authentification, les autorisations, l'audit et l'exploitation.
 5. Les fonctions financières restent simulées jusqu'à autorisation formelle, conformité applicable et validation technique complète.
 
-## 9. Liens utiles
+## 9. Vérifications CI récentes
+
+- Commit de correction des tests PostgreSQL : `cf23b5a1f56150467b5f01b312b8fcc83179bf73`.
+- Workflow « Backend quality checks » : terminé avec succès ; migrations, validation Prisma, compilation TypeScript et tests unitaires/intégration PostgreSQL réussis.
+- Workflow « Deploy MATA-PAY ADMIN prototype » : terminé avec succès pour le même commit.
+- Ces résultats valident les contrôles automatisés exécutés dans CI ; ils ne remplacent pas une recette fonctionnelle par le propriétaire ni un audit de sécurité indépendant.
+
+## 10. Liens utiles
 
 - Portail ADMIN : https://presleyoklg-design.github.io/mata-pay-admin-backend/
 - API de santé : https://mata-pay-admin-api-33bj.onrender.com/api/v1/health
