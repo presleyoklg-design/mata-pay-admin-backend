@@ -1627,7 +1627,7 @@ function renderApiAuth(stage,error=""){
   <div class="api-recovery-list">${(window.__mataRecoveryCodes||[]).map(code=>'<code>'+apiEscape(code)+'</code>').join("")}</div>
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-recovery-done">J’ai conservé les codes — revenir à la connexion</button></div>`;
 }
-function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiVerificationMode="";apiVerificationAdmins=[];apiPendingCustomers=[];const verificationNav=document.getElementById("customer-verification-nav");if(verificationNav)verificationNav.style.display="none";apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
+function lockApiSession(){try{localStorage.removeItem("mata-pay-admin-api-session-v1")}catch{}apiAccessToken="";apiChallengeToken="";apiProfile=null;apiVerificationMode="";apiVerificationAdmins=[];apiPendingCustomers=[];const verificationNav=document.getElementById("customer-verification-nav");if(verificationNav)verificationNav.style.display="none";apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
 async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"omit",cache:"no-store"});
@@ -1676,6 +1676,12 @@ async function connectApiProfile(){
  if(banner)banner.innerHTML='<span class="banner-icon">i</span><div><b>Session API vérifiée — nstration locale</b><span>Identité et profil contrôlés par le backend. Les données RH, épargne, prêts, comptabilité et transactions affichées restent fictives et locales ; aucune action métier n’est enregistrée dans l’API.</span></div>';
  render();
 }
+async function restoreApiSession(){
+ let saved=null;try{saved=JSON.parse(localStorage.getItem("mata-pay-admin-api-session-v1")||"null")}catch{}
+ if(!saved||typeof saved.accessToken!=="string"||typeof saved.apiBase!=="string"||!saved.expiresAt||Date.parse(saved.expiresAt)<=Date.now()){lockApiSession();return}
+ try{const parsed=new URL(saved.apiBase);if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")throw new Error("Origine API invalide.");apiBase=parsed.origin;apiAccessToken=saved.accessToken;await connectApiProfile()}
+ catch(error){console.warn("Restauration de session administrateur impossible.",error);lockApiSession()}
+}
 apiAuthContent.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
  if(target.id==="api-demo-open"){apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";render();return}
@@ -1700,7 +1706,7 @@ apiAuthContent.addEventListener("submit",async event=>{
    const code=document.getElementById("api-mfa-code").value.trim();
    const result=await apiRequest("/admin/auth/verify-2fa",{method:"POST",body:JSON.stringify({challengeToken:apiChallengeToken,code})});
    if(!result.accessToken)throw new Error("La vérification du deuxième facteur n’a pas retourné de session.");
-   apiAccessToken=result.accessToken;apiChallengeToken="";await connectApiProfile();
+   apiAccessToken=result.accessToken;apiChallengeToken="";localStorage.setItem("mata-pay-admin-api-session-v1",JSON.stringify({accessToken:apiAccessToken,apiBase,expiresAt:result.expiresAt}));await connectApiProfile();
   }else if(form.id==="api-mfa-enroll-form"){
    const code=document.getElementById("api-enroll-code").value.trim();
    const result=await apiRequest("/admin/auth/mfa/confirm",{method:"POST",body:JSON.stringify({code})});
@@ -1764,7 +1770,7 @@ document.getElementById("api-session-logout").addEventListener("click",async()=>
 });
 
 render();
-lockApiSession();
+restoreApiSession();
 </script>
 </body>
 </html>
