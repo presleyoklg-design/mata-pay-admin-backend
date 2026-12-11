@@ -456,7 +456,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .api-auth-error{color:#a63b3b!important;background:#fff0f0;padding:10px;border-radius:8px}
 .api-auth-note{background:#f1f6f4;border:1px solid #dbece5;padding:12px;border-radius:9px;margin:12px 0}
 .api-auth-secret{font-family:monospace;word-break:break-all;background:#f3f5f7;padding:12px;border-radius:8px;font-size:12px}
-.api-session-strip{position:fixed;z-index:120;right:16px;bottom:16px;display:none;align-items:center;gap:12px;background:#173f4b;color:#fff;padding:10px 13px;border-radius:10px;box-shadow:0 8px 30px #0003;font-size:11px}
+.api-session-strip{display:none!important;background:#173f4b;color:#fff;padding:10px 13px;border-radius:10px;box-shadow:0 8px 30px #0003;font-size:11px}
 .api-session-strip button{background:#fff;color:#173f4b;border:0;border-radius:7px;padding:7px 10px;font-weight:700}
 .api-recovery-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .api-recovery-list code{background:#f2f4f6;padding:8px;border-radius:6px;text-align:center}
@@ -1669,7 +1669,7 @@ async function connectApiProfile(){
   page="sa-center";
  }
  await loadCustomerVerificationAccess();
- apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";
+ apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="API connectée · "+label+" · ";
  const banner=document.querySelector(".demo-banner");
