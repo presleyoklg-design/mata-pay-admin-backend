@@ -268,8 +268,8 @@ export class CustomersService {
     const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
     const allowed = await this.withSerializationRetry(() => this.prisma.$transaction(async tx => {
       // Serialize resend decisions per account so concurrent requests cannot bypass quotas.
-      await tx.$queryRaw(Prisma.sql`
-        SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))
+      await tx.$queryRaw<{ lock_acquired: string }[]>(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))::text AS lock_acquired
       `);
 
       const dailyCount = await tx.customerEmailVerification.count({
