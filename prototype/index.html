@@ -1175,11 +1175,11 @@ const titles={dashboard:"Vue générale","hr-center":"Collaborateurs & RH","docu
 let store=loadStore(),page="sa-center";const content=document.getElementById("page-content");
 function persist(){const ok=saveStore(store);badges();if(!ok)toast("Stockage local indisponible : les changements ne sont peut-être pas conservés.","error");return ok}
 function badges(){
- document.getElementById("user-nav-count").textContent=store.users.length;
+ const userBadge=document.getElementById("user-nav-count");if(userBadge)userBadge.textContent=store.users.length;
  const taskBadge=document.getElementById("tasks-nav-count");if(taskBadge)taskBadge.textContent=(store.tasks||[]).filter(x=>!["Terminée","Clôturée"].includes(x.status)).length;const meetingBadge=document.getElementById("meetings-nav-count");if(meetingBadge)meetingBadge.textContent=(store.meetings||[]).filter(x=>x.status!=="Clôturée").length;const documentBadge=document.getElementById("documents-nav-count");if(documentBadge)documentBadge.textContent=(store.documents||[]).filter(x=>x.status!=="Archivé").length;
  const workflowCount=workflowItems(store).length;const workflowBadge=document.getElementById("workflow-nav-count");if(workflowBadge)workflowBadge.textContent=workflowCount;
  const notificationCount=(store.notifications||[]).filter(x=>x.status!=="Accusée réception").length;const notificationBadge=document.getElementById("notification-nav-count");if(notificationBadge)notificationBadge.textContent=notificationCount;
- document.getElementById("incident-nav-count").textContent=store.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length;
+ const incidentBadge=document.getElementById("incident-nav-count");if(incidentBadge)incidentBadge.textContent=store.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length;
  const savingsPending=(store.savingsDeposits||[]).filter(x=>x.status==="En attente").length;const savingsBadge=document.getElementById("savings-validation-count");if(savingsBadge)savingsBadge.textContent=savingsPending;
  let pending=(store.userRequests||[]).filter(x=>x.status==="En attente").length+(store.incidents||[]).filter(x=>!["Résolu","Clôturé"].includes(x.status)).length+(store.savingsDeposits||[]).filter(x=>x.status==="En attente").length;
  try{pending+=JSON.parse(localStorage.getItem("mataPayRoleAssignments")||"[]").filter(x=>x.status==="En attente de validation").length+JSON.parse(localStorage.getItem("mataPayRoleProposals")||"[]").filter(x=>x.status==="À étudier").length}catch{}
