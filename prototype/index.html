@@ -1632,7 +1632,7 @@ async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"omit",cache:"no-store"});
  let payload={};try{payload=await response.json()}catch{}
- if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;throw new Error(message||("Erreur API HTTP "+response.status))}
+ if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;const failure=new Error(message||("Erreur API HTTP "+response.status));failure.status=response.status;throw failure}
  return payload;
 }
 async function refreshCustomerVerification(){
@@ -1665,8 +1665,10 @@ async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
  apiSaOverview=null;
  if(Array.isArray(apiProfile.roles)&&apiProfile.roles.some(role=>role.code==="SA")){
-  apiSaOverview=await apiRequest("/admin/super-admin/overview",{method:"GET"});
-  page="sa-center";
+  try{
+   apiSaOverview=await apiRequest("/admin/super-admin/overview",{method:"GET"});
+   page="sa-center";
+  }catch(error){console.warn("Vue Super Admin indisponible ; la session reste authentifiée.",error);apiSaOverview=null;}
  }
  await loadCustomerVerificationAccess();
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";
@@ -1680,7 +1682,15 @@ async function restoreApiSession(){
  let saved=null;try{saved=JSON.parse(localStorage.getItem("mata-pay-admin-api-session-v1")||"null")}catch{}
  if(!saved||typeof saved.accessToken!=="string"||typeof saved.apiBase!=="string"||!saved.expiresAt||Date.parse(saved.expiresAt)<=Date.now()){lockApiSession();return}
  try{const parsed=new URL(saved.apiBase);if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")throw new Error("Origine API invalide.");apiBase=parsed.origin;apiAccessToken=saved.accessToken;await connectApiProfile()}
- catch(error){console.warn("Restauration de session administrateur impossible.",error);lockApiSession()}
+ catch(error){
+  console.warn("Restauration de session administrateur impossible.",error);
+  if(error&&[401,403].includes(error.status)){lockApiSession();}
+  else{
+   apiAccessToken="";apiProfile=null;apiSaOverview=null;
+   appShell.classList.add("api-locked");apiGate.style.display="grid";apiSessionStrip.style.display="none";
+   renderApiAuth("login","Le serveur est momentanément indisponible. Votre session est conservée sur cet appareil. Rechargez la page pour réessayer.");
+  }
+ }
 }
 apiAuthContent.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
