@@ -407,7 +407,7 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     code: 'admin.customer-verifications.read',
     description: 'Consulter les codes de confirmation client encore valides afin de finaliser une inscription.',
     risk: 'CRITICAL',
-    scope: 'AUTHORIZED_CASE',
+    scope: 'SYSTEM',
     readOnly: true,
     requiresApproval: true,
   },
