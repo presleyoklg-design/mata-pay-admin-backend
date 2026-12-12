@@ -96,6 +96,7 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
     verificationId: string;
     customerAccountId: string;
     fullName: string;
+    createdAt: Date;
     email: string;
     code: string;
     expiresAt: Date;
@@ -147,7 +148,7 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
             email: true,
             expiresAt: true,
             customerAccount: {
-              select: { id: true, fullName: true },
+              select: { id: true, fullName: true, createdAt: true },
             },
           },
         },
@@ -170,6 +171,7 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
         verificationId: row.verificationId,
         customerAccountId: row.verification.customerAccount.id,
         fullName: row.verification.customerAccount.fullName,
+        createdAt: row.verification.customerAccount.createdAt,
         email: row.verification.email,
         code: payload.code,
         expiresAt: row.verification.expiresAt,
