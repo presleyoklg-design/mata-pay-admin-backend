@@ -78,7 +78,7 @@ describe('CustomersService profile and session rules', () => {
 
     expect(result).toEqual({
       status: 'REQUEST_ACCEPTED',
-      message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+      message: 'Votre inscription est enregistrée. Le code de confirmation est disponible auprès d’un membre autorisé de MATA-PAY ADMIN et reste valable 10 minutes.',
     });
     expect(prisma.customerEmailVerification.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -106,7 +106,7 @@ describe('CustomersService profile and session rules', () => {
 
     await expect(service.register(validRegistration, '203.0.113.10')).resolves.toEqual({
       status: 'REQUEST_ACCEPTED',
-      message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+      message: 'Votre inscription est enregistrée. Le code de confirmation est disponible auprès d’un membre autorisé de MATA-PAY ADMIN et reste valable 10 minutes.',
     });
     expect(outbox.enqueue).not.toHaveBeenCalled();
   });
