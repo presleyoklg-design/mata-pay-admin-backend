@@ -471,6 +471,11 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .topbar .notification-trigger span{font-size:15px}
 .topbar .notification-trigger i{width:6px;height:6px}
 @media(max-width:760px){.topbar .notification-trigger{min-height:30px;padding:4px 7px;gap:4px;font-size:9px}}
+
+/* Ajustement — champ Accès rapide plus compact dans l’en-tête */
+.topbar .quick-nav{width:min(165px,24vw)}
+.topbar .quick-nav input{height:30px;min-height:30px;padding:5px 8px;font-size:9px;border-radius:7px}
+@media(max-width:760px){.topbar .quick-nav{width:min(132px,36vw)}.topbar .quick-nav input{height:29px;min-height:29px;font-size:8px;padding:4px 7px}}
 </style>
 </head>
 <body>
