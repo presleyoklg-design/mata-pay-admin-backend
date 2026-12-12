@@ -835,28 +835,26 @@ function settings(s){return `${head("PARAMÉTRAGE","Configuration générale","P
 function accounting(s){const amountValue=v=>{const n=Number(String(v??'').replace(/[^0-9,.-]/g,'').replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:0};const products=s.accounting.filter(x=>x.type==='Produit').reduce((t,x)=>t+amountValue(x.amount),0);const charges=s.accounting.filter(x=>x.type==='Charge').reduce((t,x)=>t+amountValue(x.amount),0);const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(n)+' FCFA';const rows=s.accounting.map(x=>`<tr data-searchable="${esc(JSON.stringify(x).toLowerCase())}"><td>${esc(x.id)}</td><td>${esc(x.date)}</td><td>${esc(x.journal)}</td><td>${esc(x.label)}</td><td>${esc(x.type)}</td><td>${esc(x.amount)}</td><td>${pill(x.status)}</td></tr>`).join("");return `${head("FINANCES","Comptabilité & finances","Registre de démonstration des écritures et contrôles.",`<button type="button" class="btn" data-action="export-readable-current">Rapport lisible</button><button type="button" class="btn" data-action="export-current">CSV ↓</button><button type="button" class="btn btn-primary" data-action="new-accounting">＋ Ajouter une écriture démo</button>`)}<div class="inline-note">Tous les montants et écritures sont fictifs. Aucun mouvement comptable réel n'est produit.</div><div class="metrics-grid">${metric("Écritures démo",s.accounting.length,"Registre local","▧")}${metric("Produits fictifs",s.accounting.filter(x=>x.type==="Produit").length,"Exemples","＋")}${metric("Charges fictives",s.accounting.filter(x=>x.type==="Charge").length,"Exemples","−")}${metric("À vérifier",s.accounting.filter(x=>x.status==="À vérifier").length,"Contrôle requis","⚑")}${metric("Total des produits",money(products),"Somme fictive","↗")}${metric("Total des charges",money(charges),"Somme fictive","↘")}${metric("Solde indicatif",money(products-charges),"Produits moins charges","＝")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Journal comptable fictif</div><div class="panel-subtitle">Ajout, recherche et export des écritures de démonstration</div></div><span class="tag">${s.accounting.length} lignes</span></div>${searchTools("Rechercher une écriture…")}<div class="table-wrap"><table class="data-table"><thead><tr><th>Référence</th><th>Date</th><th>Journal</th><th>Libellé</th><th>Nature</th><th>Montant fictif</th><th>Contrôle</th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="empty-state">Aucune écriture</td></tr>`}</tbody></table></div></section>`}
 function permissions(s){
  const roles=[
-  {code:"SA",name:"Super Administrateur",desc:"Administration technique globale et interventions exceptionnelles.",scope:"Global sous contrôle",rights:["exception","controlled","controlled","exception","exception","double","technical"]},
-  {code:"DG",name:"Direction générale",desc:"Pilotage stratégique, supervision et décisions de gouvernance.",scope:"Supervision",rights:["summary","no","no","no","no","approval","reports"]},
-  {code:"ADM",name:"Administrateur central",desc:"Gestion administrative des comptes dans son périmètre attribué.",scope:"Périmètre attribué",rights:["scope","scope","scope","scope","scope","no","scope"]},
-  {code:"RS",name:"Responsable de service",desc:"Supervision de son équipe et transmission des demandes.",scope:"Son service",rights:["scope","request","request","no","request","no","limited"]},
-  {code:"AG",name:"Agent",desc:"Accès aux tâches et données nécessaires à sa fonction.",scope:"Fonction attribuée",rights:["scope","no","no","no","no","no","no"]},
-  {code:"CI",name:"Contrôleur interne",desc:"Contrôle indépendant, consultation et audit sans administration.",scope:"Périmètre d'audit",rights:["audit","no","no","no","no","no","audit"]},
-  {code:"SEC",name:"Responsable sécurité",desc:"Gestion des incidents, vérifications et mesures préventives.",scope:"Sécurité",rights:["security","no","no","prevent","verify","no","security"]},
-  {code:"AC",name:"Agent clientèle",desc:"Traitement clientèle et signalement de comptes suspects.",scope:"Service clientèle",rights:["scope","no","no","report","self","no","no"]}
+  {code:"SA",name:"Super Administrateur",desc:"Administration technique globale et interventions exceptionnelles.",scope:"Global sous contrôle"},
+  {code:"DG",name:"Direction générale",desc:"Pilotage stratégique, supervision et décisions de gouvernance.",scope:"Supervision"},
+  {code:"ADM",name:"Administrateur central",desc:"Gestion administrative des comptes dans son périmètre attribué.",scope:"Périmètre attribué"},
+  {code:"RS",name:"Responsable de service",desc:"Supervision de son équipe et transmission des demandes.",scope:"Son service"},
+  {code:"AG",name:"Agent",desc:"Accès aux tâches et données nécessaires à sa fonction.",scope:"Fonction attribuée"},
+  {code:"CI",name:"Contrôleur interne",desc:"Contrôle indépendant, consultation et audit sans administration.",scope:"Périmètre d'audit"},
+  {code:"SEC",name:"Responsable sécurité",desc:"Gestion des incidents, vérifications et mesures préventives.",scope:"Sécurité"},
+  {code:"AC",name:"Agent clientèle",desc:"Traitement clientèle et signalement de comptes suspects.",scope:"Service clientèle"}
  ];
- const columns=["Consulter","Créer","Modifier","Suspendre","Réactiver","Privilèges","Auditer"];
- const labels={exception:"Exceptionnel",controlled:"Contrôlé",double:"Double contrôle",technical:"Technique",summary:"Synthèses",reports:"Rapports",scope:"Périmètre",request:"Demande",limited:"Limité",audit:"Audit",security:"Sécurité",prevent:"Préventif",verify:"Vérification",report:"Signalement",self:"Compte propre",approval:"Approbation",no:"—"};
- const allowed=new Set(["exception","controlled","double","technical","summary","reports","scope","request","limited","audit","security","prevent","verify","report","self","approval"]);
- const cards=roles.map(r=>'<article class="role-profile-card"><div class="role-card-top"><span class="role-avatar role-'+r.code.toLowerCase()+'">'+r.code+'</span><span class="role-count-tag">'+r.scope+'</span></div><h3>'+esc(r.name)+'</h3><p>'+esc(r.desc)+'</p><small>Profil officiel · '+r.code+'</small></article>').join("");
- const rows=roles.map(r=>'<tr><td><div class="matrix-role"><span class="role-avatar role-'+r.code.toLowerCase()+'">'+r.code+'</span><b>'+esc(r.name)+'</b></div></td><td>'+esc(r.scope)+'</td>'+r.rights.map(v=>'<td><span class="permission-mark '+(v==="no"?"is-no":"is-yes")+'" title="'+esc(labels[v])+'">'+(v==="no"?"—":"✓")+'<small>'+esc(labels[v])+'</small></span></td>').join("")+'</tr>').join("");
- const userOptions=s.users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+' · '+esc(u.role)+'</option>').join("");
- return head("GOUVERNANCE DES ACCÈS","Accès par rôle","Profils administratifs, matrice des permissions et attribution des habilitations.",'<button type="button" class="btn btn-primary" data-action="new-role-proposal">＋ Proposer un rôle</button>')+
- '<div class="role-summary-strip"><div><b>8</b><span>Profils officiels</span></div><div><b>7</b><span>Domaines de permission</span></div><div><b>1</b><span>Principe : moindre privilège</span></div><div><b>0</b><span>Permissions serveur actives dans cette démo</span></div></div>'+
- '<section class="role-section"><div class="role-section-heading"><div><h2>Profils existants</h2><p>Les huit rôles retenus pour l’organisation MATA-PAY.</p></div><span class="tag">Référentiel officiel</span></div><div class="role-profile-grid">'+cards+'</div></section>'+
- '<section class="role-section panel"><div class="role-section-heading"><div><h2>Matrice des permissions</h2><p>Lecture synthétique des droits et des conditions applicables à chaque profil.</p></div><span class="tag">8 rôles · 7 domaines</span></div><div class="permission-legend"><span><i class="legend-dot yes"></i> Permission ou action conditionnelle</span><span><i class="legend-dot no"></i> Non autorisé</span></div><div class="role-matrix-wrap"><table class="role-matrix"><thead><tr><th>Rôle / périmètre</th><th>Portée</th>'+columns.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div><p class="role-matrix-note">Une coche ne signifie pas un accès sans restriction : les conditions de périmètre, de justification, de validation distincte et de journalisation restent obligatoires.</p></section>'+
- '<div class="role-action-grid"><section class="panel role-action-panel"><div class="role-action-icon">＋</div><div><h2>Proposer un nouveau rôle</h2><p>Un rôle supplémentaire doit être justifié et examiné avant d’intégrer le référentiel officiel.</p></div><button class="btn btn-primary" type="button" data-action="new-role-proposal">Soumettre une proposition</button></section>'+
- '<section class="panel role-action-panel"><div class="role-action-icon assign">♙</div><div><h2>Attribuer un rôle</h2><p>Préparer une demande d’affectation à un compte existant, avec service et justification.</p></div><button class="btn btn-primary" type="button" data-action="new-role-assignment">Préparer une attribution</button></section></div>'+
- '<section class="panel role-governance-panel"><div class="panel-title">Règles de gouvernance obligatoires</div><div class="role-rule-grid"><div><b>Pas d’auto-élévation</b><span>Un agent ne peut pas s’attribuer ses propres privilèges.</span></div><div><b>Validation indépendante</b><span>Les rôles sensibles exigent un approbateur distinct.</span></div><div><b>Contrôle du périmètre</b><span>Les droits restent limités au service et aux missions autorisés.</span></div><div><b>Indépendance du CI</b><span>Le contrôle interne audite mais ne réactive pas les comptes.</span></div></div><p class="role-matrix-note">Prototype de démonstration : les demandes créées ici sont conservées localement sur cet appareil. L’authentification et l’application réelle des permissions nécessitent encore le backend.</p></section>';
+ const cards=roles.map(r=>'<article class="role-profile-card"><div class="role-card-top"><span class="role-avatar role-'+r.code.toLowerCase()+'">'+r.code+'</span><span class="role-count-tag">'+esc(r.scope)+'</span></div><h3>'+esc(r.name)+'</h3><p>'+esc(r.desc)+'</p><small>Profil administratif · '+r.code+'</small></article>').join("");
+ return head("GOUVERNANCE DES ACCÈS","Administrateurs & habilitations","Inviter les administrateurs, suivre les demandes et appliquer les validations indépendantes.")+
+ '<div class="role-summary-strip"><div><b>8</b><span>Profils administratifs</span></div><div><b>72 h</b><span>Validité d’une invitation</span></div><div><b>7 jours</b><span>Validité d’une demande d’accès</span></div><div><b>0</b><span>Droit attribué automatiquement</span></div></div>'+
+ '<section class="role-section"><div class="role-section-heading"><div><h2>Profils existants</h2><p>Les huit rôles retenus pour l’organisation MATA-PAY.</p></div><span class="tag">Référentiel des rôles</span></div><div class="role-profile-grid">'+cards+'</div></section>'+
+ '<section class="role-section panel"><div class="role-section-heading"><div><h2>Inviter un administrateur</h2><p>L’invitation est envoyée par e-mail. Le rôle définitif reste soumis à une validation distincte.</p></div><span class="tag">Invitation sécurisée</span></div>'+
+ '<form id="admin-invitation-form" class="admin-access-form"><div class="field"><label for="admin-invitation-email">Adresse e-mail professionnelle</label><input id="admin-invitation-email" name="email" type="email" maxlength="254" required autocomplete="email" placeholder="nom@organisation.cg"></div>'+
+ '<div class="field"><label for="admin-invitation-role">Rôle à préparer</label><select id="admin-invitation-role" name="roleCode" required><option value="">Choisir un rôle</option><option value="DG">Direction générale (DG)</option><option value="ADM">Administrateur central (ADM)</option><option value="RS">Responsable de service (RS)</option><option value="AG">Agent (AG)</option><option value="CI">Contrôleur interne (CI)</option><option value="SEC">Responsable sécurité (SEC)</option><option value="AC">Agent clientèle (AC)</option></select></div>'+
+ '<div class="field full"><p class="role-matrix-note">Le rôle SA ne peut pas être attribué par invitation. Le serveur vérifie les autorisations de l’émetteur et journalise l’opération.</p></div>'+
+ '<div class="field full"><button class="btn btn-primary" type="submit">Envoyer l’invitation</button><p id="admin-invitation-feedback" class="role-matrix-note" aria-live="polite"></p></div></form></section>'+
+ '<section class="role-section panel"><div class="role-section-heading"><div><h2>Demandes d’accès et validations</h2><p>Les attributions et retraits de rôles ou permissions passent par le circuit d’approbation indépendant.</p></div><button type="button" class="btn btn-sm" data-admin-access-action="refresh">Actualiser</button></div><div id="admin-access-live"><p class="role-matrix-note">Chargement des demandes depuis le serveur…</p></div></section>'+
+ '<section class="panel role-governance-panel"><div class="panel-title">Étapes obligatoires après une invitation</div><div class="role-rule-grid"><div><b>1. Invitation</b><span>Le destinataire reçoit un lien valable 72 heures.</span></div><div><b>2. Inscription</b><span>Le destinataire vérifie son adresse et crée ses identifiants.</span></div><div><b>3. Activation</b><span>Le compte reste en attente jusqu’à la validation de son activation.</span></div><div><b>4. Attribution du rôle</b><span>Le rôle préparé dans l’invitation doit être approuvé indépendamment.</span></div></div><p class="role-matrix-note">Aucune permission n’est accordée par cette interface en dehors des contrôles du backend. Les règles de périmètre, de non-auto-approbation et d’audit restent applicables.</p></section>';
 }
 function openRoleProposal(){openModal("Proposer un nouveau rôle",'<form id="role-proposal-form" class="form-grid"><div class="field"><label>Nom du rôle *</label><input name="name" required maxlength="70" placeholder="Ex. Responsable régional"></div><div class="field"><label>Service concerné *</label><select name="service" required>'+services.map(x=>'<option>'+esc(x)+'</option>').join("")+'</select></div><div class="field full"><label>Responsabilités et périmètre *</label><textarea name="scope" required placeholder="Décrire les missions et limites du rôle"></textarea></div><div class="field full"><label>Justification *</label><textarea name="reason" required placeholder="Pourquoi les huit rôles actuels ne suffisent-ils pas ?"></textarea></div></form><p class="helper">La proposition ne crée pas automatiquement un nouveau rôle. Elle devra être étudiée et approuvée.</p>','<button class="btn" data-action="close-modal">Annuler</button><button class="btn btn-primary" data-action="save-role-proposal">Enregistrer la proposition</button>')}
 function openRoleAssignment(){if(!store.users.length){toast("Aucun compte disponible pour une attribution.","error");return}openModal("Préparer une attribution de rôle",'<form id="role-assignment-form" class="form-grid"><div class="field full"><label>Compte concerné *</label><select name="userId" required>'+store.users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+' · '+esc(u.role)+'</option>').join("")+'</select></div><div class="field"><label>Rôle demandé *</label><select name="role" required>'+["Agent","Agent clientèle","Responsable de service","Administrateur central","Contrôleur / Auditeur","Responsable sécurité","Direction générale","Super administrateur"].map(x=>'<option>'+esc(x)+'</option>').join("")+'</select></div><div class="field"><label>Service *</label><select name="service" required>'+services.map(x=>'<option>'+esc(x)+'</option>').join("")+'</select></div><div class="field full"><label>Justification *</label><textarea name="reason" required placeholder="Motif professionnel et périmètre demandé"></textarea></div></form><p class="helper">Ceci enregistre une demande locale de démonstration, pas une modification immédiate des droits du compte.</p>','<button class="btn" data-action="close-modal">Annuler</button><button class="btn btn-primary" data-action="save-role-assignment">Enregistrer la demande</button>')}
@@ -1372,7 +1370,7 @@ function paintDashboardCalendar(){
  const date=document.getElementById("dashboard-current-date");
  if(date)date.textContent=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(now);
 }
-function render(){content.innerHTML=renderPage(page,store);document.body.classList.toggle("dark-mode",localStorage.getItem("mata-pay-admin-theme")==="dark");document.getElementById("breadcrumb-current").textContent=titles[page];document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));badges();syncBackButton();if(page==="dashboard")paintDashboardCalendar()}
+function render(){content.innerHTML=renderPage(page,store);document.body.classList.toggle("dark-mode",localStorage.getItem("mata-pay-admin-theme")==="dark");document.getElementById("breadcrumb-current").textContent=titles[page];document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));badges();syncBackButton();if(page==="dashboard")paintDashboardCalendar();if(page==="permissions"&&apiAccessToken)refreshAdminAccessWorkspace()}
 function go(p){if(!titles[p]||p===page)return;if(modalHistoryOpen)closeModal();history.pushState({mataPayAdmin:true,page:p,modal:false},"",location.pathname+location.search+"#"+p);page=p;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}
 history.replaceState({mataPayAdmin:true,page,modal:false},"",location.pathname+location.search+"#"+page);
 window.addEventListener("popstate",e=>{if(modalHistoryOpen){modalHistoryOpen=false;document.getElementById("modal-backdrop").classList.add("hidden")}if(e.state?.mataPayAdmin&&titles[e.state.page]){page=e.state.page;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}else{syncBackButton()}});
@@ -1613,6 +1611,7 @@ const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
 let apiBase="",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiSaOverview=null,apiVerificationMode="",apiVerificationAdmins=[],apiPendingCustomers=[];
+let adminAccessRequests=[],adminAccessLoadError="";
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
@@ -1624,6 +1623,21 @@ function renderApiAuth(stage,error=""){
    <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
    ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button><button type="button" id="api-demo-open">Accès local</button></div>
   </form>`;
+ else if(stage==="invitation-accept")apiAuthContent.innerHTML=`
+  <form id="api-invitation-accept-form">
+   <div class="api-auth-note">Complétez votre inscription administrative. Votre compte sera créé en attente d’activation ; le rôle associé à l’invitation devra ensuite être validé séparément.</div>
+   <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" required autocomplete="url"></div>
+   <input id="api-invitation-token" type="hidden" value="${apiEscape(new URLSearchParams(location.search).get("token")||"")}">
+   <div class="api-auth-field"><label for="api-invitation-email">Adresse e-mail invitée</label><input id="api-invitation-email" type="email" maxlength="254" required autocomplete="email"></div>
+   <div class="api-auth-field"><label for="api-invitation-name">Nom complet</label><input id="api-invitation-name" type="text" minlength="2" maxlength="120" required autocomplete="name"></div>
+   <div class="api-auth-field"><label for="api-invitation-identifier">Identifiant professionnel</label><input id="api-invitation-identifier" type="text" minlength="4" maxlength="40" pattern="[A-Za-z0-9._-]+" required autocomplete="username"></div>
+   <div class="api-auth-field"><label for="api-invitation-password">Mot de passe (12 caractères minimum)</label><input id="api-invitation-password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></div>
+   ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Valider mon inscription</button></div>
+  </form>`;
+ else if(stage==="invitation-pending")apiAuthContent.innerHTML=`
+  <div class="api-auth-note"><b>Inscription enregistrée.</b><br>Votre compte administratif est en attente d’activation. L’attribution du rôle prévu par l’invitation exige une approbation indépendante. Vous ne pouvez pas encore accéder aux modules ADMIN.</div>
+  <div class="api-auth-field"><label>Identifiant professionnel</label><div class="api-auth-secret">${apiEscape(window.__mataInvitationAccepted?.account?.professionalIdentifier||"")}</div></div>
+  <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-invitation-finished">Terminer</button></div>`;
  else if(stage==="login-mfa")apiAuthContent.innerHTML=`
   <form id="api-mfa-login-form"><div class="api-auth-note">Mot de passe vérifié. Saisissez le code TOTP ou un code de récupération à usage unique.</div>
    <div class="api-auth-field"><label for="api-mfa-code">Code d’authentification</label><input id="api-mfa-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="20"></div>
@@ -1646,13 +1660,36 @@ function renderApiAuth(stage,error=""){
   <div class="api-recovery-list">${(window.__mataRecoveryCodes||[]).map(code=>'<code>'+apiEscape(code)+'</code>').join("")}</div>
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-recovery-done">J’ai conservé les codes — revenir à la connexion</button></div>`;
 }
-function lockApiSession(){try{localStorage.removeItem("mata-pay-admin-api-session-v1")}catch{}apiAccessToken="";apiChallengeToken="";apiProfile=null;apiVerificationMode="";apiVerificationAdmins=[];apiPendingCustomers=[];const verificationNav=document.getElementById("customer-verification-nav");if(verificationNav)verificationNav.style.display="none";apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
+function lockApiSession(){try{localStorage.removeItem("mata-pay-admin-api-session-v1")}catch{}apiAccessToken="";apiChallengeToken="";apiProfile=null;apiVerificationMode="";apiVerificationAdmins=[];apiPendingCustomers=[];const verificationNav=document.getElementById("customer-verification-nav");if(verificationNav)verificationNav.style.display="none";apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";const invitationToken=new URLSearchParams(location.search).get("token");if(invitationToken){apiBase="https://mata-pay-admin-api-33bj.onrender.com";renderApiAuth("invitation-accept")}else renderApiAuth("login")}
 async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"omit",cache:"no-store"});
  let payload={};try{payload=await response.json()}catch{}
  if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;const failure=new Error(message||("Erreur API HTTP "+response.status));failure.status=response.status;throw failure}
  return payload;
+}
+function adminAccessStatusLabel(status){const labels={REQUESTED:"En attente",APPROVED:"Approuvée",APPLIED:"Appliquée",REJECTED:"Refusée",CANCELLED:"Annulée",EXPIRED:"Expirée"};return labels[status]||status||"—"}
+function renderAdminAccessRequests(){
+ const host=document.getElementById("admin-access-live");if(!host)return;
+ if(adminAccessLoadError){host.innerHTML='<p class="role-matrix-note">'+apiEscape(adminAccessLoadError)+'</p>';return}
+ if(!adminAccessRequests.length){host.innerHTML='<p class="role-matrix-note">Aucune demande accessible pour ce compte, ou aucune demande en attente.</p>';return}
+ const rows=adminAccessRequests.map(item=>{
+  const targetStatus=item.targetAccount?.status||"—";
+  const needsActivation=item.kind==="ROLE_ASSIGN"&&targetStatus!=="ACTIVE";
+  const target=item.targetAccount?.professionalIdentifier||item.targetRole?.code||"Rôle";
+  const change=item.kind==="PERMISSION_ASSIGN"||item.kind==="PERMISSION_REVOKE"?(item.permission?.code||"Permission"):(item.targetRole?.code||"Rôle");
+  const approve=item.status==="REQUESTED"&&!needsActivation?'<button type="button" class="btn btn-sm btn-primary" data-admin-access-action="approve" data-id="'+apiEscape(item.id)+'">Approuver</button>':"";
+  const wait=needsActivation?'<span class="role-matrix-note">Activation du compte requise avant attribution du rôle.</span>':"";
+  return '<tr><td>'+apiEscape(change)+'</td><td>'+apiEscape(target)+'</td><td>'+apiEscape(targetStatus)+'</td><td>'+apiEscape(item.requester?.professionalIdentifier||"—")+'</td><td>'+apiEscape(adminAccessStatusLabel(item.status))+'</td><td>'+approve+wait+'</td></tr>';
+ }).join("");
+ host.innerHTML='<div class="table-wrap"><table class="data-table"><thead><tr><th>Modification</th><th>Cible</th><th>Statut du compte</th><th>Demandeur</th><th>État</th><th>Décision</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+async function refreshAdminAccessWorkspace(){
+ const host=document.getElementById("admin-access-live");if(!host||!apiAccessToken)return;
+ host.innerHTML='<p class="role-matrix-note">Actualisation des demandes…</p>';adminAccessLoadError="";
+ try{const result=await apiRequest("/admin/access-control/requests",{method:"GET"});adminAccessRequests=Array.isArray(result)?result:(result.items||[]);}
+ catch(error){adminAccessRequests=[];adminAccessLoadError=error instanceof Error?error.message:"Impossible de lire les demandes d’accès.";}
+ renderAdminAccessRequests();
 }
 async function refreshCustomerVerification(){
  if(!apiAccessToken||!apiVerificationMode)return;
@@ -1716,6 +1753,7 @@ async function connectApiProfile(){
  render();
 }
 async function restoreApiSession(){
+ if(new URLSearchParams(location.search).get("token")){lockApiSession();return}
  let saved=null;try{saved=JSON.parse(localStorage.getItem("mata-pay-admin-api-session-v1")||"null")}catch{}
  if(!saved||typeof saved.accessToken!=="string"||typeof saved.apiBase!=="string"||!saved.expiresAt||Date.parse(saved.expiresAt)<=Date.now()){lockApiSession();return}
  try{const parsed=new URL(saved.apiBase);if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")throw new Error("Origine API invalide.");apiBase=parsed.origin;apiAccessToken=saved.accessToken;await connectApiProfile()}
@@ -1729,8 +1767,37 @@ async function restoreApiSession(){
   }
  }
 }
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(form?.id!=="admin-invitation-form")return;
+ event.preventDefault();
+ const feedback=document.getElementById("admin-invitation-feedback");
+ const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+ if(feedback)feedback.textContent="Envoi de l’invitation…";
+ try{
+  const values=new FormData(form);
+  const result=await apiRequest("/admin/invitations",{method:"POST",body:JSON.stringify({email:String(values.get("email")||"").trim(),roleCode:String(values.get("roleCode")||"")})});
+  if(feedback)feedback.textContent=result.message||"Invitation envoyée. Le compte attendra son activation et l’approbation du rôle.";
+  form.reset();
+  toast("Invitation envoyée par le service e-mail.");
+  refreshAdminAccessWorkspace();
+ }catch(error){if(feedback)feedback.textContent=error instanceof Error?error.message:"Impossible d’envoyer l’invitation.";toast(feedback?.textContent||"Échec de l’invitation.","error");}
+ finally{if(submit)submit.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-admin-access-action]");if(!button)return;
+ const action=button.dataset.adminAccessAction;
+ if(action==="refresh"){refreshAdminAccessWorkspace();return;}
+ if(action==="approve"){
+  if(!confirm("Confirmer l’approbation indépendante de cette demande ?"))return;
+  button.disabled=true;
+  try{await apiRequest("/admin/access-control/requests/"+encodeURIComponent(button.dataset.id)+"/approve",{method:"POST"});toast("Demande approuvée et appliquée par le backend.");refreshAdminAccessWorkspace();}
+  catch(error){toast(error instanceof Error?error.message:"Approbation impossible.","error");button.disabled=false;}
+ }
+});
 apiAuthContent.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
+ if(target.id==="api-invitation-finished"){window.__mataInvitationAccepted=null;renderApiAuth("login");return;}
  if(target.id==="api-demo-open"){apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";render();return}
  if(target.id==="api-back-login"||target.id==="api-cancel-enroll"){apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
  if(target.id==="api-recovery-done"){window.__mataRecoveryCodes=[];window.__mataPendingTotpSecret="";window.__mataPendingTotpUri="";apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
@@ -1738,7 +1805,11 @@ apiAuthContent.addEventListener("click",async event=>{
 apiAuthContent.addEventListener("submit",async event=>{
  event.preventDefault();const form=event.target;
  try{
-  if(form.id==="api-login-form"){
+  if(form.id==="api-invitation-accept-form"){
+   validateApiOrigin();
+   const result=await apiRequest("/admin/invitations/accept",{method:"POST",body:JSON.stringify({token:document.getElementById("api-invitation-token").value,email:document.getElementById("api-invitation-email").value.trim(),fullName:document.getElementById("api-invitation-name").value.trim(),professionalIdentifier:document.getElementById("api-invitation-identifier").value.trim(),password:document.getElementById("api-invitation-password").value})});
+   window.__mataInvitationAccepted=result;history.replaceState(null,"",location.pathname);renderApiAuth("invitation-pending");return;
+  }else if(form.id==="api-login-form"){
    validateApiOrigin();
    const professionalIdentifier=document.getElementById("api-identifier").value.trim();
    const password=document.getElementById("api-password").value;
