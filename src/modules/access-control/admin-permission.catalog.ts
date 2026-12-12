@@ -404,6 +404,14 @@ export const ADMIN_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     requiresApproval: false,
   },
   {
+    code: 'admin.customer-verifications.read',
+    description: 'Consulter les codes de confirmation client encore valides afin de finaliser une inscription.',
+    risk: 'CRITICAL',
+    scope: 'AUTHORIZED_CASE',
+    readOnly: true,
+    requiresApproval: true,
+  },
+  {
     code: 'admin.customer-cases.read',
     description: 'Consulter les dossiers clientèle nécessaires à une mission autorisée.',
     risk: 'ELEVATED',
