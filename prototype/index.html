@@ -1500,6 +1500,14 @@ function applyTableFilters(){const q=(document.getElementById("table-search")?.v
 document.addEventListener("input",e=>{if(e.target.id==="table-search")applyTableFilters()});
 document.addEventListener("input",e=>{if(e.target.id!=="dashboard-search")return;const q=e.target.value.trim().toLocaleLowerCase("fr");let box=document.getElementById("dashboard-search-results");if(!box){box=document.createElement("div");box.id="dashboard-search-results";box.className="panel";box.style.margin="10px 0";e.target.closest(".ref-status-strip")?.after(box)}if(!q){box.remove();return}const groups=[["Comptes","users","users",x=>[x.id,x.name,x.email,x.role,x.service].join(" ")],["Épargne","savings","savings",x=>[x.id,x.client,x.product].join(" ")],["Prêts","loans","loans",x=>[x.id,x.client,x.type].join(" ")],["Incidents","incidents","incidents",x=>[x.id,x.title,x.service,x.status].join(" ")],["Tickets","tickets","support",x=>[x.id,x.subject,x.client,x.status].join(" ")]];const found=[];groups.forEach(([label,key,dest,fields])=>(store[key]||[]).forEach(x=>{if(fields(x).toLocaleLowerCase("fr").includes(q))found.push({label,key:dest,id:x.id,name:x.name||x.title||x.subject||x.client||x.id})}));box.innerHTML=`<div class="panel-head"><b>Résultats de recherche (${found.length})</b><button type="button" class="action-link" data-action="close-dashboard-search">Fermer</button></div>${found.length?found.slice(0,12).map(x=>`<div class="settings-row"><span><b>${esc(x.name)}</b><small>${esc(x.label)} · ${esc(x.id)}</small></span><button type="button" class="btn btn-sm" data-page="${x.key}">Ouvrir le module</button></div>`).join(""):"<p class=\"helper\">Aucun résultat correspondant.</p>"}`});
 document.addEventListener("change",e=>{
+ if(e.target.id!=="theme-toggle")return;
+ const enabled=e.target.checked;
+ try{localStorage.setItem("mata-pay-admin-theme",enabled?"dark":"light")}catch{}
+ document.body.classList.toggle("dark-mode",enabled);
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.setAttribute("content",enabled?"#101c29":"#101d32");
+});
+document.addEventListener("change",e=>{
  if(e.target.id==="backup-file-input"){const file=e.target.files?.[0];importDemoBackup(file);e.target.value="";return}
  if(e.target.id==="profile-account-select"){localStorage.setItem("mata-pay-current-profile-id",e.target.value);paintAdminPhoto();openProfileMenu();return}
  if(e.target.id!=="admin-profile-photo-input"||!e.target.files?.length)return;
