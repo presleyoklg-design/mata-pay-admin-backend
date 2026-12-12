@@ -81,9 +81,99 @@ export class CustomerEmailOutboxService implements OnModuleInit, OnModuleDestroy
         payloadCiphertext: Uint8Array.from(encrypted.ciphertext),
         payloadNonce: Uint8Array.from(encrypted.nonce),
         payloadTag: Uint8Array.from(encrypted.tag),
-        status: 'PENDING',
-        nextAttemptAt: new Date(),
+        status: 'ADMIN_PENDING',
+        nextAttemptAt: null,
       },
+    });
+  }
+
+
+  /**
+   * Returns active verification codes only to the separately permission-guarded
+   * ADMIN controller. Codes remain encrypted at rest and are never logged.
+   */
+  async listPendingForAdmin(limit = 50): Promise<Array<{
+    verificationId: string;
+    customerAccountId: string;
+    fullName: string;
+    email: string;
+    code: string;
+    expiresAt: Date;
+  }>> {
+    const now = new Date();
+    const expired = await this.prisma.customerEmailOutbox.findMany({
+      where: {
+        status: 'ADMIN_PENDING',
+        verification: {
+          is: {
+            OR: [{ expiresAt: { lte: now } }, { consumedAt: { not: null } }],
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (expired.length) {
+      await this.prisma.customerEmailOutbox.updateMany({
+        where: { id: { in: expired.map((row) => row.id) }, status: 'ADMIN_PENDING' },
+        data: {
+          status: 'CANCELLED',
+          payloadCiphertext: null,
+          payloadNonce: null,
+          payloadTag: null,
+          nextAttemptAt: null,
+          lastErrorCategory: 'CHALLENGE_EXPIRED_OR_USED',
+        },
+      });
+    }
+
+    const rows = await this.prisma.customerEmailOutbox.findMany({
+      where: {
+        status: 'ADMIN_PENDING',
+        verification: {
+          is: { expiresAt: { gt: now }, consumedAt: null },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: Math.min(Math.max(limit, 1), 50),
+      select: {
+        id: true,
+        verificationId: true,
+        payloadCiphertext: true,
+        payloadNonce: true,
+        payloadTag: true,
+        attempts: true,
+        verification: {
+          select: {
+            email: true,
+            expiresAt: true,
+            customerAccount: {
+              select: { id: true, fullName: true },
+            },
+          },
+        },
+      },
+    });
+
+    return rows.map((row) => {
+      if (!row.payloadCiphertext || !row.payloadNonce || !row.payloadTag) {
+        throw new Error('CUSTOMER_VERIFICATION_PAYLOAD_UNAVAILABLE');
+      }
+      const payload = this.decrypt({
+        id: row.id,
+        verification_id: row.verificationId,
+        payload_ciphertext: Buffer.from(row.payloadCiphertext),
+        payload_nonce: Buffer.from(row.payloadNonce),
+        payload_tag: Buffer.from(row.payloadTag),
+        attempts: row.attempts,
+      });
+      return {
+        verificationId: row.verificationId,
+        customerAccountId: row.verification.customerAccount.id,
+        fullName: row.verification.customerAccount.fullName,
+        email: row.verification.email,
+        code: payload.code,
+        expiresAt: row.verification.expiresAt,
+      };
     });
   }
 
