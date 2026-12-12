@@ -519,7 +519,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
       </nav>
       <div class="sidebar-bottom">
         <div class="environment"><span class="live-dot"></span><div><b>Environnement MATA-PAY</b><small>Portail administratif</small></div></div>
-        <div class="profile-mini"><div class="avatar profile-photo-slot" id="sidebar-profile-avatar">DG</div><div class="profile-copy"><b>Direction générale</b><small>Profil administrateur</small></div><button type="button" class="icon-btn" data-action="profile-menu" aria-label="Options du profil">···</button></div>
+        <div class="profile-mini"><div class="avatar profile-photo-slot" id="sidebar-profile-avatar">SA</div><div class="profile-copy"><b id="sidebar-profile-name">Administrateur</b><small id="sidebar-profile-role">Profil administrateur</small></div><button type="button" class="icon-btn" data-action="profile-menu" aria-label="Options du profil">···</button></div>
       </div>
     </aside>
 
@@ -537,7 +537,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
           </div>
           <div class="system-status"><span class="live-dot"></span> Services administratifs</div>
           <button type="button" class="notification-trigger" data-action="notifications" aria-label="Ouvrir le centre de notifications"><span aria-hidden="true">♧</span><b>Notifications</b><i aria-hidden="true"></i></button>
-          <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir les options de profil">DG</button>
+          <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir les options de profil">SA</button>
         </div>
       </header>
       <section class="page-wrap">
@@ -1661,6 +1661,24 @@ function validateApiOrigin(){
  if(parsed.protocol!=="https:"&&parsed.hostname!=="localhost"&&parsed.hostname!=="127.0.0.1")throw new Error("Une adresse HTTPS est obligatoire hors environnement local.");
  apiBase=parsed.origin;
 }
+function applyApiProfileIdentity(){
+ const roles=Array.isArray(apiProfile?.roles)?apiProfile.roles:[];
+ const codes=roles.map(role=>String(role?.code||"").toUpperCase());
+ const roleMap=[["SA","Super Admin"],["DG","Directeur général"],["SEC","Secrétaire"],["CI","Contrôleur interne"],["ADM","Administrateur"],["RS","Responsable de service"]];
+ const match=roleMap.find(([code])=>codes.includes(code));
+ const label=match?match[1]:"Administrateur";
+ const initials=match?match[0]:"AD";
+ const name=document.getElementById("sidebar-profile-name");
+ const role=document.getElementById("sidebar-profile-role");
+ if(name)name.textContent=label;
+ if(role)role.textContent="Rôle : "+(match?match[0]:"ADMIN");
+ ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el&&!el.querySelector("img"))el.textContent=initials;
+ });
+ const top=document.getElementById("top-profile-avatar");
+ if(top)top.setAttribute("aria-label","Compte "+label+" — ouvrir les options de profil");
+}
 async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
  apiSaOverview=null;
@@ -1671,6 +1689,7 @@ async function connectApiProfile(){
   }catch(error){console.warn("Vue Super Admin indisponible ; la session reste authentifiée.",error);apiSaOverview=null;}
  }
  await loadCustomerVerificationAccess();
+ applyApiProfileIdentity();
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="API connectée · "+label+" · ";
