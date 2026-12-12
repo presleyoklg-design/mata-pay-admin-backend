@@ -1620,7 +1620,7 @@ function showApiAuthError(message){const el=document.getElementById("api-auth-er
 function renderApiAuth(stage,error=""){
  const err=error?'<p id="api-auth-error" class="api-auth-error">'+apiEscape(error)+'</p>':'<p id="api-auth-error" class="api-auth-error" hidden></p>';
  if(stage==="login")apiAuthContent.innerHTML=`
-  <form id="api-login-form">
+  <form id="api-login-form" novalidate>
    <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://votre-api.onrender.com" required autocomplete="url"></div>
    <div class="api-auth-field"><label for="api-identifier">Identifiant professionnel</label><input id="api-identifier" required minlength="3" maxlength="80" autocomplete="username"></div>
    <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
@@ -1830,16 +1830,25 @@ apiAuthContent.addEventListener("submit",async event=>{
    const result=await apiRequest("/admin/invitations/accept",{method:"POST",body:JSON.stringify({token:document.getElementById("api-invitation-token").value,email:document.getElementById("api-invitation-email").value.trim(),fullName:document.getElementById("api-invitation-name").value.trim(),professionalIdentifier:document.getElementById("api-invitation-identifier").value.trim(),password:document.getElementById("api-invitation-password").value})});
    window.__mataInvitationAccepted=result;history.replaceState(null,"",location.pathname);renderApiAuth("invitation-pending");return;
   }else if(form.id==="api-login-form"){
+   const submit=form.querySelector('button[type="submit"]');
+   const submitLabel=submit?.textContent||"Se connecter à l’API";
+   const professionalIdentifier=document.getElementById("api-identifier")?.value.trim()||"";
+   const password=document.getElementById("api-password")?.value||"";
+   if(!document.getElementById("api-base")?.value.trim())throw new Error("Saisissez l’adresse HTTPS de l’API.");
+   if(professionalIdentifier.length<3)throw new Error("Saisissez votre identifiant professionnel (3 caractères minimum).");
+   if(password.length<12)throw new Error("Le mot de passe doit contenir au moins 12 caractères.");
+   if(password.length>128)throw new Error("Le mot de passe dépasse la longueur autorisée.");
    validateApiOrigin();
-   const professionalIdentifier=document.getElementById("api-identifier").value.trim();
-   const password=document.getElementById("api-password").value;
-   const result=await apiRequest("/admin/auth/login",{method:"POST",body:JSON.stringify({professionalIdentifier,password})});
+   if(submit){submit.disabled=true;submit.textContent="Connexion en cours…";}
+   try{
+    const result=await apiRequest("/admin/auth/login",{method:"POST",body:JSON.stringify({professionalIdentifier,password})});
    if(result.requiresTwoFactor){apiChallengeToken=result.challengeToken;renderApiAuth("login-mfa");return}
    if(!result.accessToken)throw new Error("Réponse d’authentification API inattendue.");
    apiAccessToken=result.accessToken;
    const enrollment=await apiRequest("/admin/auth/mfa/enroll",{method:"POST"});
    window.__mataPendingTotpSecret=enrollment.secret;window.__mataPendingTotpUri=enrollment.otpauthUri;
    renderApiAuth("enroll");
+   }finally{if(submit){submit.disabled=false;submit.textContent=submitLabel;}}
   }else if(form.id==="api-mfa-login-form"){
    const code=document.getElementById("api-mfa-code").value.trim();
    const result=await apiRequest("/admin/auth/verify-2fa",{method:"POST",body:JSON.stringify({challengeToken:apiChallengeToken,code})});
