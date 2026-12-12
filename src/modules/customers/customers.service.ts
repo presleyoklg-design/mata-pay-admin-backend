@@ -240,13 +240,13 @@ export class CustomersService {
 
       return {
         status: 'REQUEST_ACCEPTED' as const,
-        message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+        message: 'Votre inscription est enregistrée. Le code de confirmation est disponible auprès d’un membre autorisé de MATA-PAY ADMIN et reste valable 10 minutes.',
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return {
           status: 'REQUEST_ACCEPTED' as const,
-          message: 'Si cette adresse peut recevoir un code, les instructions nécessaires seront envoyées. Si vous avez déjà un compte, utilisez « Se connecter ».',
+          message: 'Votre inscription est enregistrée. Le code de confirmation est disponible auprès d’un membre autorisé de MATA-PAY ADMIN et reste valable 10 minutes.',
         };
       }
       throw error;
