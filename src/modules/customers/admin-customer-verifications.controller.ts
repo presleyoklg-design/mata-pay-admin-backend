@@ -38,12 +38,22 @@ export class AdminCustomerVerificationsController {
     }
 
     return {
-      items: pending.map(({ verificationId, fullName, email, code, expiresAt }) => ({
+      items: pending.map(({
         verificationId,
+        customerAccountId,
         fullName,
         email,
         code,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt,
+        createdAt,
+      }) => ({
+        id: customerAccountId,
+        verificationId,
+        fullName,
+        email,
+        verificationCode: code,
+        codeExpiresAt: expiresAt.toISOString(),
+        createdAt: createdAt.toISOString(),
       })),
     };
   }
