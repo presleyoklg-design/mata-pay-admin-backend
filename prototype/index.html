@@ -845,6 +845,9 @@ function permissions(s){
   {code:"AC",name:"Agent clientèle",desc:"Traitement clientèle et signalement de comptes suspects.",scope:"Service clientèle"}
  ];
  const cards=roles.map(r=>'<article class="role-profile-card"><div class="role-card-top"><span class="role-avatar role-'+r.code.toLowerCase()+'">'+r.code+'</span><span class="role-count-tag">'+esc(r.scope)+'</span></div><h3>'+esc(r.name)+'</h3><p>'+esc(r.desc)+'</p><small>Profil administratif · '+r.code+'</small></article>').join("");
+ const lifecycleSection = `<section class="role-section panel"><div class="role-section-heading"><div><h2>Activation des comptes invités</h2><p>Après inscription, le compte doit être activé par une demande distincte et une approbation indépendante.</p></div><span class="tag">Contrôle séparé</span></div>
+ <form id="admin-lifecycle-form" class="admin-access-form"><div class="field"><label for="admin-lifecycle-account">Identifiant du compte invité (UUID)</label><input id="admin-lifecycle-account" name="targetAccountId" type="text" required placeholder="Identifiant communiqué par le nouvel administrateur"></div><div class="field"><label for="admin-lifecycle-reason">Motif de l’activation</label><input id="admin-lifecycle-reason" name="reason" type="text" minlength="10" maxlength="500" required placeholder="Justification professionnelle"></div><div class="field full"><button class="btn btn-primary" type="submit">Demander l’activation</button><p id="admin-lifecycle-feedback" class="role-matrix-note" aria-live="polite"></p></div></form>
+ <form id="admin-lifecycle-approve-form" class="admin-access-form"><div class="field"><label for="admin-lifecycle-request-id">Référence de la demande à approuver</label><input id="admin-lifecycle-request-id" name="requestId" type="text" required placeholder="Référence communiquée au décideur"></div><div class="field"><label>Décision indépendante</label><button class="btn btn-primary" type="submit">Approuver l’activation</button></div><div class="field full"><p class="role-matrix-note">Le serveur vérifie la permission d’activation et refuse l’auto-approbation. Le demandeur et le compte cible ne peuvent pas décider de cette demande.</p><p id="admin-lifecycle-approval-feedback" class="role-matrix-note" aria-live="polite"></p></div></form><div id="admin-lifecycle-requests" class="role-matrix-note">Chargement des demandes personnelles…</div></section>`;
  return head("GOUVERNANCE DES ACCÈS","Administrateurs & habilitations","Inviter les administrateurs, suivre les demandes et appliquer les validations indépendantes.")+
  '<div class="role-summary-strip"><div><b>8</b><span>Profils administratifs</span></div><div><b>72 h</b><span>Validité d’une invitation</span></div><div><b>7 jours</b><span>Validité d’une demande d’accès</span></div><div><b>0</b><span>Droit attribué automatiquement</span></div></div>'+
  '<section class="role-section"><div class="role-section-heading"><div><h2>Profils existants</h2><p>Les huit rôles retenus pour l’organisation MATA-PAY.</p></div><span class="tag">Référentiel des rôles</span></div><div class="role-profile-grid">'+cards+'</div></section>'+
@@ -853,7 +856,7 @@ function permissions(s){
  '<div class="field"><label for="admin-invitation-role">Rôle à préparer</label><select id="admin-invitation-role" name="roleCode" required><option value="">Choisir un rôle</option><option value="DG">Direction générale (DG)</option><option value="ADM">Administrateur central (ADM)</option><option value="RS">Responsable de service (RS)</option><option value="AG">Agent (AG)</option><option value="CI">Contrôleur interne (CI)</option><option value="SEC">Responsable sécurité (SEC)</option><option value="AC">Agent clientèle (AC)</option></select></div>'+
  '<div class="field full"><p class="role-matrix-note">Le rôle SA ne peut pas être attribué par invitation. Le serveur vérifie les autorisations de l’émetteur et journalise l’opération.</p></div>'+
  '<div class="field full"><button class="btn btn-primary" type="submit">Envoyer l’invitation</button><p id="admin-invitation-feedback" class="role-matrix-note" aria-live="polite"></p></div></form></section>'+
- '<section class="role-section panel"><div class="role-section-heading"><div><h2>Demandes d’accès et validations</h2><p>Les attributions et retraits de rôles ou permissions passent par le circuit d’approbation indépendant.</p></div><button type="button" class="btn btn-sm" data-admin-access-action="refresh">Actualiser</button></div><div id="admin-access-live"><p class="role-matrix-note">Chargement des demandes depuis le serveur…</p></div></section>'+
+ lifecycleSection+
  '<section class="panel role-governance-panel"><div class="panel-title">Étapes obligatoires après une invitation</div><div class="role-rule-grid"><div><b>1. Invitation</b><span>Le destinataire reçoit un lien valable 72 heures.</span></div><div><b>2. Inscription</b><span>Le destinataire vérifie son adresse et crée ses identifiants.</span></div><div><b>3. Activation</b><span>Le compte reste en attente jusqu’à la validation de son activation.</span></div><div><b>4. Attribution du rôle</b><span>Le rôle préparé dans l’invitation doit être approuvé indépendamment.</span></div></div><p class="role-matrix-note">Aucune permission n’est accordée par cette interface en dehors des contrôles du backend. Les règles de périmètre, de non-auto-approbation et d’audit restent applicables.</p></section>';
 }
 function openRoleProposal(){openModal("Proposer un nouveau rôle",'<form id="role-proposal-form" class="form-grid"><div class="field"><label>Nom du rôle *</label><input name="name" required maxlength="70" placeholder="Ex. Responsable régional"></div><div class="field"><label>Service concerné *</label><select name="service" required>'+services.map(x=>'<option>'+esc(x)+'</option>').join("")+'</select></div><div class="field full"><label>Responsabilités et périmètre *</label><textarea name="scope" required placeholder="Décrire les missions et limites du rôle"></textarea></div><div class="field full"><label>Justification *</label><textarea name="reason" required placeholder="Pourquoi les huit rôles actuels ne suffisent-ils pas ?"></textarea></div></form><p class="helper">La proposition ne crée pas automatiquement un nouveau rôle. Elle devra être étudiée et approuvée.</p>','<button class="btn" data-action="close-modal">Annuler</button><button class="btn btn-primary" data-action="save-role-proposal">Enregistrer la proposition</button>')}
@@ -1611,7 +1614,7 @@ const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
 let apiBase="",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiSaOverview=null,apiVerificationMode="",apiVerificationAdmins=[],apiPendingCustomers=[];
-let adminAccessRequests=[],adminAccessLoadError="";
+let adminAccessRequests=[],adminAccessLoadError="",adminLifecycleRequests=[],adminLifecycleLoadError="";
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
@@ -1636,7 +1639,7 @@ function renderApiAuth(stage,error=""){
   </form>`;
  else if(stage==="invitation-pending")apiAuthContent.innerHTML=`
   <div class="api-auth-note"><b>Inscription enregistrée.</b><br>Votre compte administratif est en attente d’activation. L’attribution du rôle prévu par l’invitation exige une approbation indépendante. Vous ne pouvez pas encore accéder aux modules ADMIN.</div>
-  <div class="api-auth-field"><label>Identifiant professionnel</label><div class="api-auth-secret">${apiEscape(window.__mataInvitationAccepted?.account?.professionalIdentifier||"")}</div></div>
+  <div class="api-auth-field"><label>Identifiant professionnel</label><div class="api-auth-secret">${apiEscape(window.__mataInvitationAccepted?.account?.professionalIdentifier||"")}</div></div><div class="api-auth-field"><label>Référence du compte à communiquer à l’administrateur chargé de l’activation</label><div class="api-auth-secret">${apiEscape(window.__mataInvitationAccepted?.account?.id||"")}</div></div>
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-invitation-finished">Terminer</button></div>`;
  else if(stage==="login-mfa")apiAuthContent.innerHTML=`
   <form id="api-mfa-login-form"><div class="api-auth-note">Mot de passe vérifié. Saisissez le code TOTP ou un code de récupération à usage unique.</div>
@@ -1670,6 +1673,8 @@ async function apiRequest(path,options={}){
 }
 function adminAccessStatusLabel(status){const labels={REQUESTED:"En attente",APPROVED:"Approuvée",APPLIED:"Appliquée",REJECTED:"Refusée",CANCELLED:"Annulée",EXPIRED:"Expirée"};return labels[status]||status||"—"}
 function renderAdminAccessRequests(){
+ const lifecycleHost=document.getElementById("admin-lifecycle-requests");
+ if(lifecycleHost){if(adminLifecycleLoadError)lifecycleHost.textContent=adminLifecycleLoadError;else if(!adminLifecycleRequests.length)lifecycleHost.textContent="Aucune demande personnelle d’activation accessible.";else lifecycleHost.innerHTML='<div class="table-wrap"><table class="data-table"><thead><tr><th>Référence</th><th>Compte cible</th><th>Action</th><th>État</th><th>Expiration</th></tr></thead><tbody>'+adminLifecycleRequests.map(item=>'<tr><td>'+apiEscape(item.id)+'</td><td>'+apiEscape(item.targetAccount?.professionalIdentifier||item.targetAccountId||"—")+'</td><td>'+apiEscape(item.action||"—")+'</td><td>'+apiEscape(adminAccessStatusLabel(item.status))+'</td><td>'+apiEscape(item.expiresAt?new Date(item.expiresAt).toLocaleString("fr-FR"):"—")+'</td></tr>').join("")+'</tbody></table></div>';}
  const host=document.getElementById("admin-access-live");if(!host)return;
  if(adminAccessLoadError){host.innerHTML='<p class="role-matrix-note">'+apiEscape(adminAccessLoadError)+'</p>';return}
  if(!adminAccessRequests.length){host.innerHTML='<p class="role-matrix-note">Aucune demande accessible pour ce compte, ou aucune demande en attente.</p>';return}
@@ -1686,9 +1691,11 @@ function renderAdminAccessRequests(){
 }
 async function refreshAdminAccessWorkspace(){
  const host=document.getElementById("admin-access-live");if(!host||!apiAccessToken)return;
- host.innerHTML='<p class="role-matrix-note">Actualisation des demandes…</p>';adminAccessLoadError="";
+ host.innerHTML='<p class="role-matrix-note">Actualisation des demandes…</p>';adminAccessLoadError="";adminLifecycleLoadError="";
  try{const result=await apiRequest("/admin/access-control/requests",{method:"GET"});adminAccessRequests=Array.isArray(result)?result:(result.items||[]);}
  catch(error){adminAccessRequests=[];adminAccessLoadError=error instanceof Error?error.message:"Impossible de lire les demandes d’accès.";}
+ try{const result=await apiRequest("/admin/accounts/lifecycle",{method:"GET"});adminLifecycleRequests=Array.isArray(result)?result:(result.items||[]);}
+ catch(error){adminLifecycleRequests=[];adminLifecycleLoadError=error instanceof Error?error.message:"Consultation des demandes d’activation indisponible pour ce profil.";}
  renderAdminAccessRequests();
 }
 async function refreshCustomerVerification(){
@@ -1769,6 +1776,19 @@ async function restoreApiSession(){
 }
 document.addEventListener("submit",async event=>{
  const form=event.target;
+ if(form?.id==="admin-lifecycle-form"){
+  event.preventDefault();const feedback=document.getElementById("admin-lifecycle-feedback"),submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  try{const values=new FormData(form);const result=await apiRequest("/admin/accounts/lifecycle",{method:"POST",body:JSON.stringify({action:"ACTIVATE",targetAccountId:String(values.get("targetAccountId")||"").trim(),reason:String(values.get("reason")||"").trim()})});if(feedback)feedback.textContent="Demande d’activation créée. Référence à transmettre à un décideur indépendant : "+(result.id||"référence non retournée")+".";
+   form.reset();toast("Demande d’activation soumise.");refreshAdminAccessWorkspace();
+  }catch(error){if(feedback)feedback.textContent=error instanceof Error?error.message:"Impossible de demander l’activation.";toast(feedback?.textContent||"Échec de la demande.","error");}
+  finally{if(submit)submit.disabled=false;}return;
+ }
+ if(form?.id==="admin-lifecycle-approve-form"){
+  event.preventDefault();const feedback=document.getElementById("admin-lifecycle-approval-feedback"),submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  try{const requestId=String(new FormData(form).get("requestId")||"").trim();await apiRequest("/admin/accounts/lifecycle/"+encodeURIComponent(requestId)+"/approve",{method:"POST"});if(feedback)feedback.textContent="Activation approuvée et appliquée. L’approbation du rôle reste une étape distincte.";form.reset();toast("Activation approuvée.");refreshAdminAccessWorkspace();}
+  catch(error){if(feedback)feedback.textContent=error instanceof Error?error.message:"Approbation impossible.";toast(feedback?.textContent||"Échec de l’approbation.","error");}
+  finally{if(submit)submit.disabled=false;}return;
+ }
  if(form?.id!=="admin-invitation-form")return;
  event.preventDefault();
  const feedback=document.getElementById("admin-invitation-feedback");
