@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "MATA-PAY ADMIN",
+  "short_name": "MATA-PAY ADMIN",
+  "description": "Portail administratif MATA-PAY.",
+  "start_url": "./#dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fffdf4",
+  "theme_color": "#124B35",
+  "icons": [
+    {
+      "src": "./assets/mata-pay-admin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
