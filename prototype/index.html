@@ -606,18 +606,16 @@ function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast(
 function getCurrentProfileId(){return localStorage.getItem("mata-pay-current-profile-id")||apiProfile?.professionalIdentifier||apiProfile?.email||""}
 function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||(getCurrentProfileId()==="DG"?localStorage.getItem("mata-pay-admin-profile-photo")||"":"")}catch{return ""}}
 function paintAdminPhoto(){
- const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
+ const profile=currentDemoAdmin(),name=profile.name,photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
  ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
- const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile?.role||"Direction générale";
+ const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile.role;
 }
 function openProfileMenu(){
  document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
- const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),photo=getAdminPhoto(),name=profile?.name||"Direction générale";
- const options=[{id:"DG",name:"Direction générale"},...(store.users||[]).map(x=>({id:String(x.id),name:x.name+" — "+x.role}))];
+ const profile=currentDemoAdmin(),photo=getAdminPhoto(),name=profile.name;
  const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
- const select='<label for="profile-account-select">Compte de démonstration</label><select id="profile-account-select" class="profile-account-select">'+options.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===profileId?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
- const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG");
- n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil. Le prototype ne dispose pas encore d’une authentification ni d’une synchronisation entre appareils.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
+ const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD");
+ n.innerHTML="<h3>Mon profil authentifié</h3><div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Identifiant :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile.role)+"</p><p class='helper'>Le profil affiché provient de la session authentifiée MATA-PAY ADMIN.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
 function nextId(prefix,items=[]){
