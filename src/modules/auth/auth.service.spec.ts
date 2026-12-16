@@ -135,6 +135,8 @@ describe('AuthService', () => {
     expect(savedSession.tokenHash).toHaveLength(64);
     expect(savedSession.tokenHash).not.toBe(result.accessToken);
     expect(savedSession.adminAccountId).toBe('account-1');
+    expect(savedSession.expiresAt.getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
+    expect(savedSession.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
   });
 
   it('rejects incorrect passwords with a generic authentication error', async () => {

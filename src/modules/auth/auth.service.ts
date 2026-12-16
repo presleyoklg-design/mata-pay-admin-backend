@@ -26,7 +26,9 @@ const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_COST = 16_384;
 const SCRYPT_BLOCK_SIZE = 8;
 const SCRYPT_PARALLELISM = 1;
-const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+// Persistent admin sessions survive browser refresh/reopen for up to 24 hours.
+// Expired or revoked sessions still require a fresh login and MFA.
+const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_IDENTIFIER_FAILURES = 5;
 const MAX_IP_FAILURES = 25;
