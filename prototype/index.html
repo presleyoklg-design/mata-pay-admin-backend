@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d32">
   <meta name="description" content="Portail administratif MATA-PAY ADMIN.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/mata-pay-admin-icon.svg" type="image/svg+xml">
   <meta name="robots" content="noindex,nofollow">
   <title>MATA-PAY ADMIN | Portail de gestion V14</title>
   <style>.savings-client-head{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}.savings-client-head>div:last-child{display:grid;gap:3px}.savings-client-head b{font-size:14px;color:var(--ink)}.savings-client-head small{font-size:10px;color:var(--muted)}.savings-client-photo{width:66px;height:66px;flex:none;border-radius:50%;object-fit:cover;border:2px solid #e4eaf0}.savings-client-photo-empty{display:grid;place-items:center;background:#e8efe9;color:#28634b;font-weight:800;font-size:18px}.savings-client-calendar,.savings-client-history{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}.savings-calendar-week,.savings-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}.savings-calendar-week span{font-size:9px;color:var(--muted);padding:7px 0}.savings-calendar-day,.savings-calendar-blank{min-height:33px;display:grid;place-items:center;border-radius:7px;font-size:10px;background:#f7f9fb;color:var(--ink);position:relative}.savings-calendar-day i{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:#8795a3}.savings-calendar-day.validated{background:#e4f4eb;color:#17633e;font-weight:800}.savings-calendar-day.validated i{background:#208b56}.savings-calendar-day.pending{background:#fff3d8;color:#956317;font-weight:800}.savings-calendar-day.pending i{background:#d49a25}.savings-calendar-day.rejected{background:#fae9e9;color:#a33c3c;font-weight:800}.savings-calendar-day.rejected i{background:#c45151}.savings-calendar-legend{display:flex;gap:13px;flex-wrap:wrap;margin-top:12px}.savings-calendar-legend span{font-size:9px;color:var(--muted);display:flex;align-items:center;gap:5px}.savings-calendar-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#208b56}.savings-calendar-legend i.pending{background:#d49a25}.savings-calendar-legend i.rejected{background:#c45151}.savings-calendar-event{display:flex;align-items:center;gap:9px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:10px}.savings-event-date{color:var(--muted)}.deposit-subline{display:block;font-size:9px;color:#8a97a5;margin-top:3px}.deposit-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}.deposit-steps>div{padding:12px;border:1px solid var(--line);border-radius:9px;background:#fbfcfd}.deposit-steps b,.deposit-steps span{display:block}.deposit-steps b{font-size:10px;color:#304156}.deposit-steps span{font-size:9px;color:#8290a0;margin-top:5px}.deposit-check{display:flex!important;align-items:flex-start;gap:8px;font-weight:600!important}.deposit-check input{width:auto!important;margin:2px 0 0}.btn-danger{border-color:#f0d4d4;background:#fffafa;color:#b13f3f}@media(max-width:760px){.deposit-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:440px){.deposit-steps{grid-template-columns:1fr}}\n:root{--navy:#101d32;--navy-2:#172943;--navy-3:#223954;--accent:#2f8f83;--accent-dark:#24766d;--bg:#f4f6f9;--surface:#fff;--text:#172334;--muted:#718096;--line:#e6ebf1;--soft:#edf4f3;--blue:#356fba;--red:#c94a4a;--amber:#b87924;--shadow:0 8px 28px rgba(19,39,64,.07);--radius:14px}
@@ -1917,6 +1920,14 @@ document.getElementById("api-session-logout").addEventListener("click",async()=>
 
 render();
 restoreApiSession();
+</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" })
+      .catch(error => console.warn("Service Worker MATA-PAY ADMIN indisponible :", error));
+  });
+}
 </script>
 </body>
 </html>
