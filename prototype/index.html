@@ -570,90 +570,32 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
-<script>const KEY="mata-pay-admin-demo-v3";
+<script>const KEY="mata-pay-admin-live-v4";
 const seed={
- hrRecords:[
-  {id:"RH-001",name:"Aline Mavoungou",role:"Responsable de service",service:"Service clientèle",email:"a.mavoungou@mata-pay.demo",phone:"+242 06 000 00 01",startDate:"2026-08-12",contract:"CDI (démo)",status:"Actif",manager:"Direction générale",createdAt:"2026-08-12"},
-  {id:"RH-002",name:"David Ngoma",role:"Agent",service:"Gestion de l’épargne",email:"d.ngoma@mata-pay.demo",phone:"+242 06 000 00 02",startDate:"2026-09-03",contract:"CDD (démo)",status:"Actif",manager:"Aline Mavoungou",createdAt:"2026-09-03"},
-  {id:"RH-003",name:"Mireille Ossou",role:"Agent clientèle",service:"Service clientèle",email:"m.ossou@mata-pay.demo",phone:"+242 06 000 00 03",startDate:"2026-10-05",contract:"Stage (démo)",status:"Suspendu",manager:"Aline Mavoungou",createdAt:"2026-10-05"}
- ],
+ hrRecords:[],
  hrEvents:[],
  agentReports:[],
  meetings:[],
  documents:[],
  tasks:[],
  workflowAssignments:[],
- notifications:[
-  {id:"NTF-001",title:"Incident critique à suivre",detail:"Activité de connexion inhabituelle · INC-2026-0041",priority:"Critique",recipients:"SEC / DG / SA",source:"INC-2026-0041",date:"30/11/2026 08:30",status:"Non lue"},
-  {id:"NTF-002",title:"Incident de sécurité en cours",detail:"Tentatives d’accès répétées · INC-2026-0040",priority:"Haute",recipients:"SEC / CI / DG",source:"INC-2026-0040",date:"30/11/2026 08:20",status:"Non lue"},
-  {id:"NTF-003",title:"Demande de création à examiner",detail:"Exemple de demande en attente · DEM-001",priority:"Normale",recipients:"ADM / SA",source:"DEM-001",date:"30/11/2026 08:00",status:"Non lue"},
-  {id:"NTF-004",title:"Validation d’épargne en attente",detail:"Deux dépôts fictifs à examiner",priority:"Normale",recipients:"ADM / Gestion de l’épargne",source:"DEP-001 / DEP-002",date:"30/11/2026 07:45",status:"Non lue"},
-  {id:"NTF-005",title:"Rappel de contrôle périodique",detail:"Revue hebdomadaire des journaux de sécurité",priority:"Information",recipients:"SEC / CI",source:"Calendrier de contrôle",date:"30/11/2026 07:30",status:"Non lue"}
- ],
+ notifications:[],
  correctiveActions:[],
  serviceRequests:[],
- users:[
-  {id:"USR-001",name:"Clarisse Moukala",email:"c.moukala@mata-pay.demo",role:"Agent clientèle",service:"Service clientèle",status:"Actif",created:"2026-10-12"},
-  {id:"USR-002",name:"Junior Nsimba",email:"j.nsimba@mata-pay.demo",role:"Responsable de service",service:"Gestion de l'épargne",status:"Actif",created:"2026-10-18"},
-  {id:"USR-003",name:"Sarah Mbemba",email:"s.mbemba@mata-pay.demo",role:"Contrôleur / Auditeur",service:"Contrôle interne et audit",status:"Actif",created:"2026-10-20"},
-  {id:"USR-004",name:"Patrick Okemba",email:"p.okemba@mata-pay.demo",role:"Agent",service:"Gestion des prêts",status:"Suspendu",created:"2026-10-24"},
-  {id:"USR-005",name:"Nadia Bissiki",email:"n.bissiki@mata-pay.demo",role:"Responsable sécurité",service:"Sécurité et conformité",status:"Actif",created:"2026-11-02",privilege:"P3"}
- ],
- userRequests:[
-  {id:"DEM-001",name:"Exemple de demande en attente",email:"agent.exemple@mata-pay.demo",role:"Agent",service:"Gestion de l'épargne",privilege:"P1",reason:"Renforcement fictif de l'équipe",status:"En attente",requested:"27/11/2026",requester:"RS — Gestion de l'épargne"}
- ],
- incidents:[
-  {id:"INC-2026-0041",title:"Activité de connexion inhabituelle",level:"S4",service:"Sécurité et conformité",status:"Pris en charge",date:"27/11/2026",owner:"Équipe SEC"},
-  {id:"INC-2026-0040",title:"Tentatives d'accès répétées",level:"S3",service:"Gestion des transactions",status:"En cours",date:"27/11/2026",owner:"Nadia Bissiki"},
-  {id:"INC-2026-0039",title:"Dysfonctionnement de notification",level:"S2",service:"Service clientèle",status:"En attente",date:"26/11/2026",owner:"Clarisse Moukala"},
-  {id:"INC-2026-0038",title:"Anomalie d'affichage",level:"S1",service:"Gestion des utilisateurs",status:"Résolu",date:"25/11/2026",owner:"Équipe ADM"}
- ],
- savings:[
-  {id:"EPG-001",client:"Client 001",product:"Épargne Simple",balance:"125 000 FCFA",status:"Actif",updated:"27/11/2026"},
-  {id:"EPG-002",client:"Client 002",product:"Épargne Bloqué",balance:"300 000 FCFA",status:"Bloqué",updated:"26/11/2026"},
-  {id:"EPG-003",client:"Client 003",product:"Mobikisi",balance:"18 500 FCFA",status:"Actif",updated:"25/11/2026"}
- ],
- savingsDeposits:[
-  {id:"DEP-001",accountId:"EPG-001",client:"Client 001",product:"Épargne Simple",amount:10000,currency:"XAF",channel:"Airtel Money",paymentReference:"AIR-DEMO-84521",receivedAt:"29/11/2026 08:42",requestedAt:"29/11/2026 08:45",status:"En attente"},
-  {id:"DEP-002",accountId:"EPG-002",client:"Client 002",product:"Épargne Bloqué",amount:25000,currency:"XAF",channel:"MTN MoMo",paymentReference:"MTN-DEMO-39217",receivedAt:"29/11/2026 09:10",requestedAt:"29/11/2026 09:13",status:"En attente"},
-  {id:"DEP-003",accountId:"EPG-003",client:"Client 003",product:"Mobikisi",amount:5000,currency:"XAF",channel:"Dépôt en agence",paymentReference:"CAISSE-DEMO-0018",receivedAt:"28/11/2026 14:20",requestedAt:"28/11/2026 14:22",status:"Validée",decidedAt:"28/11/2026 14:35",validator:"Administrateur central — démo",verificationNote:"Reçu fictif vérifié en démonstration."}
- ],
- loans:[
-  {id:"PRE-001",client:"Client 004",type:"Prêt personnel",amount:"250 000 FCFA",status:"À étudier",date:"27/11/2026"},
-  {id:"PRE-002",client:"Client 005",type:"Prêt scolaire",amount:"150 000 FCFA",status:"En analyse",date:"26/11/2026"},
-  {id:"PRE-003",client:"Client 006",type:"Prêt personnel",amount:"100 000 FCFA",status:"Refusé",date:"24/11/2026"}
- ],
- transactions:[
-  {id:"TRX-001",reference:"REF-DEMO-001",type:"Dépôt simulé",amount:"25 000 FCFA",channel:"Portefeuille fictif",status:"Confirmée",date:"27/11/2026"},
-  {id:"TRX-002",reference:"REF-DEMO-002",type:"Transfert simulé",amount:"10 000 FCFA",channel:"Portefeuille fictif",status:"En attente",date:"27/11/2026"},
-  {id:"TRX-003",reference:"REF-DEMO-003",type:"Retrait simulé",amount:"5 000 FCFA",channel:"Portefeuille fictif",status:"Rejetée",date:"26/11/2026"}
- ],
- tickets:[
-  {id:"TCK-001",subject:"Question sur le compte",client:"Client 007",priority:"Normale",status:"Ouvert",assigned:"Clarisse Moukala",date:"27/11/2026"},
-  {id:"TCK-002",subject:"Demande d'information épargne",client:"Client 008",priority:"Haute",status:"En cours",assigned:"Clarisse Moukala",date:"26/11/2026"},
-  {id:"TCK-003",subject:"Réclamation de démonstration",client:"Client 009",priority:"Normale",status:"Clôturé",assigned:"Équipe clientèle",date:"25/11/2026"}
- ],
- staff:[
-  {id:"RH-001",name:"Clarisse Moukala",position:"Agent clientèle",service:"Service clientèle",status:"Actif"},
-  {id:"RH-002",name:"Junior Nsimba",position:"Responsable de service",service:"Gestion de l'épargne",status:"Actif"},
-  {id:"RH-003",name:"Sarah Mbemba",position:"Contrôleur / Auditeur",service:"Contrôle interne et audit",status:"Actif"}
- ],
- audit:[
-  {id:"AUD-001",subject:"Revue des permissions P3",scope:"Gestion des utilisateurs",finding:"Revue périodique à effectuer",status:"À suivre",date:"27/11/2026"},
-  {id:"AUD-002",subject:"Contrôle des journaux",scope:"Sécurité et conformité",finding:"Échantillon de démonstration conforme",status:"Clôturé",date:"26/11/2026"}
- ],
- accessEvents:[
-  {id:"EVT-001",event:"Connexion de démonstration",actor:"Direction générale",severity:"Information",date:"27/11/2026 09:15"},
-  {id:"EVT-002",event:"Tentatives échouées répétées",actor:"Compte démo USR-004",severity:"Avertissement",date:"27/11/2026 08:42"},
-  {id:"EVT-003",event:"Accès privilégié simulé",actor:"Responsable sécurité",severity:"Critique",date:"26/11/2026 16:10"}
- ],
- accounting:[
-  {id:"CPT-001",date:"27/11/2026",journal:"Opérations simulées",label:"Frais de service démo",type:"Produit",amount:"15 000 FCFA",status:"À vérifier"},
-  {id:"CPT-002",date:"26/11/2026",journal:"Opérations simulées",label:"Commission fictive",type:"Produit",amount:"8 500 FCFA",status:"Vérifiée"},
-  {id:"CPT-003",date:"25/11/2026",journal:"Charges démo",label:"Frais techniques fictifs",type:"Charge",amount:"5 000 FCFA",status:"À vérifier"}
- ]
+ users:[],
+ userRequests:[],
+ incidents:[],
+ savings:[],
+ savingsDeposits:[],
+ loans:[],
+ transactions:[],
+ tickets:[],
+ staff:[],
+ audit:[],
+ accessEvents:[],
+ accounting:[],
 };
-function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY));return saved?{...structuredClone(seed),...saved,hrRecords:saved.hrRecords||structuredClone(seed.hrRecords),hrEvents:saved.hrEvents||[],accounting:saved.accounting||structuredClone(seed.accounting),userRequests:saved.userRequests||structuredClone(seed.userRequests),savingsDeposits:saved.savingsDeposits||structuredClone(seed.savingsDeposits),correctiveActions:saved.correctiveActions||[],serviceRequests:saved.serviceRequests||[],agentReports:saved.agentReports||[],meetings:saved.meetings||[],documents:saved.documents||[],documentEvents:saved.documentEvents||[],tasks:saved.tasks||[],notifications:saved.notifications||structuredClone(seed.notifications),workflowAssignments:saved.workflowAssignments||[]}:structuredClone(seed)}catch{return structuredClone(seed)}}
+function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");return saved&&typeof saved==="object"?{...structuredClone(seed),...saved}:structuredClone(seed)}catch{return structuredClone(seed)}}
 function saveStore(d){try{localStorage.setItem(KEY,JSON.stringify(d));return true}catch(e){console.error("Stockage local indisponible",e);return false}}
 function resetStore(){const d=structuredClone(seed);saveStore(d);return d}
 function exportDemoBackup(){try{const payload={format:"MATA-PAY-ADMIN-DEMO",version:1,exportedAt:new Date().toISOString(),data:store};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="mata-pay-admin-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Sauvegarde JSON créée.")}catch(error){toast("Impossible de créer la sauvegarde.","error")}}
@@ -1759,7 +1701,7 @@ async function connectApiProfile(){
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="API connectée · "+label+" · ";
  const banner=document.querySelector(".demo-banner");
- if(banner)banner.innerHTML='<span class="banner-icon">i</span><div><b>Session API vérifiée — nstration locale</b><span>Identité et profil contrôlés par le backend. Les données RH, épargne, prêts, comptabilité et transactions affichées restent fictives et locales ; aucune action métier n’est enregistrée dans l’API.</span></div>';
+ if(banner)banner.innerHTML='<span class="banner-icon">i</span><div><b>Session API vérifiée — nstration locale</b><span>Identité et profil contrôlés par le backend. Les registres métier sont vides tant que des données réelles ne sont pas enregistrées ; aucune donnée de démonstration n’est chargée.</span></div>';
  render();
 }
 async function restoreApiSession(){
