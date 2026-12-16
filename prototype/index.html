@@ -603,7 +603,7 @@ function validateDemoBackup(p){return !!(p&&p.format==="MATA-PAY-ADMIN-DEMO"&&p.
 function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast("Fichier trop volumineux : limite de 5 Mo.","error");return}const reader=new FileReader();reader.onload=()=>{try{const p=JSON.parse(String(reader.result||""));if(!validateDemoBackup(p)){toast("Sauvegarde invalide ou incompatible.","error");return}if(!confirm("Cette restauration remplacera les données locales actuelles. Continuer ?"))return;const replacement={...structuredClone(seed),...p.data};if(!saveStore(replacement)){toast("Restauration impossible : stockage local insuffisant.","error");return}store=replacement;render();toast("Sauvegarde restaurée.")}catch(error){toast("Fichier illisible ou endommagé.","error")}};reader.onerror=()=>toast("Lecture du fichier impossible.","error");reader.readAsText(file)}
 
 
-function getCurrentProfileId(){const saved=localStorage.getItem("mata-pay-current-profile-id");return saved&&saved!=="DG"?saved:(apiProfile?.professionalIdentifier||apiProfile?.email||"")}
+function getCurrentProfileId(){return apiProfile?.professionalIdentifier||apiProfile?.email||""}
 function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||""}catch{return ""}}
 function paintAdminPhoto(){
  const profile=currentDemoAdmin(),name=profile.name,photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
