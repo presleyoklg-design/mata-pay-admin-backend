@@ -11,7 +11,7 @@
 - `POST /api/v1/admin/auth/logout` : révoque la session courante.
 - Les routes protégées exigent `Authorization: Bearer <jeton>`.
 
-Les mots de passe sont dérivés avec scrypt et un sel aléatoire individuel. Seul le condensat SHA-256 du jeton de session est stocké en base. Les sessions expirent après huit heures. Un compte qui n'est pas ACTIVE ne peut pas ouvrir ou conserver une session valide.
+Les mots de passe sont dérivés avec scrypt et un sel aléatoire individuel. Seul le condensat SHA-256 du jeton de session est stocké en base. Les sessions expirent après vingt-quatre heures. Le portail conserve actuellement le jeton de session dans le stockage local du navigateur afin de restaurer la connexion après actualisation ou fermeture/réouverture de l'application ; le jeton reste opaque, sa seule empreinte SHA-256 est stockée en base et la session peut être révoquée côté serveur. Le stockage local reste exposé aux scripts exécutés dans l'origine : une évolution vers un cookie HttpOnly nécessite d'abord d'aligner les origines frontend/backend et les règles CSRF/CORS. Un compte qui n'est pas ACTIVE ne peut pas ouvrir ou conserver une session valide.
 
 Les permissions et rôles sont rechargés depuis les relations PostgreSQL à chaque authentification de requête ; aucune permission fournie par le client n'est acceptée.
 
