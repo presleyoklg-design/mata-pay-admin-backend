@@ -1650,16 +1650,16 @@ apiAuthContent.addEventListener("submit",async event=>{
    const password=document.getElementById("api-password").value;
    const result=await apiRequest("/admin/auth/login",{method:"POST",body:JSON.stringify({professionalIdentifier,password})});
    if(result.requiresTwoFactor){apiChallengeToken=result.challengeToken;renderApiAuth("login-mfa");return}
-   if(!result.accessToken)throw new Error("Réponse d’authentification API inattendue.");
-   apiAccessToken=result.accessToken;
+   if(!result.authenticated)throw new Error("La connexion n’a pas été confirmée par le serveur.");
+   await apiRequest("/admin/auth/session",{method:"GET"});
    const enrollment=await apiRequest("/admin/auth/mfa/enroll",{method:"POST"});
    window.__mataPendingTotpSecret=enrollment.secret;window.__mataPendingTotpUri=enrollment.otpauthUri;
    renderApiAuth("enroll");
   }else if(form.id==="api-mfa-login-form"){
    const code=document.getElementById("api-mfa-code").value.trim();
    const result=await apiRequest("/admin/auth/verify-2fa",{method:"POST",body:JSON.stringify({challengeToken:apiChallengeToken,code})});
-   if(!result.accessToken)throw new Error("La vérification du deuxième facteur n’a pas retourné de session.");
-   apiAccessToken=result.accessToken;apiChallengeToken="";await connectApiProfile();
+   if(!result.authenticated)throw new Error("La vérification du deuxième facteur n’a pas confirmé la session.");
+   apiChallengeToken="";await connectApiProfile();
   }else if(form.id==="api-mfa-enroll-form"){
    const code=document.getElementById("api-enroll-code").value.trim();
    const result=await apiRequest("/admin/auth/mfa/confirm",{method:"POST",body:JSON.stringify({code})});
