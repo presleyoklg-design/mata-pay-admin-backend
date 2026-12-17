@@ -456,11 +456,11 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .api-auth-error{color:#a63b3b!important;background:#fff0f0;padding:10px;border-radius:8px}
 .api-auth-note{background:#f1f6f4;border:1px solid #dbece5;padding:12px;border-radius:9px;margin:12px 0}
 .api-auth-secret{font-family:monospace;word-break:break-all;background:#f3f5f7;padding:12px;border-radius:8px;font-size:12px}
-.api-session-strip{position:fixed;z-index:120;right:16px;bottom:16px;display:none;align-items:center;gap:12px;background:#173f4b;color:#fff;padding:10px 13px;border-radius:10px;box-shadow:0 8px 30px #0003;font-size:11px}
-.api-session-strip button{background:#fff;color:#173f4b;border:0;border-radius:7px;padding:7px 10px;font-weight:700}
+.api-session-strip{position:static;z-index:auto;display:none;align-items:center;gap:8px;background:transparent;color:#526276;padding:0;border-radius:0;box-shadow:none;font-size:10px;white-space:nowrap}
+.api-session-strip button{background:#173f4b;color:#fff;border:0;border-radius:7px;padding:7px 10px;font-weight:700}
 .api-recovery-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .api-recovery-list code{background:#f2f4f6;padding:8px;border-radius:6px;text-align:center}
-@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{left:10px;right:10px;bottom:10px;justify-content:space-between}.api-recovery-list{grid-template-columns:1fr}}
+@media(max-width:760px){.api-session-strip{gap:5px;font-size:9px}.api-session-strip button{padding:6px 7px}.topbar-actions{gap:8px}}@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{max-width:130px;white-space:normal;flex-wrap:wrap}.api-session-strip span{display:none}.api-session-strip button{font-size:10px}.api-recovery-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -473,7 +473,6 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
       <p class="helper">Les modules métier de cette version restent en démonstration locale. L’authentification et la consultation du profil sont reliées à l’API ; aucune opération financière réelle n’est exécutée.</p>
     </div>
   </section>
-  <div id="api-session-strip" class="api-session-strip"><span id="api-session-label">Session API active</span><button type="button" id="api-session-logout">Déconnexion</button></div>
   <div class="app-shell api-locked">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
@@ -533,6 +532,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
           <div class="system-status"><span class="live-dot"></span> Tous les services de démo actifs</div>
           <button type="button" class="notification-trigger" data-action="notifications" aria-label="Ouvrir le centre de notifications"><span aria-hidden="true">♧</span><b>Notifications</b><i aria-hidden="true"></i></button>
           <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir les options de profil">DG</button>
+          <div id="api-session-strip" class="api-session-strip"><span id="api-session-label">Session API active</span><button type="button" id="api-session-logout">Déconnexion</button></div>
         </div>
       </header>
       <section class="page-wrap">
@@ -585,6 +585,17 @@ function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast(
 function getCurrentProfileId(){return localStorage.getItem("mata-pay-current-profile-id")||"DG"}
 function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||(getCurrentProfileId()==="DG"?localStorage.getItem("mata-pay-admin-profile-photo")||"":"")}catch{return ""}}
 function paintAdminPhoto(){
+ if(apiProfile){
+  const role=String(apiProfile.roleCode||apiProfile.role||apiProfile.accountRole||apiProfile.profileRole||"").trim();
+  const roleUpper=role.toUpperCase();
+  const roleLabel=roleUpper==="SA"||roleUpper.includes("SUPER_ADMIN")||roleUpper.includes("SUPER ADMIN")?"Super administrateur":role||"Administrateur authentifié";
+  const initials=roleUpper==="SA"||roleLabel==="Super administrateur"?"SA":roleLabel.split(/[\s_-]+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
+  const name=apiProfile.fullName||apiProfile.name||apiProfile.displayName||apiProfile.professionalIdentifier||"Administrateur";
+  ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=initials});
+  const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;
+  const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=roleLabel;
+  return;
+ }
  const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
  ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
  const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile?.role||"Direction générale";
@@ -1523,7 +1534,8 @@ async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
- document.getElementById("api-session-label").textContent="API connectée · "+label;
+ document.getElementById("api-session-label").textContent="Session active · "+label;
+ paintAdminPhoto();
  render();
 }
 async function restoreApiSession(){
