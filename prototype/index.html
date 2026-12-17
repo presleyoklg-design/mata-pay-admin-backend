@@ -536,9 +536,8 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
         </div>
       </header>
       <section class="page-wrap">
-        <div class="demo-banner" role="note" aria-label="Avertissement permanent de démonstration"><span class="banner-icon">i</span><div><b>Mode démonstration — aucune opération réelle</b><span>Données fictives enregistrées uniquement dans le navigateur. Aucun fonds réel n’est accepté, conservé ou transféré. Les validations affichées ne constituent pas des autorisations administratives réelles.</span></div></div>
         <div id="page-content" aria-live="polite"></div>
-        <footer class="footer"><span>© MATA-PAY · Portail administratif</span><span>V14 · Authentification API et profil connectés ; modules métier en démonstration locale</span></footer>
+        <footer class="footer"><span>© MATA-PAY · Portail administratif</span></footer>
       </section>
     </main>
   </div>
@@ -550,88 +549,30 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
     </section>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script>const KEY="mata-pay-admin-demo-v3";
+  <script>const KEY="mata-pay-admin-live-v4";
 const seed={
- hrRecords:[
-  {id:"RH-001",name:"Aline Mavoungou",role:"Responsable de service",service:"Service clientèle",email:"a.mavoungou@mata-pay.demo",phone:"+242 06 000 00 01",startDate:"2026-08-12",contract:"CDI (démo)",status:"Actif",manager:"Direction générale",createdAt:"2026-08-12"},
-  {id:"RH-002",name:"David Ngoma",role:"Agent",service:"Gestion de l’épargne",email:"d.ngoma@mata-pay.demo",phone:"+242 06 000 00 02",startDate:"2026-09-03",contract:"CDD (démo)",status:"Actif",manager:"Aline Mavoungou",createdAt:"2026-09-03"},
-  {id:"RH-003",name:"Mireille Ossou",role:"Agent clientèle",service:"Service clientèle",email:"m.ossou@mata-pay.demo",phone:"+242 06 000 00 03",startDate:"2026-10-05",contract:"Stage (démo)",status:"Suspendu",manager:"Aline Mavoungou",createdAt:"2026-10-05"}
- ],
+ hrRecords:[],
  hrEvents:[],
  agentReports:[],
  meetings:[],
  documents:[],
  tasks:[],
  workflowAssignments:[],
- notifications:[
-  {id:"NTF-001",title:"Incident critique à suivre",detail:"Activité de connexion inhabituelle · INC-2026-0041",priority:"Critique",recipients:"SEC / DG / SA",source:"INC-2026-0041",date:"30/11/2026 08:30",status:"Non lue"},
-  {id:"NTF-002",title:"Incident de sécurité en cours",detail:"Tentatives d’accès répétées · INC-2026-0040",priority:"Haute",recipients:"SEC / CI / DG",source:"INC-2026-0040",date:"30/11/2026 08:20",status:"Non lue"},
-  {id:"NTF-003",title:"Demande de création à examiner",detail:"Exemple de demande en attente · DEM-001",priority:"Normale",recipients:"ADM / SA",source:"DEM-001",date:"30/11/2026 08:00",status:"Non lue"},
-  {id:"NTF-004",title:"Validation d’épargne en attente",detail:"Deux dépôts fictifs à examiner",priority:"Normale",recipients:"ADM / Gestion de l’épargne",source:"DEP-001 / DEP-002",date:"30/11/2026 07:45",status:"Non lue"},
-  {id:"NTF-005",title:"Rappel de contrôle périodique",detail:"Revue hebdomadaire des journaux de sécurité",priority:"Information",recipients:"SEC / CI",source:"Calendrier de contrôle",date:"30/11/2026 07:30",status:"Non lue"}
- ],
+ notifications:[],
  correctiveActions:[],
  serviceRequests:[],
- users:[
-  {id:"USR-001",name:"Clarisse Moukala",email:"c.moukala@mata-pay.demo",role:"Agent clientèle",service:"Service clientèle",status:"Actif",created:"2026-10-12"},
-  {id:"USR-002",name:"Junior Nsimba",email:"j.nsimba@mata-pay.demo",role:"Responsable de service",service:"Gestion de l'épargne",status:"Actif",created:"2026-10-18"},
-  {id:"USR-003",name:"Sarah Mbemba",email:"s.mbemba@mata-pay.demo",role:"Contrôleur / Auditeur",service:"Contrôle interne et audit",status:"Actif",created:"2026-10-20"},
-  {id:"USR-004",name:"Patrick Okemba",email:"p.okemba@mata-pay.demo",role:"Agent",service:"Gestion des prêts",status:"Suspendu",created:"2026-10-24"},
-  {id:"USR-005",name:"Nadia Bissiki",email:"n.bissiki@mata-pay.demo",role:"Responsable sécurité",service:"Sécurité et conformité",status:"Actif",created:"2026-11-02",privilege:"P3"}
- ],
- userRequests:[
-  {id:"DEM-001",name:"Exemple de demande en attente",email:"agent.exemple@mata-pay.demo",role:"Agent",service:"Gestion de l'épargne",privilege:"P1",reason:"Renforcement fictif de l'équipe",status:"En attente",requested:"27/11/2026",requester:"RS — Gestion de l'épargne"}
- ],
- incidents:[
-  {id:"INC-2026-0041",title:"Activité de connexion inhabituelle",level:"S4",service:"Sécurité et conformité",status:"Pris en charge",date:"27/11/2026",owner:"Équipe SEC"},
-  {id:"INC-2026-0040",title:"Tentatives d'accès répétées",level:"S3",service:"Gestion des transactions",status:"En cours",date:"27/11/2026",owner:"Nadia Bissiki"},
-  {id:"INC-2026-0039",title:"Dysfonctionnement de notification",level:"S2",service:"Service clientèle",status:"En attente",date:"26/11/2026",owner:"Clarisse Moukala"},
-  {id:"INC-2026-0038",title:"Anomalie d'affichage",level:"S1",service:"Gestion des utilisateurs",status:"Résolu",date:"25/11/2026",owner:"Équipe ADM"}
- ],
- savings:[
-  {id:"EPG-001",client:"Client démo 001",product:"Épargne Simple",balance:"125 000 FCFA",status:"Actif",updated:"27/11/2026"},
-  {id:"EPG-002",client:"Client démo 002",product:"Épargne Bloqué",balance:"300 000 FCFA",status:"Bloqué",updated:"26/11/2026"},
-  {id:"EPG-003",client:"Client démo 003",product:"Mobikisi",balance:"18 500 FCFA",status:"Actif",updated:"25/11/2026"}
- ],
- savingsDeposits:[
-  {id:"DEP-001",accountId:"EPG-001",client:"Client démo 001",product:"Épargne Simple",amount:10000,currency:"XAF",channel:"Airtel Money",paymentReference:"AIR-DEMO-84521",receivedAt:"29/11/2026 08:42",requestedAt:"29/11/2026 08:45",status:"En attente"},
-  {id:"DEP-002",accountId:"EPG-002",client:"Client démo 002",product:"Épargne Bloqué",amount:25000,currency:"XAF",channel:"MTN MoMo",paymentReference:"MTN-DEMO-39217",receivedAt:"29/11/2026 09:10",requestedAt:"29/11/2026 09:13",status:"En attente"},
-  {id:"DEP-003",accountId:"EPG-003",client:"Client démo 003",product:"Mobikisi",amount:5000,currency:"XAF",channel:"Dépôt en agence",paymentReference:"CAISSE-DEMO-0018",receivedAt:"28/11/2026 14:20",requestedAt:"28/11/2026 14:22",status:"Validée",decidedAt:"28/11/2026 14:35",validator:"Administrateur central — démo",verificationNote:"Reçu fictif vérifié en démonstration."}
- ],
- loans:[
-  {id:"PRE-001",client:"Client démo 004",type:"Prêt personnel",amount:"250 000 FCFA",status:"À étudier",date:"27/11/2026"},
-  {id:"PRE-002",client:"Client démo 005",type:"Prêt scolaire",amount:"150 000 FCFA",status:"En analyse",date:"26/11/2026"},
-  {id:"PRE-003",client:"Client démo 006",type:"Prêt personnel",amount:"100 000 FCFA",status:"Refusé",date:"24/11/2026"}
- ],
- transactions:[
-  {id:"TRX-001",reference:"REF-DEMO-001",type:"Dépôt simulé",amount:"25 000 FCFA",channel:"Portefeuille fictif",status:"Confirmée",date:"27/11/2026"},
-  {id:"TRX-002",reference:"REF-DEMO-002",type:"Transfert simulé",amount:"10 000 FCFA",channel:"Portefeuille fictif",status:"En attente",date:"27/11/2026"},
-  {id:"TRX-003",reference:"REF-DEMO-003",type:"Retrait simulé",amount:"5 000 FCFA",channel:"Portefeuille fictif",status:"Rejetée",date:"26/11/2026"}
- ],
- tickets:[
-  {id:"TCK-001",subject:"Question sur le compte",client:"Client démo 007",priority:"Normale",status:"Ouvert",assigned:"Clarisse Moukala",date:"27/11/2026"},
-  {id:"TCK-002",subject:"Demande d'information épargne",client:"Client démo 008",priority:"Haute",status:"En cours",assigned:"Clarisse Moukala",date:"26/11/2026"},
-  {id:"TCK-003",subject:"Réclamation de démonstration",client:"Client démo 009",priority:"Normale",status:"Clôturé",assigned:"Équipe clientèle",date:"25/11/2026"}
- ],
- staff:[
-  {id:"RH-001",name:"Clarisse Moukala",position:"Agent clientèle",service:"Service clientèle",status:"Actif"},
-  {id:"RH-002",name:"Junior Nsimba",position:"Responsable de service",service:"Gestion de l'épargne",status:"Actif"},
-  {id:"RH-003",name:"Sarah Mbemba",position:"Contrôleur / Auditeur",service:"Contrôle interne et audit",status:"Actif"}
- ],
- audit:[
-  {id:"AUD-001",subject:"Revue des permissions P3",scope:"Gestion des utilisateurs",finding:"Revue périodique à effectuer",status:"À suivre",date:"27/11/2026"},
-  {id:"AUD-002",subject:"Contrôle des journaux",scope:"Sécurité et conformité",finding:"Échantillon de démonstration conforme",status:"Clôturé",date:"26/11/2026"}
- ],
- accessEvents:[
-  {id:"EVT-001",event:"Connexion de démonstration",actor:"Direction générale",severity:"Information",date:"27/11/2026 09:15"},
-  {id:"EVT-002",event:"Tentatives échouées répétées",actor:"Compte démo USR-004",severity:"Avertissement",date:"27/11/2026 08:42"},
-  {id:"EVT-003",event:"Accès privilégié simulé",actor:"Responsable sécurité",severity:"Critique",date:"26/11/2026 16:10"}
- ],
- accounting:[
-  {id:"CPT-001",date:"27/11/2026",journal:"Opérations simulées",label:"Frais de service démo",type:"Produit",amount:"15 000 FCFA",status:"À vérifier"},
-  {id:"CPT-002",date:"26/11/2026",journal:"Opérations simulées",label:"Commission fictive",type:"Produit",amount:"8 500 FCFA",status:"Vérifiée"},
-  {id:"CPT-003",date:"25/11/2026",journal:"Charges démo",label:"Frais techniques fictifs",type:"Charge",amount:"5 000 FCFA",status:"À vérifier"}
- ]
+ users:[],
+ userRequests:[],
+ incidents:[],
+ savings:[],
+ savingsDeposits:[],
+ loans:[],
+ transactions:[],
+ tickets:[],
+ staff:[],
+ audit:[],
+ accessEvents:[],
+ accounting:[]
 };
 function loadStore(){try{const saved=JSON.parse(localStorage.getItem(KEY));return saved?{...structuredClone(seed),...saved,hrRecords:saved.hrRecords||structuredClone(seed.hrRecords),hrEvents:saved.hrEvents||[],accounting:saved.accounting||structuredClone(seed.accounting),userRequests:saved.userRequests||structuredClone(seed.userRequests),savingsDeposits:saved.savingsDeposits||structuredClone(seed.savingsDeposits),correctiveActions:saved.correctiveActions||[],serviceRequests:saved.serviceRequests||[],agentReports:saved.agentReports||[],meetings:saved.meetings||[],documents:saved.documents||[],documentEvents:saved.documentEvents||[],tasks:saved.tasks||[],notifications:saved.notifications||structuredClone(seed.notifications),workflowAssignments:saved.workflowAssignments||[]}:structuredClone(seed)}catch{return structuredClone(seed)}}
 function saveStore(d){try{localStorage.setItem(KEY,JSON.stringify(d));return true}catch(e){console.error("Stockage local indisponible",e);return false}}
@@ -691,62 +632,22 @@ function person(n,id){return `<div class="person-cell"><span class="person-avata
 function pill(s){return `<span class="status status-${sc(s)}">${esc(s)}</span>`}
 function dash(s){const routes=["dashboard","users","savings","loans","accounting","support","audit","hr","security","reports","settings","transactions"];return `<section class="panel"><div class="panel-head"><div><div class="panel-title">Accès rapide aux services</div><div class="panel-subtitle">Les douze espaces de l’organisation administrative</div></div><span class="tag">${s.length} services</span></div><div class="service-cards" aria-label="Grille des douze services">${s.map((x,i)=>`<button type="button" class="service-card" data-page="${routes[i]}" aria-label="Ouvrir ${esc(x[0])}" title="Ouvrir ${esc(x[0])}"><span class="service-card-icon" aria-hidden="true">${x[2]}</span><span class="service-card-copy"><b>${esc(x[0])}</b><small>${esc(x[1])}</small></span></button>`).join("")}</div></section>`}
 function dashboard(s){
- const open=s.incidents.filter(x=>!['Résolu','Clôturé'].includes(x.status)).length;
- const pendingLoans=s.loans.filter(x=>['À étudier','En analyse'].includes(x.status)).length;
- const openTickets=s.tickets.filter(x=>!['Clôturé','Résolu'].includes(x.status)).length;
- const activeUsers=s.users.filter(x=>x.status==='Actif').length;
- const suspended=s.users.length-activeUsers;
- const pendingAudit=s.audit.filter(x=>!['Clôturé','Résolu'].includes(x.status)).length;
- const pendingRequests=(s.userRequests||[]).filter(x=>x.status==='En attente').length;
- const totalRecords=s.savings.length+s.loans.length+(s.transactions||[]).length+s.tickets.length;
- const recentIncidents=s.incidents.slice(0,4).map(x=>`<div class="ref-activity-row"><span class="ref-avatar">${initials(x.owner||'MP')}</span><span class="ref-activity-main"><b>${esc(x.title)}</b><small>${esc(x.id)} · ${esc(x.service)} · ${esc(x.date||'Date non précisée')}</small></span>${pill(x.status)}</div>`).join('');
- const modules=[['Utilisateurs',s.users.length,'users','#1e7155'],['Épargne',s.savings.length,'savings','#c59a27'],['Prêts',s.loans.length,'loans','#397c9b'],['Tickets',s.tickets.length,'support','#9271a8'],['Incidents',s.incidents.length,'incidents','#bd5b55'],['Contrôles',s.audit.length,'audit','#74879a']];
- const max=Math.max(1,...modules.map(x=>x[1]));
- const moduleBars=modules.map(x=>`<button class="dg-workload-row" data-page="${x[2]}" title="Ouvrir ${x[0]}"><span>${x[0]}</span><span class="dg-workload-track"><i style="width:${Math.max(3,x[1]/max*100)}%;background:${x[3]}"></i></span><b>${x[1]}</b></button>`).join('');
- const tasks=[
-  ...(open?[[`${open} incident(s) de sécurité à suivre`,'Priorité sécurité','incidents','danger']]:[]),
-  ...(pendingRequests?[[`${pendingRequests} demande(s) de compte en attente`,'Validation des accès','users','warning']]:[]),
-  ...(pendingLoans?[[`${pendingLoans} dossier(s) de crédit à examiner`,'Service crédit','loans','warning']]:[]),
-  ...(openTickets?[[`${openTickets} ticket(s) clientèle ouvert(s)`,'Relation client','support','normal']]:[]),
-  ...(pendingAudit?[[`${pendingAudit} contrôle(s) à suivre`,'Contrôle interne','audit','normal']]:[])
- ];
- const taskHtml=tasks.length?tasks.slice(0,6).map(t=>`<button class="dg-task ${t[3]}" data-page="${t[2]}"><span class="dg-task-mark">${t[3]==='danger'?'!':t[3]==='warning'?'◷':'›'}</span><span><b>${esc(t[0])}</b><small>${esc(t[1])}</small></span><span class="dg-task-arrow">›</span></button>`).join(''):'<div class="dg-clear-state"><b>Tout est calme</b><span>Aucune action prioritaire détectée dans les données de démonstration.</span></div>';
- return `${head('DIRECTION GÉNÉRALE','Tableau de bord','Pilotage exécutif · Vue consolidée des activités de MATA-PAY.',`<button class="btn" data-action="refresh">↻ Actualiser</button><button class="btn btn-primary" data-action="new-incident">＋ Signaler un incident</button>`)}
- <div class="dg-welcome-strip"><div><span class="dg-overline">ESPACE DE PILOTAGE</span><b>Vue d’ensemble de l’organisation</b><small>Les indicateurs sont calculés à partir des données locales de démonstration.</small></div><div class="dg-date-chip"><span>DATE DU JOUR</span><b id="dashboard-current-date">—</b></div></div>
- <div class="ref-status-strip"><div class="ref-search"><span>⌕</span><input id="dashboard-search" type="search" placeholder="Filtrer les services et les priorités…" aria-label="Filtrer les éléments du tableau de bord"></div><span class="ref-strip-label">Synthèse administrative</span><span class="dg-demo-chip">MODE DÉMONSTRATION</span></div>
- <div class="ref-kpis dg-kpis">
-  <div><small>Comptes utilisateurs</small><b>${s.users.length}</b><em>${activeUsers} actifs · ${suspended} suspendus</em></div>
-  <div><small>Dossiers d’épargne</small><b>${s.savings.length}</b><em>Registre de démonstration</em></div>
-  <div><small>Dossiers de crédit</small><b>${s.loans.length}</b><em>${pendingLoans} à examiner</em></div>
-  <div><small>Incidents ouverts</small><b class="${open?'red-text':''}">${open}</b><em>Surveillance sécurité</em></div>
-  <div><small>Tickets ouverts</small><b>${openTickets}</b><em>Service clientèle</em></div>
-  <div><small>Demandes d’accès</small><b>${pendingRequests}</b><em>En attente de décision</em></div>
- </div>
- <div class="dg-main-grid">
-  <div class="dg-primary-column">
-   <section class="panel dg-priority-panel"><div class="panel-head"><div><div class="panel-title">Priorités de la Direction</div><div class="panel-subtitle">Éléments nécessitant une attention ou une décision</div></div><span class="tag">${tasks.length} à suivre</span></div><div class="dg-task-list">${taskHtml}</div></section>
-   <section class="panel"><div class="panel-head"><div><div class="panel-title">Répartition des dossiers par service</div><div class="panel-subtitle">Nombre d’enregistrements présents dans le prototype · pas de volume financier</div></div><span class="tag">${totalRecords} enregistrements</span></div><div class="dg-workload">${moduleBars}</div></section>
-   <section class="panel"><div class="panel-head"><div><div class="panel-title">Incidents et événements à surveiller</div><div class="panel-subtitle">Derniers incidents enregistrés dans la démonstration</div></div><button class="text-link" data-page="incidents">Ouvrir le registre →</button></div><div class="ref-activity-list">${recentIncidents||'<div class="empty-state">Aucun incident enregistré.</div>'}</div></section>
-  </div>
-  <aside class="dg-secondary-column">
-   <section class="panel ref-calendar"><div class="panel-head"><div class="panel-title">Calendrier</div><span class="tag">Aujourd’hui</span></div><div class="ref-calendar-grid"></div></section>
-   <section class="panel"><div class="panel-head"><div><div class="panel-title">Échéances de contrôle</div><div class="panel-subtitle">Fréquences validées pour MATA-PAY ADMIN</div></div><button class="text-link" data-page="audit">Suivi →</button></div>
-    <div class="dg-control-item"><span class="dg-control-icon">◷</span><div><b>Chaque semaine</b><small>Vérification des journaux de sécurité · SEC</small></div></div>
-    <div class="dg-control-item"><span class="dg-control-icon">▦</span><div><b>Chaque mois</b><small>Revue des comptes et permissions · ADM / RS</small></div></div>
-    <div class="dg-control-item"><span class="dg-control-icon">↻</span><div><b>Chaque mois</b><small>Test de restauration des sauvegardes · SEC</small></div></div>
-    <div class="dg-control-item"><span class="dg-control-icon">⌁</span><div><b>Tous les 6 mois</b><small>Exercice du plan de reprise · PRA</small></div></div>
-    <div class="dg-control-item"><span class="dg-control-icon">✓</span><div><b>Chaque année</b><small>Revue globale de sécurité</small></div></div>
-   </section>
-   <section class="panel dg-health-panel"><div class="panel-head"><div><div class="panel-title">État des services</div><div class="panel-subtitle">État indicatif basé sur les registres locaux</div></div></div>
-    <div class="dg-health-row"><span>Épargne</span><b>${s.savings.length} dossier(s)</b>${pill('Actif')}</div>
-    <div class="dg-health-row"><span>Crédit</span><b>${pendingLoans} en attente</b>${pill(pendingLoans?'En cours':'Actif')}</div>
-    <div class="dg-health-row"><span>Audit</span><b>${pendingAudit} à suivre</b>${pill(pendingAudit?'En cours':'Actif')}</div>
-    <div class="dg-health-row"><span>Transactions</span><b>${(s.transactions||[]).length} simulée(s)</b>${pill('Démo')}</div>
-   </section>
-  </aside>
- </div>
- <section class="panel ref-quick-services"><div class="panel-head"><div><div class="panel-title">Accès aux services administratifs</div><div class="panel-subtitle">Ouvrir directement l’espace de travail concerné</div></div><span class="tag">12 services</span></div><div class="service-cards">${serviceList.map((x,i)=>`<button class="service-card" data-page="${['dashboard','users','savings','loans','accounting','support','audit','hr','security','reports','settings','transactions'][i]}" style="text-align:left"><span class="service-card-icon">${x[2]}</span><span><b>${x[0]}</b><span>${x[1]}</span></span></button>`).join('')}</div></section>
- <div class="ref-demo-note">Prototype local : aucune transaction, épargne, demande de crédit ou donnée client réelle n’est traitée. Les fonctions de contrôle d’accès définitives seront appliquées côté serveur dans le backend.</div>`;
+ const counts=[["Comptes utilisateurs",s.users.length,"users"],["Dossiers d’épargne",s.savings.length,"savings"],["Dossiers de crédit",s.loans.length,"loans"],["Incidents ouverts",s.incidents.filter(x=>!["Résolu","Clôturé"].includes(x.status)).length,"incidents"],["Tickets ouverts",s.tickets.filter(x=>!["Clôturé","Résolu"].includes(x.status)).length,"support"],["Demandes d’accès",(s.userRequests||[]).filter(x=>x.status==="En attente").length,"users"]];
+ const cards=counts.map(([label,value,dest])=>`<button class="metric-card" data-page="${dest}" type="button"><span class="metric-label">${label}</span><b class="metric-value">${value}</b><span class="metric-foot">${value?"Enregistrements disponibles":"Aucun enregistrement"}</span></button>`).join("");
+ const noData='<div class="empty-state">Aucune donnée métier disponible pour le moment.</div>';
+ return `${head('DIRECTION GÉNÉRALE','Tableau de bord','Pilotage exécutif · Vue consolidée des activités de MATA-PAY.',`<button class="btn" data-action="refresh">↻ Actualiser</button>`)}
+ <div class="dg-welcome-strip"><div><span class="dg-overline">ESPACE DE PILOTAGE</span><b>Vue d’ensemble de l’organisation</b><small>Les indicateurs apparaîtront lorsque les modules métier seront raccordés aux données du serveur.</small></div><div class="dg-date-chip"><span>DATE DU JOUR</span><b id="dashboard-current-date">—</b></div></div>
+ <div class="ref-status-strip"><div class="ref-search"><span>⌕</span><input id="dashboard-search" type="search" placeholder="Rechercher un service…" aria-label="Rechercher un service"></div><span class="ref-strip-label">Synthèse administrative</span></div>
+ <div class="ref-kpis dg-kpis">${cards}</div>
+ <div class="dg-main-grid"><div class="dg-primary-column">
+  <section class="panel dg-priority-panel"><div class="panel-head"><div><div class="panel-title">Priorités de la Direction</div><div class="panel-subtitle">Les alertes apparaîtront à partir des données réelles du serveur.</div></div></div>${noData}</section>
+  <section class="panel"><div class="panel-head"><div><div class="panel-title">Incidents et événements à surveiller</div><div class="panel-subtitle">Registre des événements</div></div><button class="text-link" data-page="incidents">Ouvrir le registre →</button></div>${noData}</section>
+ </div><aside class="dg-secondary-column">
+  <section class="panel ref-calendar"><div class="panel-head"><div class="panel-title">Calendrier</div><span class="tag">Aujourd’hui</span></div><div class="ref-calendar-grid"></div></section>
+  <section class="panel dg-health-panel"><div class="panel-head"><div class="panel-title">État des services</div></div><div class="empty-state">État indisponible : connexion des modules métier en attente.</div></section>
+ </aside></div>
+ <section class="panel ref-quick-services"><div class="panel-head"><div><div class="panel-title">Accès aux services administratifs</div><div class="panel-subtitle">Ouvrir directement l’espace de travail concerné</div></div><span class="tag">Services</span></div><div class="service-cards">${serviceList.map((x,i)=>`<button class="service-card" data-page="${['dashboard','users','savings','loans','accounting','support','audit','hr','security','reports','settings','transactions'][i]}" style="text-align:left"><span class="service-card-icon">${x[2]}</span><span><b>${x[0]}</b><span>${x[1]}</span></span></button>`).join('')}</div></section>
+ <div class="ref-demo-note">Les modules métier attendent leur raccordement au serveur. Les données affichées ne sont pas des données de production.</div>`;
 }
 function users(s){const rows=s.users.map(u=>({html:`<tr data-role="${esc(u.role)}" data-searchable="${esc((u.name+" "+u.email+" "+u.role+" "+u.service+" "+u.id).toLowerCase())}"><td>${person(u.name,u.id)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}${u.privilege?` <small class="helper">${esc(u.privilege)}</small>`:""}</td><td>${esc(u.service)}</td><td>${esc(u.lastLogin||"Non renseignée")}</td><td>${pill(u.status)}</td><td><button type="button" class="action-link" data-action="view-user" data-id="${u.id}">Fiche</button><button type="button" class="action-link" data-action="edit-user" data-id="${u.id}">Modifier</button><button type="button" class="action-link" data-action="toggle-user" data-id="${u.id}">${u.status==="Actif"?"Suspendre":"Réactiver"}</button></td></tr>`})).map(x=>x.html).join("");const req=(s.userRequests||[]).map(r=>`<tr data-searchable="${esc((r.name+" "+r.email+" "+r.role+" "+r.service+" "+r.id).toLowerCase())}"><td><b>${esc(r.name)}</b><small style="display:block;color:#8996a5">${esc(r.id)} · ${esc(r.email)}</small></td><td>${esc(r.role)} · ${esc(r.privilege)}</td><td>${esc(r.service)}</td><td>${pill(r.status)}</td><td>${r.status==="En attente"?`<button type="button" class="action-link" data-action="approve-user-request" data-id="${r.id}">Approuver</button><button type="button" class="action-link" style="color:#b64d4d" data-action="reject-user-request" data-id="${r.id}">Rejeter</button>`:`<span class="helper">${esc(r.decision||"Traitée")}</span>`}</td></tr>`).join("");return `${head("ADMINISTRATION DES ACCÈS","Gestion des comptes agents","Demandes, comptes professionnels, profils et statuts.",`<button type="button" class="btn btn-primary" data-action="new-user">＋ Ajouter un utilisateur</button>`)}<div class="metrics-grid">${metric("Comptes",s.users.length,"Comptes de démonstration","♙")}${metric("Actifs",s.users.filter(x=>x.status==="Actif").length,"Accès actifs","✓")}${metric("Suspendus",s.users.filter(x=>x.status==="Suspendu").length,"Accès suspendus","⊘")}${metric("Demandes en attente",(s.userRequests||[]).filter(x=>x.status==="En attente").length,"À examiner","◷")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Demandes de création</div><div class="panel-subtitle">Une demande approuvée devient un compte de démonstration actif.</div></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Demandeur / bénéficiaire</th><th>Profil / privilège</th><th>Service</th><th>Statut</th><th>Décision</th></tr></thead><tbody>${req||`<tr><td colspan="5" class="empty-state">Aucune demande enregistrée</td></tr>`}</tbody></table></div></section><section class="panel" style="margin-top:14px"><div class="panel-head"><div><div class="panel-title">Répertoire des comptes</div><div class="panel-subtitle">Recherche, consultation et gestion des statuts</div></div></div>${searchTools("Nom, identifiant, profil…",`<select class="select-control" id="role-filter"><option value="">Tous les rôles</option>${["Agent","Agent clientèle","Responsable de service","Administrateur central","Contrôleur / Auditeur","Responsable sécurité","Direction générale","Super administrateur"].map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select><select class="select-control" id="status-filter"><option value="">Tous les statuts</option><option>Actif</option><option>Suspendu</option></select>`)}<div class="table-wrap"><table class="data-table"><thead><tr><th>Utilisateur</th><th>Email</th><th>Rôle</th><th>Service</th><th>Dernière connexion</th><th>Statut</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div><div class="table-foot"><span>${s.users.length} compte(s)</span><span>Stockage local de démonstration · aucune authentification réelle</span></div></section>`}
 function apiIncidentReportPanel(){if(!apiAccessToken)return "";return `<section class="panel" style="margin-bottom:16px"><div class="panel-head"><div><div class="panel-title">Signalement officiel — API sécurisée</div><div class="panel-subtitle">Ce formulaire transmet réellement le signalement au backend et au journal d’audit.</div></div><span class="pill pill-success">API connectée</span></div><form id="api-incident-report-form" class="form-grid"><div class="field"><label for="api-incident-severity">Niveau de gravité *</label><select id="api-incident-severity" name="severity" required><option value="S4">S4 — immédiat</option><option value="S3">S3 — 1 heure</option><option value="S2">S2 — 8 heures ouvrées</option><option value="S1">S1 — 2 jours ouvrés</option></select></div><div class="field"><label for="api-incident-category">Catégorie *</label><input id="api-incident-category" name="category" required minlength="3" maxlength="80" placeholder="Ex. Accès suspect"></div><div class="field full"><label for="api-incident-summary">Résumé *</label><input id="api-incident-summary" name="summary" required minlength="5" maxlength="160" placeholder="Décrivez brièvement le problème"></div><div class="field full"><label for="api-incident-description">Description *</label><textarea id="api-incident-description" name="description" required minlength="10" maxlength="5000" rows="4" placeholder="Décrivez les faits observés, sans communiquer de mot de passe ni de secret."></textarea></div><div class="field full"><button class="btn btn-primary" type="submit">Transmettre le signalement à l’API</button><p id="api-incident-feedback" class="helper" aria-live="polite"></p></div></form></section>`}function incidents(s){return `${head("SÉCURITÉ & CONFORMITÉ","Incidents de sécurité","Qualification, suivi et résolution des incidents.",`<button type="button" class="btn btn-primary" data-action="new-incident">＋ Nouveau signalement</button>`)}${apiIncidentReportPanel()}<div class="incident-grid">${["S4","S3","S2","S1"].map(l=>`<div class="incident-kpi"><b>${s.incidents.filter(i=>i.level===l&&!["Résolu","Clôturé"].includes(i.status)).length}</b><span>Incidents ${l} ouverts</span></div>`).join("")}</div><section class="panel"><div class="panel-head"><div><div class="panel-title">Registre des incidents</div><div class="panel-subtitle">Chaque changement de statut est enregistré dans la démonstration.</div></div></div>${searchTools("Référence, incident, service…",`<select class="select-control" id="level-filter"><option value="">Tous les niveaux</option><option>S1</option><option>S2</option><option>S3</option><option>S4</option></select>`)}${table(s.incidents,[["Référence",x=>esc(x.id)],["Description",x=>esc(x.title)],["Niveau",x=>`<span class="level level-${x.level.toLowerCase()}">${x.level}</span>`],["Service",x=>esc(x.service)],["Statut",x=>pill(x.status)],["Responsable",x=>esc(x.owner)],["Action",x=>`<button type="button" class="action-link" data-action="incident-next" data-id="${x.id}">Mettre à jour</button>`]])}</section>`}
@@ -1587,7 +1488,7 @@ function renderApiAuth(stage,error=""){
    <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://votre-api.onrender.com" required autocomplete="url"></div>
    <div class="api-auth-field"><label for="api-identifier">Identifiant professionnel</label><input id="api-identifier" required minlength="3" maxlength="80" autocomplete="username"></div>
    <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
-   ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button><button type="button" id="api-demo-open">Ouvrir la démonstration locale</button></div>
+   ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button></div>
   </form>`;
  else if(stage==="login-mfa")apiAuthContent.innerHTML=`
   <form id="api-mfa-login-form"><div class="api-auth-note">Mot de passe vérifié. Saisissez le code TOTP ou un code de récupération à usage unique.</div>
@@ -1622,9 +1523,7 @@ async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
- document.getElementById("api-session-label").textContent="API connectée · "+label+" · modules métier en démo";
- const banner=document.querySelector(".demo-banner");
- if(banner)banner.innerHTML='<span class="banner-icon">i</span><div><b>Session API vérifiée — modules métier en démonstration locale</b><span>Identité et profil contrôlés par le backend. Les données RH, épargne, prêts, comptabilité et transactions affichées restent fictives et locales ; aucune action métier n’est enregistrée dans l’API.</span></div>';
+ document.getElementById("api-session-label").textContent="API connectée · "+label;
  render();
 }
 async function restoreApiSession(){
@@ -1637,7 +1536,6 @@ async function restoreApiSession(){
 }
 apiAuthContent.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
- if(target.id==="api-demo-open"){apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="none";render();return}
  if(target.id==="api-back-login"||target.id==="api-cancel-enroll"){apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
  if(target.id==="api-recovery-done"){window.__mataRecoveryCodes=[];window.__mataPendingTotpSecret="";window.__mataPendingTotpUri="";apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
 });
