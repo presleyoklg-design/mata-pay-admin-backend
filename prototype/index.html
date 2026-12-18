@@ -560,6 +560,7 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
         <button type="button" class="nav-item" data-page="transactions"><span class="nav-icon">⇄</span><span>Transactions</span></button>
         <button type="button" class="nav-item" data-page="accounting"><span class="nav-icon">▧</span><span>Comptabilité & finances</span></button>
         <button type="button" class="nav-item" data-page="support"><span class="nav-icon">◌</span><span>Service clientèle</span></button>
+        <button type="button" class="nav-item" data-page="client-directory"><span class="nav-icon">♙</span><span>Dossiers clients</span></button>
         <div class="nav-section">CONTRÔLE & PILOTAGE</div>
         <button type="button" class="nav-item" data-page="incidents"><span class="nav-icon">⚑</span><span>Incidents de sécurité</span><span class="nav-count alert" id="incident-nav-count">—</span></button>
         <button type="button" class="nav-item" data-page="audit"><span class="nav-icon">⌕</span><span>Contrôle & audit</span></button>
@@ -1322,9 +1323,18 @@ document.addEventListener("click",async e=>{
  if(a==="org-save-staff")path="/admin/organization/staff";
  try{await apiRequest(path,{method,body:JSON.stringify(d)});closeModal();toast("Enregistrement effectué sur le serveur.");await loadOrganizationData()}catch(err){toast(err instanceof Error?err.message:"Échec de l’enregistrement.","error")}
 });
-function renderPage(p,s){if(p==="hr-center")return hrCenter(s);if(p==="documents-center")return documentCenter(s);if(p==="meetings-center")return meetingCenter(s);if(p==="tasks-center")return taskCenter(s);if(p==="workflow-center")return workflowCenter(s);if(p==="notifications-center")return notificationsCenter(s);if(p==="sa-center")return saWorkspace(s);if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
+function adminCustomersPage(){
+ const rows=apiCustomers.map(c=>'<tr><td><b>'+apiEscape(c.fullName)+'</b><small class="deposit-subline">'+apiEscape(c.email)+'</small></td><td>'+apiEscape(c.phone||'—')+'</td><td>'+apiEscape(c.status)+'</td><td>'+c.savingsAccounts.length+'</td><td>'+(c.createdAt?new Date(c.createdAt).toLocaleDateString('fr-FR'):'—')+'</td><td><button type="button" class="action-link" data-action="admin-customer-view" data-id="'+apiEscape(c.id)+'">Consulter</button></td></tr>').join('');
+ return head("ESPACE CLIENTÈLE","Dossiers clients","Consulter les comptes réellement enregistrés sur le serveur et les comptes d’épargne associés.",'<button type="button" class="btn btn-sm" data-action="admin-customers-refresh">Actualiser</button>')
+ +'<section class="panel"><div class="panel-head"><div><div class="panel-title">Répertoire des clients</div><div class="panel-subtitle">Informations limitées au suivi clientèle autorisé. Chaque consultation est inscrite au journal d’audit.</div></div><span class="tag">Source : serveur</span></div>'
+ +'<form id="admin-customer-search-form" class="search-tools"><input class="search-input" id="admin-customer-query" type="search" maxlength="120" placeholder="Nom, e-mail ou téléphone…" value="'+apiEscape(apiCustomerQuery)+'"><button class="btn btn-primary" type="submit">Rechercher</button></form>'
+ +(apiCustomersError?'<p class="api-auth-error">'+apiEscape(apiCustomersError)+'</p>':'')
+ +(apiCustomersBusy?'<div class="empty-state">Chargement des dossiers clients…</div>':rows?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Statut</th><th>Comptes d’épargne</th><th>Inscription</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">'+(apiCustomersError?'Les dossiers clients ne sont pas accessibles.':'Aucun client trouvé dans le périmètre autorisé.')+'</div>')
+ +'<p class="helper">Affichage limité aux 100 dossiers les plus récents. Les soldes et opérations financières ne sont pas présentés ici.</p></section>';
+}
+function renderPage(p,s){if(p==="hr-center")return hrCenter(s);if(p==="documents-center")return documentCenter(s);if(p==="meetings-center")return meetingCenter(s);if(p==="tasks-center")return taskCenter(s);if(p==="workflow-center")return workflowCenter(s);if(p==="notifications-center")return notificationsCenter(s);if(p==="sa-center")return saWorkspace(s);if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(p==="client-directory")return adminCustomersPage();if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
 
-const titles={dashboard:"Vue générale","hr-center":"Collaborateurs & RH","documents-center":"Centre documentaire","meetings-center":"Réunions & décisions","tasks-center":"Tâches & responsabilités","workflow-center":"Demandes & validations","notifications-center":"Centre de notifications","sa-center":"Poste de travail SA","dg-center":"Poste de travail DG","admin-center":"Poste de travail ADM","service-center":"Poste de travail RS","agent-center":"Poste de travail Agent",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
+const titles={dashboard:"Vue générale","hr-center":"Collaborateurs & RH","documents-center":"Centre documentaire","meetings-center":"Réunions & décisions","tasks-center":"Tâches & responsabilités","workflow-center":"Demandes & validations","notifications-center":"Centre de notifications","sa-center":"Poste de travail SA","dg-center":"Poste de travail DG","admin-center":"Poste de travail ADM","service-center":"Poste de travail RS","agent-center":"Poste de travail Agent",users:"Gestion des utilisateurs",permissions:"Rôles & permissions",savings:"Gestion de l'épargne",loans:"Gestion des prêts",transactions:"Gestion des transactions",accounting:"Comptabilité & finances",support:"Service clientèle","client-directory":"Dossiers clients",incidents:"Incidents de sécurité",audit:"Contrôle interne & audit",hr:"Gestion du personnel",security:"Sécurité & conformité",reports:"Rapports & statistiques",settings:"Configuration générale","savings-validation":"Validation des épargnes"};
 let store=loadStore(),page="dashboard";const content=document.getElementById("page-content");
 function persist(){const ok=saveStore(store);badges();if(!ok)toast("Stockage local indisponible : les changements ne sont peut-être pas conservés.","error");return ok}
 function badges(){
@@ -1364,7 +1374,7 @@ function paintDashboardCalendar(){
  if(date)date.textContent=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(now);
 }
 function render(){content.innerHTML=renderPage(page,store);document.body.classList.toggle("dark-mode",localStorage.getItem("mata-pay-admin-theme")==="dark");document.getElementById("breadcrumb-current").textContent=titles[page];document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));badges();syncBackButton();if(page==="dashboard")paintDashboardCalendar()}
-function go(p){if(!titles[p]||p===page)return;if(modalHistoryOpen)closeModal();history.pushState({mataPayAdmin:true,page:p,modal:false},"",location.pathname+location.search+"#"+p);page=p;render();if(p==="hr-center")loadOrganizationData();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}
+function go(p){if(!titles[p]||p===page)return;if(modalHistoryOpen)closeModal();history.pushState({mataPayAdmin:true,page:p,modal:false},"",location.pathname+location.search+"#"+p);page=p;render();if(p==="hr-center")loadOrganizationData();if(p==="client-directory")loadApiCustomers();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}
 history.replaceState({mataPayAdmin:true,page,modal:false},"",location.pathname+location.search+"#"+page);
 window.addEventListener("popstate",e=>{if(modalHistoryOpen){modalHistoryOpen=false;document.getElementById("modal-backdrop").classList.add("hidden")}if(e.state?.mataPayAdmin&&titles[e.state.page]){page=e.state.page;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0)}else{syncBackButton()}});
 const services=["Gestion des utilisateurs","Gestion de l'épargne","Gestion des prêts","Comptabilité et finances","Service clientèle","Contrôle interne et audit","Gestion du personnel","Sécurité et conformité","Rapports et statistiques","Configuration générale","Gestion des transactions","Direction générale"];
@@ -1593,7 +1603,7 @@ const apiGate=document.getElementById("api-auth-gate");
 const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
-let apiBase="https://mata-pay-admin-api-33bj.onrender.com",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiAdminPhotoUrl="",apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="";
+let apiBase="https://mata-pay-admin-api-33bj.onrender.com",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiAdminPhotoUrl="",apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="",apiCustomers=[],apiCustomersError="",apiCustomersBusy=false,apiCustomerQuery="";
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
@@ -1640,6 +1650,33 @@ async function apiRequest(path,options={}){
  if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;throw new Error(message||("Erreur API HTTP "+response.status))}
  return payload;
 }
+async function loadApiCustomers(query=apiCustomerQuery){
+ apiCustomerQuery=String(query||"").trim().slice(0,120);apiCustomersBusy=true;apiCustomersError="";
+ if(page==="client-directory")content.innerHTML=renderPage(page,store);
+ try{
+  const suffix=apiCustomerQuery?"?q="+encodeURIComponent(apiCustomerQuery):"";
+  const result=await apiRequest("/admin/customers"+suffix,{method:"GET"});
+  apiCustomers=Array.isArray(result?.items)?result.items:[];
+ }catch(error){apiCustomers=[];apiCustomersError=error instanceof Error?error.message:"Impossible de charger les dossiers clients.";}
+ apiCustomersBusy=false;if(page==="client-directory")render();
+}
+async function showApiCustomerDetail(id){
+ try{
+  const customer=await apiRequest("/admin/customers/"+encodeURIComponent(id),{method:"GET"});
+  const accounts=Array.isArray(customer.savingsAccounts)?customer.savingsAccounts:[];
+  const rows=accounts.map(a=>'<tr><td>'+apiEscape(a.accountNumber)+'</td><td>'+apiEscape(a.productType)+'</td><td>'+apiEscape(a.status)+'</td><td>'+apiEscape(a.currency)+'</td><td>'+new Date(a.openedAt).toLocaleDateString("fr-FR")+'</td></tr>').join("");
+  openModal("Dossier client",'<div class="detail-grid"><p><b>Nom :</b> '+apiEscape(customer.fullName)+'</p><p><b>E-mail :</b> '+apiEscape(customer.email)+'</p><p><b>Téléphone :</b> '+apiEscape(customer.phone||"—")+'</p><p><b>Statut :</b> '+apiEscape(customer.status)+'</p><p><b>Confirmation e-mail :</b> '+(customer.emailVerifiedAt?"Confirmée":"En attente")+'</p><p><b>Inscription :</b> '+new Date(customer.createdAt).toLocaleString("fr-FR")+'</p></div><h3>Comptes d’épargne</h3>'+(rows?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Numéro</th><th>Produit</th><th>Statut</th><th>Devise</th><th>Ouverture</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">Aucun compte d’épargne associé.</div>')+'<p class="helper">Consultation en lecture seule. Aucune opération ni modification de solde n’est effectuée.</p>','<button class="btn" data-action="close-modal">Fermer</button>');
+ }catch(error){toast(error instanceof Error?error.message:"Impossible d’ouvrir ce dossier.","error");}
+}
+document.addEventListener("submit",event=>{
+ if(event.target?.id!=="admin-customer-search-form")return;
+ event.preventDefault();loadApiCustomers(document.getElementById("admin-customer-query")?.value||"");
+});
+document.addEventListener("click",event=>{
+ const button=event.target.closest('[data-action="admin-customers-refresh"],[data-action="admin-customer-view"]');if(!button)return;
+ if(button.dataset.action==="admin-customers-refresh")loadApiCustomers();
+ if(button.dataset.action==="admin-customer-view")showApiCustomerDetail(button.dataset.id);
+});
 async function loadApiIncidents(){apiIncidentsError="";try{const result=await apiRequest("/admin/security/incidents",{method:"GET"});apiIncidents=Array.isArray(result)?result:[];}catch(error){apiIncidents=[];apiIncidentsError=error instanceof Error?error.message:"Impossible de charger le registre des incidents.";}}
 async function loadApiAccessControl(){
  apiRolesError=apiPermissionsError=apiAccessRequestsError="";
