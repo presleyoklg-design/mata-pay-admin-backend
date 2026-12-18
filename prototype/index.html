@@ -1213,14 +1213,16 @@ function filterWorkflow(){
 let orgDepartments=[],orgPositions=[],orgStaff=[],orgError="",orgBusy=false;
 async function loadOrganizationData(){
  orgBusy=true;orgError="";
- try{
-  const [d,p,st]=await Promise.all([
-   apiRequest("/admin/organization/departments"),
-   apiRequest("/admin/organization/positions"),
-   apiRequest("/admin/organization/staff")
-  ]);
-  orgDepartments=Array.isArray(d)?d:[];orgPositions=Array.isArray(p)?p:[];orgStaff=Array.isArray(st)?st:[];
- }catch(e){orgDepartments=[];orgPositions=[];orgStaff=[];orgError=e instanceof Error?e.message:"Le référentiel Organisation est indisponible."}
+ const results=await Promise.allSettled([
+  apiRequest("/admin/organization/departments"),
+  apiRequest("/admin/organization/positions"),
+  apiRequest("/admin/organization/staff")
+ ]);
+ orgDepartments=results[0].status==="fulfilled"&&Array.isArray(results[0].value)?results[0].value:[];
+ orgPositions=results[1].status==="fulfilled"&&Array.isArray(results[1].value)?results[1].value:[];
+ orgStaff=results[2].status==="fulfilled"&&Array.isArray(results[2].value)?results[2].value:[];
+ const failures=results.filter(x=>x.status==="rejected");
+ if(failures.length)orgError=failures.map(x=>x.reason instanceof Error?x.reason.message:"Une partie du référentiel RH est indisponible.").join(" · ");
  orgBusy=false;if(page==="hr-center"){content.innerHTML=renderPage(page,store);document.getElementById("breadcrumb-current").textContent=titles[page];}
 }
 function hrCenter(){
@@ -1228,7 +1230,7 @@ function hrCenter(){
  const posRows=orgPositions.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.level)+'</td></tr>').join("");
  const staffRows=orgStaff.map(x=>'<tr><td>'+esc(x.employeeCode)+'</td><td>'+esc(x.lastName+' '+x.firstName)+'</td><td>'+esc(x.position?.title||"—")+'</td><td>'+esc(x.department?.name||"—")+'</td><td>'+esc(x.status)+'</td></tr>').join("");
  return head("ORGANISATION & RH","Organisation du personnel","Gestion serveur des collaborateurs, postes et services.",
- '<button class="btn btn-primary" data-action="org-add-staff">＋ Ajouter un collaborateur</button>')+
+ (orgDepartments.length&&orgPositions.length?'<button class="btn btn-primary" data-action="org-add-staff">＋ Ajouter un collaborateur</button>':'<button class="btn btn-primary" disabled title="Périmètre RH ou référentiel indisponible">＋ Ajouter un collaborateur</button>'))+
  (orgError?'<div class="inline-note">'+esc(orgError)+'</div>':'')+
  '<div class="hr-kpis"><article><small>Collaborateurs</small><strong>'+orgStaff.length+'</strong></article><article><small>Postes actifs</small><strong>'+orgPositions.length+'</strong></article><article><small>Services actifs</small><strong>'+orgDepartments.length+'</strong></article><article><small>Source</small><strong>Serveur</strong></article></div>'+
  '<section class="panel"><div class="panel-head"><div><h3>Personnel</h3><p>Fiches professionnelles enregistrées dans la base centrale.</p></div><button class="btn btn-sm" data-action="org-refresh">Actualiser</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Matricule</th><th>Nom</th><th>Poste</th><th>Service</th><th>Statut</th></tr></thead><tbody>'+(staffRows||'<tr><td colspan="5" class="empty-state">'+(orgBusy?'Chargement…':'Aucun collaborateur enregistré.')+'</td></tr>')+'</tbody></table></div></section>'+
