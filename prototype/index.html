@@ -654,7 +654,7 @@ function paintAdminPhoto(){
   const roleLabel=roleCode||assigned.name||"Administrateur authentifié";
   const initials=roleCode.toUpperCase()==="SA"?"SA":roleLabel.split(/[\\s_-]+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
   const name=apiProfile.fullName||apiProfile.name||apiProfile.displayName||apiProfile.professionalIdentifier||"Administrateur";
-  const photo=getAdminPhoto();
+  const photo=apiAdminPhotoUrl||getAdminPhoto();
   ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
   const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;
   const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=roleLabel;
@@ -666,13 +666,13 @@ function paintAdminPhoto(){
 }
 function openProfileMenu(){
  document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
- const profileId=getCurrentProfileId(),isAuthenticated=!!apiProfile,profile=isAuthenticated?null:(profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId)),photo=getAdminPhoto();
+ const profileId=getCurrentProfileId(),isAuthenticated=!!apiProfile,profile=isAuthenticated?null:(profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId)),photo=isAuthenticated?(apiAdminPhotoUrl||""):getAdminPhoto();
  const name=isAuthenticated?(apiProfile.fullName||apiProfile.name||apiProfile.displayName||apiProfile.professionalIdentifier||"Administrateur"):(profile?.name||"Direction générale");
  const assigned=(apiProfile?.roles||[]).find(x=>String(x.code||"").toUpperCase()==="SA")||(apiProfile?.roles||[])[0]||{};
  const role=isAuthenticated?(assigned.code||assigned.name||"Administrateur authentifié"):(profile?.role||"Direction générale");
  const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
  const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD");
- n.innerHTML="<h3>Mon profil</h3><div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil.</small></div></div><p><b>Nom :</b> "+esc(name)+"</p><p><b>Identifiant :</b> "+esc(apiProfile?.professionalIdentifier||"—")+"</p><p><b>Rôle :</b> "+esc(role)+"</p><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
+ n.innerHTML="<h3>Mon profil</h3><div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · synchronisée avec votre compte.</small></div></div><p><b>Nom :</b> "+esc(name)+"</p><p><b>Identifiant :</b> "+esc(apiProfile?.professionalIdentifier||"—")+"</p><p><b>Rôle :</b> "+esc(role)+"</p><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
 function nextId(prefix,items=[]){
@@ -1406,7 +1406,7 @@ function viewSavingsDeposit(id){const x=(store.savingsDeposits||[]).find(v=>v.id
 function openSavingsDepositDecision(id){const x=(store.savingsDeposits||[]).find(v=>v.id===id);if(!x||x.status!=="En attente"){toast("Cette demande n’est plus en attente.","error");return}const admin=currentDemoAdmin();openModal("Vérifier le dépôt "+x.id,'<div class="inline-note">Montant : <b>'+Number(x.amount||0).toLocaleString("fr-FR")+' FCFA</b> · Client : <b>'+esc(x.client)+'</b> · Canal : <b>'+esc(x.channel)+'</b></div><form id="savings-decision-form" class="form-grid"><div class="field full"><label>Référence de paiement déclarée</label><input value="'+esc(x.paymentReference||"Non fournie")+'" disabled></div><div class="field full"><label for="savings-verification-note">Référence / constat de vérification *</label><input id="savings-verification-note" name="verificationNote" required maxlength="180" placeholder="Indiquer la preuve réellement contrôlée"></div><div class="field full"><label class="deposit-check"><input type="checkbox" name="proofChecked" value="yes" required> Je confirme avoir vérifié la réception du dépôt à partir d’une preuve fiable.</label></div><div class="field full"><span class="helper">Administrateur de démonstration : '+esc(admin.name)+' · '+esc(admin.role)+'. Cette identité locale n’est pas une authentification réelle.</span></div></form><p class="helper">La confirmation est une simulation : elle ne déplace aucun argent et ne crédite aucun compte réel.</p>','<button type="button" class="btn" data-action="close-modal">Annuler</button><button type="button" class="btn btn-primary" data-action="confirm-savings-deposit" data-id="'+esc(id)+'">Confirmer l’épargne</button><button type="button" class="btn btn-danger" data-action="reject-savings-deposit" data-id="'+esc(id)+'">Rejeter</button>')}
 function decideSavingsDeposit(id,approved){const x=(store.savingsDeposits||[]).find(v=>v.id===id);if(!x||x.status!=="En attente"){toast("Cette demande a déjà été traitée ou n’existe plus.","error");return}const form=document.getElementById("savings-decision-form");if(!form)return;const proof=form.elements.proofChecked?.checked;const note=(form.elements.verificationNote?.value||"").trim();if(approved&&(!proof||note.length<4)){toast("Vérifiez la preuve et renseignez le constat avant de confirmer.","error");return}if(!approved&&note.length<4){toast("Pour rejeter, indiquez le motif dans le champ de vérification.","error");return}const admin=currentDemoAdmin();if(!confirm((approved?"Confirmer":"Rejeter")+" la demande "+id+" ? Cette décision sera journalisée dans la démonstration."))return;const previous={...x};x.status=approved?"Validée":"Rejetée";x.decidedAt=new Date().toLocaleString("fr-FR");x.validator=admin.name+" — "+admin.role+" (démo)";if(approved){x.verificationNote=note;x.receiptReference="REC-"+id+"-"+Date.now()}else{x.rejectionReason=note}store.accessEvents.unshift({id:nextId("EVT",store.accessEvents),event:(approved?"Validation":"Rejet")+" de l’épargne "+id,actor:x.validator,targetAccountId:x.accountId,severity:"Information",date:x.decidedAt,reason:note,outcome:approved?"SUCCESS":"DENIED"});if(!persist()){Object.assign(x,previous);store.accessEvents.shift();return}closeModal();render();toast(approved?"Épargne validée dans le registre de démonstration.":"Demande d’épargne rejetée et motif enregistré.")}
 function saveForm(formId,key,prefix,transform){const f=document.getElementById(formId);const d=readValidatedForm(f);if(!d)return;const arr=store[key];const item=transform(d,arr);arr.unshift(item);if(!persist()){arr.shift();return}closeModal();render();toast("Enregistrement fictif ajouté.")}
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
  const p=e.target.closest("[data-page]");if(p){go(p.dataset.page);return}
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;
  if(a==="navigate-back")navigateBack();
@@ -1493,7 +1493,7 @@ document.addEventListener("click",e=>{
  else if(a==="export-notifications"){downloadCSV("mata-pay-notifications-demo.csv",[["id","title","detail","priority","recipients","source","date","status","ackBy","ackAt"],...(store.notifications||[]).map(x=>[x.id,x.title,x.detail,x.priority,x.recipients,x.source,x.date,x.status,x.ackBy||"",x.ackAt||""])]);}
  else if(a==="profile-menu"){openProfileMenu()}
  else if(a==="choose-profile-photo"){document.getElementById("admin-profile-photo-input")?.click()}
- else if(a==="remove-profile-photo"){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}
+ else if(a==="remove-profile-photo"){try{if(apiProfile){await apiAvatarRequest("DELETE");apiAdminPhotoUrl=""}else{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos))}paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}catch(error){toast(error instanceof Error?error.message:"Suppression impossible.","error")}}
  else if(a==="close-popovers"){document.querySelectorAll(".notification-pop").forEach(x=>x.remove())}
  else if(a==="reset-demo"&&confirm("Réinitialiser les données locales ? Les modifications actuelles seront perdues.")){const previous=store,fresh=structuredClone(seed);if(saveStore(fresh)){store=fresh;render();toast("Données initiales restaurées.")}else{store=previous;toast("Réinitialisation impossible : stockage local indisponible.","error")}}
  else if(a==="export-backup")exportDemoBackup();else if(a==="import-backup")document.getElementById("backup-file-input")?.click();
@@ -1501,27 +1501,25 @@ document.addEventListener("click",e=>{
 function applyTableFilters(){const q=(document.getElementById("table-search")?.value||"").toLocaleLowerCase("fr");const status=document.getElementById("status-filter")?.value||"";const role=document.getElementById("role-filter")?.value||"";const level=document.getElementById("level-filter")?.value||"";const recordFilter=document.getElementById("record-filter")?.value||"";document.querySelectorAll(".data-table tbody tr").forEach(r=>{const text=(r.dataset.searchable||r.textContent).toLocaleLowerCase("fr");const ok=text.includes(q)&&(!status||r.textContent.includes(status))&&(!role||r.dataset.role===role)&&(!level||r.textContent.includes(level))&&(!recordFilter||(r.dataset.filter||"")===recordFilter);r.classList.toggle("hidden",!ok)})}
 document.addEventListener("input",e=>{if(e.target.id==="table-search")applyTableFilters()});
 document.addEventListener("input",e=>{if(e.target.id!=="dashboard-search")return;const q=e.target.value.trim().toLocaleLowerCase("fr");let box=document.getElementById("dashboard-search-results");if(!box){box=document.createElement("div");box.id="dashboard-search-results";box.className="panel";box.style.margin="10px 0";e.target.closest(".ref-status-strip")?.after(box)}if(!q){box.remove();return}const groups=[["Comptes","users","users",x=>[x.id,x.name,x.email,x.role,x.service].join(" ")],["Épargne","savings","savings",x=>[x.id,x.client,x.product].join(" ")],["Prêts","loans","loans",x=>[x.id,x.client,x.type].join(" ")],["Incidents","incidents","incidents",x=>[x.id,x.title,x.service,x.status].join(" ")],["Tickets","tickets","support",x=>[x.id,x.subject,x.client,x.status].join(" ")]];const found=[];groups.forEach(([label,key,dest,fields])=>(store[key]||[]).forEach(x=>{if(fields(x).toLocaleLowerCase("fr").includes(q))found.push({label,key:dest,id:x.id,name:x.name||x.title||x.subject||x.client||x.id})}));box.innerHTML=`<div class="panel-head"><b>Résultats de recherche (${found.length})</b><button type="button" class="action-link" data-action="close-dashboard-search">Fermer</button></div>${found.length?found.slice(0,12).map(x=>`<div class="settings-row"><span><b>${esc(x.name)}</b><small>${esc(x.label)} · ${esc(x.id)}</small></span><button type="button" class="btn btn-sm" data-page="${x.key}">Ouvrir le module</button></div>`).join(""):"<p class=\"helper\">Aucun résultat correspondant.</p>"}`});
-document.addEventListener("change",e=>{
+document.addEventListener("change",async e=>{
  if(e.target.id==="backup-file-input"){const file=e.target.files?.[0];importDemoBackup(file);e.target.value="";return}
- 
  if(e.target.id!=="admin-profile-photo-input"||!e.target.files?.length)return;
  const file=e.target.files[0];
- if(!/^image\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
+ if(!/^image\\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
  if(file.size>2*1024*1024){toast("La photo doit faire 2 Mo maximum.","error");e.target.value="";return}
  const reader=new FileReader();reader.onload=()=>{
   const img=new Image();
-  img.onload=()=>{
+  img.onload=async()=>{
    try{
     const maxSide=512,scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
     const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
     const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
     const compactPhoto=canvas.toDataURL("image/jpeg",0.82);
-    const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=compactPhoto;
-    localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo optimisée et enregistrée pour ce profil sur cet appareil.");
-   }catch{toast("Stockage local insuffisant : réduisez la taille de la photo.","error")}
+    if(apiProfile){const blob=await (await fetch(compactPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");await apiAvatarRequest("PUT",form);await loadApiAdminPhoto();paintAdminPhoto();openProfileMenu();toast("Photo enregistrée sur votre compte et synchronisée.")}
+    else{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=compactPhoto;localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo enregistrée sur cet appareil.")}
+   }catch(error){toast(error instanceof Error?error.message:"Enregistrement de la photo impossible.","error")}
   };
-  img.onerror=()=>toast("Cette image ne peut pas être ouverte.","error");
-  img.src=String(reader.result);
+  img.onerror=()=>toast("Cette image ne peut pas être ouverte.","error");img.src=String(reader.result);
  };reader.readAsDataURL(file);
 });
 
@@ -1595,7 +1593,7 @@ const apiGate=document.getElementById("api-auth-gate");
 const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
-let apiBase="https://mata-pay-admin-api-33bj.onrender.com",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="";
+let apiBase="https://mata-pay-admin-api-33bj.onrender.com",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiAdminPhotoUrl="",apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="";
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
@@ -1623,6 +1621,21 @@ function renderApiAuth(stage,error=""){
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-recovery-done">J’ai conservé les codes — revenir à la connexion</button></div>`;
 }
 function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
+async function apiAvatarRequest(method="GET",body=null){
+ const headers={...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
+ const response=await fetch(apiBase.replace(/\\/+$/,"")+"/api/v1/admin/accounts/me/avatar",{method,headers,body,credentials:"include",cache:"no-store"});
+ let payload=null;try{payload=await response.json()}catch{}
+ if(!response.ok){const message=Array.isArray(payload?.message)?payload.message.join(" · "):payload?.message;throw new Error(message||("Erreur API HTTP "+response.status))}
+ return payload;
+}
+async function loadApiAdminPhoto(){
+ const avatar=await apiAvatarRequest("GET");
+ if(avatar?.data&&avatar?.mimeType){apiAdminPhotoUrl="data:"+avatar.mimeType+";base64,"+avatar.data;paintAdminPhoto();return}
+ apiAdminPhotoUrl="";
+ const legacyPhoto=getAdminPhoto();
+ if(legacyPhoto){const blob=await (await fetch(legacyPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");await apiAvatarRequest("PUT",form);const saved=await apiAvatarRequest("GET");if(saved?.data&&saved?.mimeType)apiAdminPhotoUrl="data:"+saved.mimeType+";base64,"+saved.data}
+ paintAdminPhoto();
+}
 async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"include",cache:"no-store"});
@@ -1692,6 +1705,7 @@ async function connectApiProfile(){
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="Session active · "+label;
  paintAdminPhoto();
+ try{await loadApiAdminPhoto()}catch(error){toast(error instanceof Error?error.message:"Chargement de la photo impossible.","error")}
  render();
 }
 async function restoreApiSession(){
