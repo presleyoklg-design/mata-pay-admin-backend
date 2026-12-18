@@ -456,11 +456,11 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .api-auth-error{color:#a63b3b!important;background:#fff0f0;padding:10px;border-radius:8px}
 .api-auth-note{background:#f1f6f4;border:1px solid #dbece5;padding:12px;border-radius:9px;margin:12px 0}
 .api-auth-secret{font-family:monospace;word-break:break-all;background:#f3f5f7;padding:12px;border-radius:8px;font-size:12px}
-.api-session-strip{position:static;z-index:auto;display:none;align-items:center;gap:8px;background:transparent;color:#526276;padding:0;border-radius:0;box-shadow:none;font-size:10px;white-space:nowrap}
+.api-session-strip{position:static;z-index:auto;display:none;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap;width:auto;max-width:none;margin-left:4px;background:transparent;color:#526276;padding:0;border-radius:0;box-shadow:none;font-size:10px;white-space:nowrap}
 .api-session-strip button{background:#173f4b;color:#fff;border:0;border-radius:7px;padding:7px 10px;font-weight:700}
 .api-recovery-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .api-recovery-list code{background:#f2f4f6;padding:8px;border-radius:6px;text-align:center}
-@media(max-width:760px){.api-session-strip{gap:5px;font-size:9px}.api-session-strip button{padding:6px 7px}.topbar-actions{gap:8px}}@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{max-width:130px;white-space:normal;flex-wrap:wrap}.api-session-strip span{display:none}.api-session-strip button{font-size:10px}.api-recovery-list{grid-template-columns:1fr}}
+@media(max-width:760px){.api-session-strip{gap:5px;font-size:9px}.api-session-strip button{padding:6px 7px}.topbar-actions{gap:8px}}@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{max-width:none;white-space:nowrap;flex-wrap:nowrap}.api-session-strip span{display:none}.api-session-strip button{font-size:10px;white-space:nowrap}.topbar-actions{flex-wrap:nowrap}.api-recovery-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -529,7 +529,7 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
             <input id="quick-nav-search" type="search" placeholder="Accès rapide à un service…" aria-label="Rechercher un service">
             <div id="quick-nav-results" class="quick-nav-results hidden"></div>
           </div>
-          <div class="system-status"><span class="live-dot"></span> Tous les services de démo actifs</div>
+          <div class="system-status"><span class="live-dot"></span> Services administratifs</div>
           <button type="button" class="notification-trigger" data-action="notifications" aria-label="Ouvrir le centre de notifications"><span aria-hidden="true">♧</span><b>Notifications</b><i aria-hidden="true"></i></button>
           <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir les options de profil">DG</button>
           <div id="api-session-strip" class="api-session-strip"><span id="api-session-label">Session API active</span><button type="button" id="api-session-logout">Déconnexion</button></div>
@@ -582,32 +582,34 @@ function validateDemoBackup(p){return !!(p&&p.format==="MATA-PAY-ADMIN-DEMO"&&p.
 function importDemoBackup(file){if(!file)return;if(file.size>5*1024*1024){toast("Fichier trop volumineux : limite de 5 Mo.","error");return}const reader=new FileReader();reader.onload=()=>{try{const p=JSON.parse(String(reader.result||""));if(!validateDemoBackup(p)){toast("Sauvegarde invalide ou incompatible.","error");return}if(!confirm("Cette restauration remplacera les données locales actuelles. Continuer ?"))return;const replacement={...structuredClone(seed),...p.data};if(!saveStore(replacement)){toast("Restauration impossible : stockage local insuffisant.","error");return}store=replacement;render();toast("Sauvegarde restaurée.")}catch(error){toast("Fichier illisible ou endommagé.","error")}};reader.onerror=()=>toast("Lecture du fichier impossible.","error");reader.readAsText(file)}
 
 
-function getCurrentProfileId(){return localStorage.getItem("mata-pay-current-profile-id")||"DG"}
+function getCurrentProfileId(){const assigned=(apiProfile?.roles||[]).find(x=>String(x.code||"").toUpperCase()==="SA")||(apiProfile?.roles||[])[0];return assigned?.code||apiProfile?.professionalIdentifier||localStorage.getItem("mata-pay-current-profile-id")||"DG"}
 function getAdminPhoto(){try{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");return photos[getCurrentProfileId()]||(getCurrentProfileId()==="DG"?localStorage.getItem("mata-pay-admin-profile-photo")||"":"")}catch{return ""}}
 function paintAdminPhoto(){
  if(apiProfile){
-  const role=String(apiProfile.roleCode||apiProfile.role||apiProfile.accountRole||apiProfile.profileRole||"").trim();
-  const roleUpper=role.toUpperCase();
-  const roleLabel=roleUpper==="SA"||roleUpper.includes("SUPER_ADMIN")||roleUpper.includes("SUPER ADMIN")?"Super administrateur":role||"Administrateur authentifié";
-  const initials=roleUpper==="SA"||roleLabel==="Super administrateur"?"SA":roleLabel.split(/[\s_-]+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
+  const roles=Array.isArray(apiProfile.roles)?apiProfile.roles:[];
+  const assigned=roles.find(x=>String(x.code||"").toUpperCase()==="SA")||roles[0]||{};
+  const roleCode=String(assigned.code||"").trim();
+  const roleLabel=roleCode||assigned.name||"Administrateur authentifié";
+  const initials=roleCode.toUpperCase()==="SA"?"SA":roleLabel.split(/[\\s_-]+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD";
   const name=apiProfile.fullName||apiProfile.name||apiProfile.displayName||apiProfile.professionalIdentifier||"Administrateur";
   ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=initials});
   const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;
   const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=roleLabel;
   return;
  }
- const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
+ const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),name=profile?.name||"Direction générale",photo=getAdminPhoto(),initials=name.split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG";
  ["sidebar-profile-avatar","top-profile-avatar"].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.innerHTML=photo?'<img src="'+photo+'" alt="Photo de profil de '+esc(name)+'">':esc(initials)});
  const label=document.querySelector(".profile-copy b");if(label)label.textContent=name;const sub=document.querySelector(".profile-copy small");if(sub)sub.textContent=profile?.role||"Direction générale";
 }
 function openProfileMenu(){
  document.querySelectorAll(".notification-pop").forEach(x=>x.remove());
- const profileId=getCurrentProfileId(),profile=profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId),photo=getAdminPhoto(),name=profile?.name||"Direction générale";
- const options=[{id:"DG",name:"Direction générale"},...(store.users||[]).map(x=>({id:String(x.id),name:x.name+" — "+x.role}))];
+ const profileId=getCurrentProfileId(),isAuthenticated=!!apiProfile,profile=isAuthenticated?null:(profileId==="DG"?null:(store.users||[]).find(x=>String(x.id)===profileId)),photo=getAdminPhoto();
+ const name=isAuthenticated?(apiProfile.fullName||apiProfile.name||apiProfile.displayName||apiProfile.professionalIdentifier||"Administrateur"):(profile?.name||"Direction générale");
+ const assigned=(apiProfile?.roles||[]).find(x=>String(x.code||"").toUpperCase()==="SA")||(apiProfile?.roles||[])[0]||{};
+ const role=isAuthenticated?(assigned.code||assigned.name||"Administrateur authentifié"):(profile?.role||"Direction générale");
  const n=document.createElement("div");n.className="notification-pop profile-pop";n.setAttribute("role","dialog");n.setAttribute("aria-label","Mon profil");
- const select='<label for="profile-account-select">Compte de démonstration</label><select id="profile-account-select" class="profile-account-select">'+options.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===profileId?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
- const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"DG");
- n.innerHTML="<h3>Mon profil</h3>"+select+"<div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil pour ce profil.</small></div></div><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden><p><b>Profil :</b> "+esc(name)+"</p><p><b>Rôle :</b> "+esc(profile?.role||"Direction générale")+"</p><p class='helper'>Chaque profil de démonstration possède sa propre photo sur cet appareil. Le prototype ne dispose pas encore d’une authentification ni d’une synchronisation entre appareils.</p>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
+ const preview=photo?'<img src="'+photo+'" alt="Photo actuelle de '+esc(name)+'">':esc(name.split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"AD");
+ n.innerHTML="<h3>Mon profil</h3><div class='profile-photo-editor'><div class='profile-photo-preview'>"+preview+"</div><div class='profile-photo-actions'><button type='button' class='btn btn-sm btn-primary' data-action='choose-profile-photo'>Ajouter / modifier ma photo</button><small>JPG, PNG ou WebP · 2 Mo maximum · enregistrée sur cet appareil.</small></div></div><p><b>Nom :</b> "+esc(name)+"</p><p><b>Identifiant :</b> "+esc(apiProfile?.professionalIdentifier||"—")+"</p><p><b>Rôle :</b> "+esc(role)+"</p><input id='admin-profile-photo-input' type='file' accept='image/png,image/jpeg,image/webp' hidden>"+(photo?"<button type='button' class='action-link' data-action='remove-profile-photo'>Supprimer ma photo</button>":"")+"<button type='button' class='btn btn-sm' data-action='close-popovers'>Fermer</button>";
  document.body.append(n);
 }
 function nextId(prefix,items=[]){
@@ -1397,7 +1399,7 @@ document.addEventListener("input",e=>{if(e.target.id==="table-search")applyTable
 document.addEventListener("input",e=>{if(e.target.id!=="dashboard-search")return;const q=e.target.value.trim().toLocaleLowerCase("fr");let box=document.getElementById("dashboard-search-results");if(!box){box=document.createElement("div");box.id="dashboard-search-results";box.className="panel";box.style.margin="10px 0";e.target.closest(".ref-status-strip")?.after(box)}if(!q){box.remove();return}const groups=[["Comptes","users","users",x=>[x.id,x.name,x.email,x.role,x.service].join(" ")],["Épargne","savings","savings",x=>[x.id,x.client,x.product].join(" ")],["Prêts","loans","loans",x=>[x.id,x.client,x.type].join(" ")],["Incidents","incidents","incidents",x=>[x.id,x.title,x.service,x.status].join(" ")],["Tickets","tickets","support",x=>[x.id,x.subject,x.client,x.status].join(" ")]];const found=[];groups.forEach(([label,key,dest,fields])=>(store[key]||[]).forEach(x=>{if(fields(x).toLocaleLowerCase("fr").includes(q))found.push({label,key:dest,id:x.id,name:x.name||x.title||x.subject||x.client||x.id})}));box.innerHTML=`<div class="panel-head"><b>Résultats de recherche (${found.length})</b><button type="button" class="action-link" data-action="close-dashboard-search">Fermer</button></div>${found.length?found.slice(0,12).map(x=>`<div class="settings-row"><span><b>${esc(x.name)}</b><small>${esc(x.label)} · ${esc(x.id)}</small></span><button type="button" class="btn btn-sm" data-page="${x.key}">Ouvrir le module</button></div>`).join(""):"<p class=\"helper\">Aucun résultat correspondant.</p>"}`});
 document.addEventListener("change",e=>{
  if(e.target.id==="backup-file-input"){const file=e.target.files?.[0];importDemoBackup(file);e.target.value="";return}
- if(e.target.id==="profile-account-select"){localStorage.setItem("mata-pay-current-profile-id",e.target.value);paintAdminPhoto();openProfileMenu();return}
+ 
  if(e.target.id!=="admin-profile-photo-input"||!e.target.files?.length)return;
  const file=e.target.files[0];
  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
