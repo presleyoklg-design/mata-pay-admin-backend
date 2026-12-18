@@ -463,6 +463,19 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 @media(max-width:760px){.api-session-strip{gap:5px;font-size:9px}.api-session-strip button{padding:6px 7px}.topbar-actions{gap:8px}}@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{max-width:none;white-space:nowrap;flex-wrap:nowrap}.api-session-strip span{display:none}.api-session-strip button{font-size:10px;white-space:nowrap}.topbar-actions{flex-wrap:nowrap}.api-recovery-list{grid-template-columns:1fr}}
 </style>
 <style>
+/* V16 — accès rapide compact pour libérer la barre supérieure */
+.quick-nav{width:clamp(118px,15vw,180px);flex:0 1 180px}
+.quick-nav input{height:32px;padding:0 8px;font-size:10px}
+.topbar-actions{gap:12px}
+@media(max-width:760px){
+  .quick-nav{width:clamp(104px,28vw,145px);flex:0 1 145px}
+  .topbar-actions{gap:7px}
+}
+@media(max-width:420px){
+  .quick-nav{width:104px;flex-basis:104px}
+  .quick-nav input{padding:0 6px}
+  .system-status{display:none}
+}
 /* V15 — stabilité d’échelle sans bloquer le zoom d’accessibilité du navigateur */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
 body{-webkit-tap-highlight-color:transparent;}
