@@ -1493,7 +1493,7 @@ document.addEventListener("click",async e=>{
  else if(a==="export-notifications"){downloadCSV("mata-pay-notifications-demo.csv",[["id","title","detail","priority","recipients","source","date","status","ackBy","ackAt"],...(store.notifications||[]).map(x=>[x.id,x.title,x.detail,x.priority,x.recipients,x.source,x.date,x.status,x.ackBy||"",x.ackAt||""])]);}
  else if(a==="profile-menu"){openProfileMenu()}
  else if(a==="choose-profile-photo"){document.getElementById("admin-profile-photo-input")?.click()}
- else if(a==="remove-profile-photo"){try{if(apiProfile){await apiAvatarRequest("DELETE");apiAdminPhotoUrl=""}else{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos))}paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}catch(error){toast(error instanceof Error?error.message:"Suppression impossible.","error")}}
+ else if(a==="remove-profile-photo"){try{if(apiProfile){const result=await apiAvatarRequest("DELETE");if(result?.legacyApi){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos))}apiAdminPhotoUrl=""}else{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");delete photos[getCurrentProfileId()];localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos))}paintAdminPhoto();openProfileMenu();toast("Photo supprimée pour ce profil.")}catch(error){toast(error instanceof Error?error.message:"Suppression impossible.","error")}}
  else if(a==="close-popovers"){document.querySelectorAll(".notification-pop").forEach(x=>x.remove())}
  else if(a==="reset-demo"&&confirm("Réinitialiser les données locales ? Les modifications actuelles seront perdues.")){const previous=store,fresh=structuredClone(seed);if(saveStore(fresh)){store=fresh;render();toast("Données initiales restaurées.")}else{store=previous;toast("Réinitialisation impossible : stockage local indisponible.","error")}}
  else if(a==="export-backup")exportDemoBackup();else if(a==="import-backup")document.getElementById("backup-file-input")?.click();
@@ -1515,7 +1515,7 @@ document.addEventListener("change",async e=>{
     const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
     const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
     const compactPhoto=canvas.toDataURL("image/jpeg",0.82);
-    if(apiProfile){const blob=await (await fetch(compactPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");await apiAvatarRequest("PUT",form);await loadApiAdminPhoto();paintAdminPhoto();openProfileMenu();toast("Photo enregistrée sur votre compte et synchronisée.")}
+    if(apiProfile){const blob=await (await fetch(compactPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");const result=await apiAvatarRequest("PUT",form);if(result?.legacyApi){const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=compactPhoto;localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));apiAdminPhotoUrl=compactPhoto;paintAdminPhoto();openProfileMenu();toast("API en attente de mise à jour : photo conservée sur cet appareil.")}else{await loadApiAdminPhoto();paintAdminPhoto();openProfileMenu();toast("Photo enregistrée sur votre compte et synchronisée.")}}
     else{const photos=JSON.parse(localStorage.getItem("mata-pay-admin-profile-photos")||"{}");photos[getCurrentProfileId()]=compactPhoto;localStorage.setItem("mata-pay-admin-profile-photos",JSON.stringify(photos));paintAdminPhoto();openProfileMenu();toast("Photo enregistrée sur cet appareil.")}
    }catch(error){toast(error instanceof Error?error.message:"Enregistrement de la photo impossible.","error")}
   };
@@ -1625,15 +1625,17 @@ async function apiAvatarRequest(method="GET",body=null){
  const headers={...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1/admin/accounts/me/avatar",{method,headers,body,credentials:"include",cache:"no-store"});
  let payload=null;try{payload=await response.json()}catch{}
+ if(response.status===404)return {legacyApi:true};
  if(!response.ok){const message=Array.isArray(payload?.message)?payload.message.join(" · "):payload?.message;throw new Error(message||("Erreur API HTTP "+response.status))}
  return payload;
 }
 async function loadApiAdminPhoto(){
  const avatar=await apiAvatarRequest("GET");
+ if(avatar?.legacyApi){apiAdminPhotoUrl=getAdminPhoto();paintAdminPhoto();return}
  if(avatar?.data&&avatar?.mimeType){apiAdminPhotoUrl="data:"+avatar.mimeType+";base64,"+avatar.data;paintAdminPhoto();return}
  apiAdminPhotoUrl="";
  const legacyPhoto=getAdminPhoto();
- if(legacyPhoto){const blob=await (await fetch(legacyPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");await apiAvatarRequest("PUT",form);const saved=await apiAvatarRequest("GET");if(saved?.data&&saved?.mimeType)apiAdminPhotoUrl="data:"+saved.mimeType+";base64,"+saved.data}
+ if(legacyPhoto){const blob=await (await fetch(legacyPhoto)).blob();const form=new FormData();form.append("file",blob,"profile.jpg");const result=await apiAvatarRequest("PUT",form);if(result?.legacyApi){apiAdminPhotoUrl=legacyPhoto;paintAdminPhoto();return}const saved=await apiAvatarRequest("GET");if(saved?.data&&saved?.mimeType)apiAdminPhotoUrl="data:"+saved.mimeType+";base64,"+saved.data}
  paintAdminPhoto();
 }
 async function apiRequest(path,options={}){
