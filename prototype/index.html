@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d32">
   <meta name="description" content="Prototype de démonstration MATA-PAY ADMIN. Données fictives stockées localement, sans opérations financières réelles.">
   <meta name="robots" content="noindex,nofollow">
@@ -461,6 +461,15 @@ html{scroll-behavior:smooth}body{background:#f3f6f9;color:#172b40;font-size:14px
 .api-recovery-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .api-recovery-list code{background:#f2f4f6;padding:8px;border-radius:6px;text-align:center}
 @media(max-width:760px){.api-session-strip{gap:5px;font-size:9px}.api-session-strip button{padding:6px 7px}.topbar-actions{gap:8px}}@media(max-width:520px){.api-auth-card{padding:20px}.api-session-strip{max-width:none;white-space:nowrap;flex-wrap:nowrap}.api-session-strip span{display:none}.api-session-strip button{font-size:10px;white-space:nowrap}.topbar-actions{flex-wrap:nowrap}.api-recovery-list{grid-template-columns:1fr}}
+</style>
+<style>
+/* V15 — stabilité d’échelle sans bloquer le zoom d’accessibilité du navigateur */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body{-webkit-tap-highlight-color:transparent;}
+button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
+@media(max-width:760px){
+  input,select,textarea{font-size:16px!important;}
+}
 </style>
 </head>
 <body>
