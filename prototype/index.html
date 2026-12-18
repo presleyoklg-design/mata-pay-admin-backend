@@ -1505,7 +1505,7 @@ document.addEventListener("change",async e=>{
  if(e.target.id==="backup-file-input"){const file=e.target.files?.[0];importDemoBackup(file);e.target.value="";return}
  if(e.target.id!=="admin-profile-photo-input"||!e.target.files?.length)return;
  const file=e.target.files[0];
- if(!/^image\\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
+ if(!/^image\\\/(jpeg|png|webp)$/.test(file.type)){toast("Choisissez une image JPG, PNG ou WebP.","error");e.target.value="";return}
  if(file.size>2*1024*1024){toast("La photo doit faire 2 Mo maximum.","error");e.target.value="";return}
  const reader=new FileReader();reader.onload=()=>{
   const img=new Image();
@@ -1623,7 +1623,7 @@ function renderApiAuth(stage,error=""){
 function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
 async function apiAvatarRequest(method="GET",body=null){
  const headers={...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
- const response=await fetch(apiBase.replace(/\\/+$/,"")+"/api/v1/admin/accounts/me/avatar",{method,headers,body,credentials:"include",cache:"no-store"});
+ const response=await fetch(apiBase.replace(/\+$/,"")+"/api/v1/admin/accounts/me/avatar",{method,headers,body,credentials:"include",cache:"no-store"});
  let payload=null;try{payload=await response.json()}catch{}
  if(!response.ok){const message=Array.isArray(payload?.message)?payload.message.join(" · "):payload?.message;throw new Error(message||("Erreur API HTTP "+response.status))}
  return payload;
