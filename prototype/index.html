@@ -1325,12 +1325,12 @@ document.addEventListener("click",async e=>{
 });
 function adminCustomersPage(){
  const isSA=Array.isArray(apiProfile?.roles)&&apiProfile.roles.some(r=>String(r.code||'').toUpperCase()==='SA');
- const rows=apiCustomers.map(c=>'<tr><td><b>'+apiEscape(c.fullName)+'</b><small class="deposit-subline">'+apiEscape(c.email)+'</small></td><td>'+apiEscape(c.phone||'—')+'</td><td>'+apiEscape(c.status)+'</td><td>'+c.savingsAccounts.length+'</td><td>'+(c.createdAt?new Date(c.createdAt).toLocaleDateString('fr-FR'):'—')+'</td><td><button type="button" class="action-link" data-action="admin-customer-view" data-id="'+apiEscape(c.id)+'">Consulter</button>'+(isSA?' <button type="button" class="action-link" data-action="admin-customer-assignments" data-id="'+apiEscape(c.id)+'">Affectations</button>':'')+'</td></tr>').join('');
- return head("ESPACE CLIENTÈLE","Dossiers clients","Consulter les comptes réellement enregistrés sur le serveur et les comptes d’épargne associés.",'<button type="button" class="btn btn-sm" data-action="admin-customers-refresh">Actualiser</button>')
- +'<section class="panel"><div class="panel-head"><div><div class="panel-title">Répertoire des clients</div><div class="panel-subtitle">Informations limitées au suivi clientèle autorisé. Chaque consultation est inscrite au journal d’audit.</div></div><span class="tag">Source : serveur</span></div>'
+ const rows=apiCustomers.map(c=>'<tr><td><b>'+apiEscape(c.fullName)+'</b><small class="deposit-subline">'+apiEscape(c.email||'—')+'</small></td><td>'+apiEscape(c.phone||'—')+'</td><td>'+apiEscape(c.status)+'</td>'+(isSA?'':'<td>'+(Array.isArray(c.savingsAccounts)?c.savingsAccounts.length:0)+'</td>')+'<td>'+(c.createdAt?new Date(c.createdAt).toLocaleDateString('fr-FR'):'—')+'</td><td>'+(isSA?'<button type="button" class="action-link" data-action="admin-customer-assignments" data-id="'+apiEscape(c.id)+'">Gérer les affectations</button>':'<button type="button" class="action-link" data-action="admin-customer-view" data-id="'+apiEscape(c.id)+'">Consulter</button>')+'</td></tr>').join('');
+ return head("ESPACE CLIENTÈLE","Dossiers clients",isSA?"Répertoire d’identité limité pour affecter les dossiers aux agents AC. Le SA ne consulte pas le contenu des dossiers.":"Consulter uniquement les dossiers qui vous sont nominativement affectés.",'<button type="button" class="btn btn-sm" data-action="admin-customers-refresh">Actualiser</button>')
+ +'<section class="panel"><div class="panel-head"><div><div class="panel-title">'+(isSA?'Clients à affecter':'Mes dossiers affectés')+'</div><div class="panel-subtitle">'+(isSA?'Le SA voit uniquement les informations d’identité nécessaires à l’affectation.':'Chaque consultation est limitée à vos affectations actives et inscrite au journal d’audit.')+'</div></div><span class="tag">Source : serveur</span></div>'
  +'<form id="admin-customer-search-form" class="toolbar"><div class="toolbar-left"><div class="search-box"><input id="admin-customer-query" type="search" maxlength="120" placeholder="Nom, e-mail ou téléphone…" value="'+apiEscape(apiCustomerQuery)+'"></div></div><div class="toolbar-right"><button class="btn btn-primary" type="submit">Rechercher</button></div></form>'
  +(apiCustomersError?'<p class="api-auth-error">'+apiEscape(apiCustomersError)+'</p>':'')
- +(apiCustomersBusy?'<div class="empty-state">Chargement des dossiers clients…</div>':rows?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Statut</th><th>Comptes d’épargne</th><th>Inscription</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">'+(apiCustomersError?'Les dossiers clients ne sont pas accessibles.':'Aucun client trouvé dans le périmètre autorisé.')+'</div>')
+ +(apiCustomersBusy?'<div class="empty-state">Chargement des dossiers clients…</div>':rows?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Statut</th>'+(isSA?'':'<th>Comptes d’épargne</th>')+'<th>Inscription</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">'+(apiCustomersError?'Les dossiers clients ne sont pas accessibles.':'Aucun client trouvé dans le périmètre autorisé.')+'</div>')
  +'<p class="helper">Affichage limité aux 100 dossiers les plus récents. Les soldes et opérations financières ne sont pas présentés ici.</p></section>';
 }
 function renderPage(p,s){if(p==="hr-center")return hrCenter(s);if(p==="documents-center")return documentCenter(s);if(p==="meetings-center")return meetingCenter(s);if(p==="tasks-center")return taskCenter(s);if(p==="workflow-center")return workflowCenter(s);if(p==="notifications-center")return notificationsCenter(s);if(p==="sa-center")return saWorkspace(s);if(p==="dg-center")return dgWorkspace(s);if(p==="agent-center")return agentWorkspace(s);if(p==="service-center")return responsableWorkspace(s);if(p==="admin-center")return adminWorkspace(s);if(p==="audit")return internalControlCenter(s);if(p==="dashboard")return dashboard(s);if(p==="dashboard")return dashboard(s);if(p==="users")return users(s);if(p==="permissions")return permissions(s);if(p==="incidents")return incidents(s);if(p==="security")return securityCenter(s);if(p==="reports")return reports(s);if(p==="settings")return settings(s);if(p==="accounting")return accounting(s);if(p==="savings-validation")return savingsValidationPage(s);if(p==="client-directory")return adminCustomersPage();if(configs[p])return moduleView(s,p);return `<section class="panel">${head("MATA-PAY ADMIN",p,"Module en préparation")}</section>`}
@@ -1656,7 +1656,9 @@ async function loadApiCustomers(query=apiCustomerQuery){
  if(page==="client-directory")content.innerHTML=renderPage(page,store);
  try{
   const suffix=apiCustomerQuery?"?q="+encodeURIComponent(apiCustomerQuery):"";
-  const result=await apiRequest("/admin/customers"+suffix,{method:"GET"});
+  const isSA=Array.isArray(apiProfile?.roles)&&apiProfile.roles.some(r=>String(r.code||"").toUpperCase()==="SA");
+  const endpoint=isSA?"/admin/customers/assignment-candidates":"/admin/customers";
+  const result=await apiRequest(endpoint+suffix,{method:"GET"});
   apiCustomers=Array.isArray(result?.items)?result.items:[];
  }catch(error){apiCustomers=[];apiCustomersError=error instanceof Error?error.message:"Impossible de charger les dossiers clients.";}
  apiCustomersBusy=false;if(page==="client-directory")render();
@@ -1705,9 +1707,10 @@ document.addEventListener("submit",event=>{
  event.preventDefault();loadApiCustomers(document.getElementById("admin-customer-query")?.value||"");
 });
 document.addEventListener("click",event=>{
- const button=event.target.closest('[data-action="admin-customers-refresh"],[data-action="admin-customer-view"]');if(!button)return;
+ const button=event.target.closest('[data-action="admin-customers-refresh"],[data-action="admin-customer-view"],[data-action="admin-customer-assignments"]');if(!button)return;
  if(button.dataset.action==="admin-customers-refresh")loadApiCustomers();
  if(button.dataset.action==="admin-customer-view")showApiCustomerDetail(button.dataset.id);
+ if(button.dataset.action==="admin-customer-assignments")openCustomerAssignments(button.dataset.id);
 });
 async function loadApiIncidents(){apiIncidentsError="";try{const result=await apiRequest("/admin/security/incidents",{method:"GET"});apiIncidents=Array.isArray(result)?result:[];}catch(error){apiIncidents=[];apiIncidentsError=error instanceof Error?error.message:"Impossible de charger le registre des incidents.";}}
 async function loadApiAccessControl(){
