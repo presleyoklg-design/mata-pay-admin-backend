@@ -1324,7 +1324,8 @@ document.addEventListener("click",async e=>{
  try{await apiRequest(path,{method,body:JSON.stringify(d)});closeModal();toast("Enregistrement effectué sur le serveur.");await loadOrganizationData()}catch(err){toast(err instanceof Error?err.message:"Échec de l’enregistrement.","error")}
 });
 function adminCustomersPage(){
- const rows=apiCustomers.map(c=>'<tr><td><b>'+apiEscape(c.fullName)+'</b><small class="deposit-subline">'+apiEscape(c.email)+'</small></td><td>'+apiEscape(c.phone||'—')+'</td><td>'+apiEscape(c.status)+'</td><td>'+c.savingsAccounts.length+'</td><td>'+(c.createdAt?new Date(c.createdAt).toLocaleDateString('fr-FR'):'—')+'</td><td><button type="button" class="action-link" data-action="admin-customer-view" data-id="'+apiEscape(c.id)+'">Consulter</button></td></tr>').join('');
+ const isSA=Array.isArray(apiProfile?.roles)&&apiProfile.roles.some(r=>String(r.code||'').toUpperCase()==='SA');
+ const rows=apiCustomers.map(c=>'<tr><td><b>'+apiEscape(c.fullName)+'</b><small class="deposit-subline">'+apiEscape(c.email)+'</small></td><td>'+apiEscape(c.phone||'—')+'</td><td>'+apiEscape(c.status)+'</td><td>'+c.savingsAccounts.length+'</td><td>'+(c.createdAt?new Date(c.createdAt).toLocaleDateString('fr-FR'):'—')+'</td><td><button type="button" class="action-link" data-action="admin-customer-view" data-id="'+apiEscape(c.id)+'">Consulter</button>'+(isSA?' <button type="button" class="action-link" data-action="admin-customer-assignments" data-id="'+apiEscape(c.id)+'">Affectations</button>':'')+'</td></tr>').join('');
  return head("ESPACE CLIENTÈLE","Dossiers clients","Consulter les comptes réellement enregistrés sur le serveur et les comptes d’épargne associés.",'<button type="button" class="btn btn-sm" data-action="admin-customers-refresh">Actualiser</button>')
  +'<section class="panel"><div class="panel-head"><div><div class="panel-title">Répertoire des clients</div><div class="panel-subtitle">Informations limitées au suivi clientèle autorisé. Chaque consultation est inscrite au journal d’audit.</div></div><span class="tag">Source : serveur</span></div>'
  +'<form id="admin-customer-search-form" class="toolbar"><div class="toolbar-left"><div class="search-box"><input id="admin-customer-query" type="search" maxlength="120" placeholder="Nom, e-mail ou téléphone…" value="'+apiEscape(apiCustomerQuery)+'"></div></div><div class="toolbar-right"><button class="btn btn-primary" type="submit">Rechercher</button></div></form>'
@@ -1660,6 +1661,37 @@ async function loadApiCustomers(query=apiCustomerQuery){
  }catch(error){apiCustomers=[];apiCustomersError=error instanceof Error?error.message:"Impossible de charger les dossiers clients.";}
  apiCustomersBusy=false;if(page==="client-directory")render();
 }
+
+async function openCustomerAssignments(customerId){
+ if(!Array.isArray(apiProfile?.roles)||!apiProfile.roles.some(r=>String(r.code||'').toUpperCase()==='SA')){toast("Cette fonction est réservée au SA.","error");return;}
+ try{
+  const result=await apiRequest("/admin/customers/"+encodeURIComponent(customerId)+"/assignments",{method:"GET"});
+  const items=Array.isArray(result?.items)?result.items:[];
+  const rows=items.map(a=>'<tr><td><b>'+apiEscape(a.assignee?.fullName||a.adminAccountId)+'</b><small class="deposit-subline">'+apiEscape(a.assignee?.professionalIdentifier||a.adminAccountId)+'</small></td><td>'+apiEscape(a.reason)+'</td><td>'+apiEscape(a.createdAt?new Date(a.createdAt).toLocaleDateString("fr-FR"):"—")+'</td><td>'+apiEscape(a.expiresAt?new Date(a.expiresAt).toLocaleDateString("fr-FR"):"Sans date")+'</td><td>'+(a.revokedAt?'<span class="status status-neutral">Retirée</span>':a.expiresAt&&new Date(a.expiresAt)<=new Date()?'<span class="status status-neutral">Expirée</span>':'<button type="button" class="btn btn-danger btn-sm" data-action="admin-customer-revoke" data-id="'+apiEscape(a.id)+'" data-customer-id="'+apiEscape(customerId)+'">Retirer</button>')+'</td></tr>').join("");
+  openModal("Affectations du dossier client",'<p class="helper">Seul le SA peut affecter ou retirer un dossier. Chaque autorisation est limitée dans le temps et journalisée.</p><form id="admin-customer-assignment-form" class="form-grid" data-customer-id="'+apiEscape(customerId)+'"><div class="field full"><label for="assignment-admin-id">Identifiant du compte agent AC *</label><input id="assignment-admin-id" name="adminAccountId" required maxlength="36" placeholder="UUID du compte AC"></div><div class="field full"><label for="assignment-reason">Motif professionnel (10 à 500 caractères) *</label><textarea id="assignment-reason" name="reason" required minlength="10" maxlength="500" placeholder="Indiquer la mission justifiant l’accès"></textarea></div><div class="field full"><label for="assignment-expiry">Date de fin (facultative)</label><input id="assignment-expiry" name="expiresAt" type="date"><small class="helper">Par défaut, l’affectation expire après 30 jours.</small></div><div class="field full"><button class="btn btn-primary" type="submit">Affecter le dossier</button></div></form><h3>Affectations existantes</h3>'+(rows?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Agent AC</th><th>Motif</th><th>Créée le</th><th>Expire le</th><th>Action / état</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">Aucune affectation enregistrée.</div>'),'<button type="button" class="btn" data-action="close-modal">Fermer</button>');
+ }catch(error){toast(error instanceof Error?error.message:"Impossible de charger les affectations.","error");}
+}
+async function revokeCustomerAssignment(assignmentId,customerId){
+ const reason=window.prompt("Motif de retrait (10 à 500 caractères) :");
+ if(reason===null)return;
+ if(reason.trim().length<10||reason.trim().length>500){toast("Le motif doit contenir entre 10 et 500 caractères.","error");return;}
+ try{await apiRequest("/admin/customers/assignments/"+encodeURIComponent(assignmentId),{method:"DELETE",body:JSON.stringify({reason})});toast("Affectation retirée et journalisée.");await openCustomerAssignments(customerId);}catch(error){toast(error instanceof Error?error.message:"Impossible de retirer l’affectation.","error");}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(form?.id!=="admin-customer-assignment-form")return;
+ event.preventDefault();
+ const data=new FormData(form),customerId=form.dataset.customerId;
+ const expiresRaw=String(data.get("expiresAt")||"");
+ const payload={adminAccountId:String(data.get("adminAccountId")||"").trim(),reason:String(data.get("reason")||"").trim()};
+ if(expiresRaw)payload.expiresAt=new Date(expiresRaw+"T23:59:59").toISOString();
+ try{await apiRequest("/admin/customers/"+encodeURIComponent(customerId)+"/assignments",{method:"POST",body:JSON.stringify(payload)});toast("Dossier affecté à l’agent AC.");await openCustomerAssignments(customerId);}catch(error){toast(error instanceof Error?error.message:"Échec de l’affectation.","error");}
+});
+document.addEventListener("click",event=>{
+ const button=event.target.closest('[data-action="admin-customer-assignments"],[data-action="admin-customer-revoke"]');if(!button)return;
+ if(button.dataset.action==="admin-customer-assignments")openCustomerAssignments(button.dataset.id);
+ if(button.dataset.action==="admin-customer-revoke")revokeCustomerAssignment(button.dataset.id,button.dataset.customerId);
+});
 async function showApiCustomerDetail(id){
  try{
   const customer=await apiRequest("/admin/customers/"+encodeURIComponent(id),{method:"GET"});
