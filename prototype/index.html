@@ -483,6 +483,19 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
 @media(max-width:760px){
   input,select,textarea{font-size:16px!important;}
 }
+
+/* V17 — accès rapide ultra-compact, règles prioritaires */
+.quick-nav{width:clamp(82px,9vw,112px)!important;flex:0 1 112px!important;min-width:0}
+.quick-nav input{height:30px!important;padding:0 6px!important;font-size:10px!important}
+.topbar-actions{gap:9px!important}
+@media(max-width:760px){
+ .quick-nav{width:88px!important;flex:0 1 88px!important}
+ .topbar-actions{gap:6px!important}
+}
+@media(max-width:420px){
+ .quick-nav{width:76px!important;flex:0 1 76px!important}
+ .quick-nav input{padding:0 4px!important;font-size:9px!important}
+}
 </style>
 </head>
 <body>
@@ -548,7 +561,7 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
         </div>
         <div class="topbar-actions">
           <div class="quick-nav">
-            <input id="quick-nav-search" type="search" placeholder="Accès rapide à un service…" aria-label="Rechercher un service">
+            <input id="quick-nav-search" type="search" placeholder="Recherche…" aria-label="Rechercher un service">
             <div id="quick-nav-results" class="quick-nav-results hidden"></div>
           </div>
           <div class="system-status"><span class="live-dot"></span> Services administratifs</div>
