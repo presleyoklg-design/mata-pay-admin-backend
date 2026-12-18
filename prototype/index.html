@@ -588,7 +588,7 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
           </div>
           <div class="system-status"><span class="live-dot"></span> Services administratifs</div>
           <button type="button" class="notification-trigger" data-action="notifications" aria-label="Ouvrir le centre de notifications" title="Notifications"><span aria-hidden="true">🔔</span><i aria-hidden="true"></i></button>
-          <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ajouter ou modifier la photo de profil" title="Photo de profil">＋</button>
+          <button type="button" class="top-avatar profile-photo-slot" id="top-profile-avatar" data-action="profile-menu" aria-label="Ouvrir mon profil et ajouter une photo" title="Mon profil · Ajouter une photo"><span aria-hidden="true">👤</span></button>
           <div id="api-session-strip" class="api-session-strip"><span id="api-session-label">Session API active</span></div>
         </div>
       </header>
@@ -1793,3 +1793,7 @@ void restoreApiSession();
 .topbar .notification-trigger i.hidden{display:none!important}
 .topbar .notification-trigger:hover{background:#f1f5f8!important}
 </style>
+
+/* Avatar d’administration : toujours visible dans la barre supérieure */
+.topbar-actions #top-profile-avatar{display:grid!important;visibility:visible!important;opacity:1!important;place-items:center!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:36px!important;border:1px solid #d9bd64!important;border-radius:50%!important;background:#e9e3c9!important;color:#18553d!important;font-size:16px!important;line-height:1!important;cursor:pointer!important;overflow:hidden!important;position:relative!important;z-index:2!important}
+.topbar-actions #top-profile-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
