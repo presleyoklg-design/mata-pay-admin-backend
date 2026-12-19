@@ -520,6 +520,11 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
 @media(max-width:440px){.settings-card{padding:14px}.settings-card-head{gap:8px}.settings-action{align-items:flex-start;flex-direction:column}.settings-action .btn{width:100%;justify-content:center}}
 </style>
 <style id="api-auth-form-visibility-fix">
+#api-auth-gate{position:fixed!important;inset:0!important;z-index:99999!important;min-height:100dvh!important;overflow-y:auto!important;align-items:center!important;justify-items:center!important}
+#api-auth-gate .api-auth-card{display:block!important;max-height:none!important;overflow:visible!important}
+#api-auth-gate #api-auth-content{display:block!important;visibility:visible!important;opacity:1!important;min-height:220px!important}
+#api-auth-gate #api-auth-content form#api-login-form{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important}
+
 #api-auth-gate #api-auth-content form#api-login-form,
 #api-auth-gate #api-auth-content form#api-mfa-login-form,
 #api-auth-gate #api-auth-content form#api-mfa-enroll-form{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;overflow:visible!important}
@@ -538,6 +543,7 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
       <div class="api-auth-brand">MATA-PAY · ADMINISTRATION CENTRALE</div>
       <h1>Accès sécurisé au portail</h1>
       <p>Connectez-vous au backend MATA-PAY ADMIN. Votre session est gérée par le serveur dans un cookie sécurisé, inaccessible aux scripts de la page, afin de pouvoir la restaurer après actualisation.</p>
+      <p class="helper">L’authentification, le profil, le contrôle des accès, les incidents et le centre des tâches sont reliés au backend central. Les autres modules sont encore en cours de raccordement. Aucune opération financière réelle n’est exécutée.</p>
       <div id="api-auth-content">
         <form id="api-login-form">
           <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://mata-pay-admin-api-33bj.onrender.com" required autocomplete="url"></div>
@@ -547,7 +553,6 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
           <div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button></div>
         </form>
       </div>
-      <p class="helper">L’authentification, le profil, le contrôle des accès, les incidents et le centre des tâches sont reliés au backend central. Les autres modules sont encore en cours de raccordement. Aucune opération financière réelle n’est exécutée.</p>
     </div>
   </section>
   <div class="app-shell api-locked">
@@ -1652,7 +1657,7 @@ function renderApiAuth(stage,error=""){
   <div class="api-recovery-list">${(window.__mataRecoveryCodes||[]).map(code=>'<code>'+apiEscape(code)+'</code>').join("")}</div>
   <div class="api-auth-actions"><button class="api-auth-primary" type="button" id="api-recovery-done">J’ai conservé les codes — revenir à la connexion</button></div>`;
 }
-function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login")}
+function lockApiSession(){apiAccessToken="";apiChallengeToken="";apiProfile=null;apiSessionStrip.style.display="none";appShell.classList.add("api-locked");apiGate.style.display="grid";renderApiAuth("login");window.scrollTo(0,0);apiGate.scrollIntoView({block:"start"})}
 async function apiAvatarRequest(method="GET",body=null){
  const headers={...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1/admin/accounts/me/avatar",{method,headers,body,credentials:"include",cache:"no-store"});
