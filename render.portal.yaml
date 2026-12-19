@@ -8,7 +8,3 @@ services:
     buildCommand: ""
     staticPublishPath: prototype
     autoDeploy: true
-    routes:
-      - type: rewrite
-        source: /api/*
-        destination: https://mata-pay-admin-api-33bj.onrender.com/api/*
