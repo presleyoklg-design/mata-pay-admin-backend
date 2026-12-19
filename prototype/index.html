@@ -1845,6 +1845,16 @@ apiAuthContent.addEventListener("click",async event=>{
  if(target.id==="api-back-login"||target.id==="api-cancel-enroll"){apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
  if(target.id==="api-recovery-done"){window.__mataRecoveryCodes=[];window.__mataPendingTotpSecret="";window.__mataPendingTotpUri="";apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
 });
+// Sur mobile, intercepter explicitement le clic et déclencher la soumission validée du formulaire.
+apiAuthContent.addEventListener("click",event=>{
+ const button=event.target.closest("#api-login-form button[type='submit']");
+ if(!button)return;
+ event.preventDefault();
+ const form=button.form;
+ if(!form)return;
+ if(!form.reportValidity())return;
+ form.requestSubmit(button);
+});
 apiAuthContent.addEventListener("submit",async event=>{
  event.preventDefault();const form=event.target;
  try{
