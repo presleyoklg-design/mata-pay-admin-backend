@@ -520,7 +520,11 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
 @media(max-width:440px){.settings-card{padding:14px}.settings-card-head{gap:8px}.settings-action{align-items:flex-start;flex-direction:column}.settings-action .btn{width:100%;justify-content:center}}
 </style>
 <style id="api-auth-form-visibility-fix">
-#api-auth-gate{position:fixed!important;inset:0!important;z-index:99999!important;min-height:100dvh!important;overflow-y:auto!important;align-items:center!important;justify-items:center!important}
+#api-auth-gate{position:fixed!important;inset:0!important;z-index:99999!important;min-height:100dvh!important;overflow-y:auto!important;align-items:center!important;justify-items:center!important;pointer-events:auto!important}
+#api-auth-gate .api-auth-card,
+#api-auth-gate #api-auth-content,
+#api-auth-gate #api-auth-content form,
+#api-auth-gate #api-auth-content button{pointer-events:auto!important;position:relative!important;z-index:100000!important}
 #api-auth-gate .api-auth-card{display:block!important;max-height:none!important;overflow:visible!important}
 #api-auth-gate #api-auth-content{display:block!important;visibility:visible!important;opacity:1!important;min-height:220px!important}
 #api-auth-gate #api-auth-content form#api-login-form{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important}
@@ -1845,16 +1849,18 @@ apiAuthContent.addEventListener("click",async event=>{
  if(target.id==="api-back-login"||target.id==="api-cancel-enroll"){apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
  if(target.id==="api-recovery-done"){window.__mataRecoveryCodes=[];window.__mataPendingTotpSecret="";window.__mataPendingTotpUri="";apiAccessToken="";apiChallengeToken="";renderApiAuth("login");return}
 });
-// Sur mobile, intercepter explicitement le clic et déclencher la soumission validée du formulaire.
-apiAuthContent.addEventListener("click",event=>{
- const button=event.target.closest("#api-login-form button[type='submit']");
+// Capturer le clic au niveau du document : aucun gestionnaire intermédiaire
+// ne peut empêcher le bouton de connexion de déclencher la soumission.
+document.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target:null;
+ const button=target?.closest("#api-login-form button[type='submit']");
  if(!button)return;
- event.preventDefault();
  const form=button.form;
  if(!form)return;
+ event.preventDefault();
  if(!form.reportValidity())return;
- form.requestSubmit(button);
-});
+ if(!form.dataset.submitting)form.requestSubmit(button);
+},true);
 apiAuthContent.addEventListener("submit",async event=>{
  event.preventDefault();const form=event.target;
  try{
