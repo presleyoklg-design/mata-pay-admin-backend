@@ -1,0 +1,14 @@
+services:
+  - type: web
+    runtime: static
+    name: mata-pay-admin-portail
+    repo: https://github.com/presleyoklg-design/mata-pay-admin-backend
+    branch: refonte-professionnelle
+    rootDir: .
+    buildCommand: ""
+    staticPublishPath: prototype
+    autoDeploy: true
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://mata-pay-admin-api-33bj.onrender.com/api/*
