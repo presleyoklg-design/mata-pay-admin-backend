@@ -526,7 +526,15 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
       <div class="api-auth-brand">MATA-PAY · ADMINISTRATION CENTRALE</div>
       <h1>Accès sécurisé au portail</h1>
       <p>Connectez-vous au backend MATA-PAY ADMIN. Votre session est gérée par le serveur dans un cookie sécurisé, inaccessible aux scripts de la page, afin de pouvoir la restaurer après actualisation.</p>
-      <div id="api-auth-content"></div>
+      <div id="api-auth-content">
+        <form id="api-login-form">
+          <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://mata-pay-admin-api-33bj.onrender.com" required autocomplete="url"></div>
+          <div class="api-auth-field"><label for="api-identifier">Identifiant professionnel</label><input id="api-identifier" required minlength="3" maxlength="80" autocomplete="username"></div>
+          <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
+          <p id="api-auth-error" class="api-auth-error" hidden></p>
+          <div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button></div>
+        </form>
+      </div>
       <p class="helper">L’authentification, le profil, le contrôle des accès, les incidents et le centre des tâches sont reliés au backend central. Les autres modules sont encore en cours de raccordement. Aucune opération financière réelle n’est exécutée.</p>
     </div>
   </section>
