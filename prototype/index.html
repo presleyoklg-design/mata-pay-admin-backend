@@ -519,6 +519,18 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;}
 @media(max-width:760px){.settings-overview{grid-template-columns:1fr}.settings-card-wide{grid-column:auto}.settings-actions{grid-template-columns:1fr}}
 @media(max-width:440px){.settings-card{padding:14px}.settings-card-head{gap:8px}.settings-action{align-items:flex-start;flex-direction:column}.settings-action .btn{width:100%;justify-content:center}}
 </style>
+<style id="api-auth-form-visibility-fix">
+#api-auth-gate #api-auth-content form#api-login-form,
+#api-auth-gate #api-auth-content form#api-mfa-login-form,
+#api-auth-gate #api-auth-content form#api-mfa-enroll-form{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;overflow:visible!important}
+#api-auth-gate #api-auth-content .api-auth-field{display:grid!important;visibility:visible!important;opacity:1!important}
+#api-auth-gate #api-auth-content .api-auth-field label,
+#api-auth-gate #api-auth-content .api-auth-field input,
+#api-auth-gate #api-auth-content .api-auth-actions,
+#api-auth-gate #api-auth-content .api-auth-actions button{visibility:visible!important;opacity:1!important}
+#api-auth-gate #api-auth-content .api-auth-field input{display:block!important;min-height:44px!important;color:#17283c!important;background:#fff!important}
+#api-auth-gate #api-auth-content .api-auth-actions button{display:inline-flex!important;min-height:44px!important}
+</style>
 </head>
 <body>
   <section id="api-auth-gate" class="api-auth-gate" aria-live="polite">
