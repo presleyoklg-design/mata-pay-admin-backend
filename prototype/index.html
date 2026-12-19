@@ -1648,7 +1648,7 @@ async function apiRequest(path,options={}){
  const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(apiAccessToken?{"Authorization":"Bearer "+apiAccessToken}:{})};
  const response=await fetch(apiBase.replace(/\/+$/,"")+"/api/v1"+path,{...options,headers,credentials:"include",cache:"no-store"});
  let payload={};try{payload=await response.json()}catch{}
- if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;throw new Error(message||("Erreur API HTTP "+response.status))}
+ if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join(" · "):payload.message;const error=new Error(message||("Erreur API HTTP "+response.status));error.status=response.status;throw error}
  return payload;
 }
 async function loadApiCustomers(query=apiCustomerQuery){
@@ -1769,20 +1769,29 @@ function validateApiOrigin(){
 }
 async function connectApiProfile(){
  apiProfile=await apiRequest("/admin/accounts/me",{method:"GET"});
- await Promise.all([loadApiIncidents(),loadApiAccessControl()]);
  apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";
  const label=apiProfile.professionalIdentifier||apiProfile.email||"Administrateur authentifié";
  document.getElementById("api-session-label").textContent="Session active · "+label;
  paintAdminPhoto();
- try{await loadApiAdminPhoto()}catch(error){toast(error instanceof Error?error.message:"Chargement de la photo impossible.","error")}
  render();
+ const results=await Promise.allSettled([loadApiIncidents(),loadApiAccessControl(),loadApiAdminPhoto()]);
+ results.forEach(result=>{if(result.status==="rejected")toast("Certaines données n’ont pas pu être actualisées. La session reste active.","error")});
 }
 async function restoreApiSession(){
  try{
   await apiRequest("/admin/auth/session",{method:"GET"});
   await connectApiProfile();
- }catch{
-  lockApiSession();
+ }catch(error){
+  if(error?.status===401){lockApiSession();return}
+  if(apiProfile){apiGate.style.display="none";appShell.classList.remove("api-locked");apiSessionStrip.style.display="flex";toast("Connexion temporairement interrompue. Votre session est conservée.","error");return}
+  apiGate.style.display="grid";appShell.classList.add("api-locked");renderApiAuth("login");
+  const note=document.createElement("div");
+  note.className="api-auth-note";
+  note.textContent="Le serveur est momentanément inaccessible. Votre session n’a pas été supprimée. Réessayez sans ressaisir vos identifiants.";
+  const retry=document.createElement("button");
+  retry.type="button";retry.id="api-retry-session";retry.className="api-auth-primary";retry.textContent="Réessayer";
+  retry.addEventListener("click",()=>{retry.disabled=true;retry.textContent="Vérification…";restoreApiSession()});
+  apiAuthContent.prepend(note);apiAuthContent.prepend(retry);
  }
 }
 apiAuthContent.addEventListener("click",async event=>{
