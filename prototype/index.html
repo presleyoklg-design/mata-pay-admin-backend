@@ -1605,14 +1605,14 @@ const apiGate=document.getElementById("api-auth-gate");
 const apiAuthContent=document.getElementById("api-auth-content");
 const appShell=document.querySelector(".app-shell");
 const apiSessionStrip=document.getElementById("api-session-strip");
-let apiBase="https://mata-pay-admin-api-33bj.onrender.com",apiAccessToken="",apiChallengeToken="",apiProfile=null,apiAdminPhotoUrl="",apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="",apiCustomers=[],apiCustomersError="",apiCustomersBusy=false,apiCustomerQuery="",apiTasksError="",apiTaskOptions={departments:[],assignees:[]},apiTasksReady=false;
+let apiBase=window.location.origin,apiAccessToken="",apiChallengeToken="",apiProfile=null,apiAdminPhotoUrl="",apiIncidents=[],apiIncidentsError="",apiRoles=[],apiPermissions=[],apiAccessRequests=[],apiRolesError="",apiPermissionsError="",apiAccessRequestsError="",apiCustomers=[],apiCustomersError="",apiCustomersBusy=false,apiCustomerQuery="",apiTasksError="",apiTaskOptions={departments:[],assignees:[]},apiTasksReady=false;
 function apiEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function showApiAuthError(message){const el=document.getElementById("api-auth-error");if(el){el.textContent=message;el.hidden=false}}
 function renderApiAuth(stage,error=""){
  const err=error?'<p id="api-auth-error" class="api-auth-error">'+apiEscape(error)+'</p>':'<p id="api-auth-error" class="api-auth-error" hidden></p>';
  if(stage==="login")apiAuthContent.innerHTML=`
   <form id="api-login-form">
-   <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-api-33bj.onrender.com" placeholder="https://votre-api.onrender.com" required autocomplete="url"></div>
+   <div class="api-auth-field"><label for="api-base">Adresse de l’API (HTTPS)</label><input id="api-base" type="url" value="https://mata-pay-admin-portail.onrender.com" placeholder="https://mata-pay-admin-portail.onrender.com" required autocomplete="url"></div>
    <div class="api-auth-field"><label for="api-identifier">Identifiant professionnel</label><input id="api-identifier" required minlength="3" maxlength="80" autocomplete="username"></div>
    <div class="api-auth-field"><label for="api-password">Mot de passe</label><input id="api-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></div>
    ${err}<div class="api-auth-actions"><button class="api-auth-primary" type="submit">Se connecter à l’API</button></div>
